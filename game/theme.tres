@@ -1,0 +1,41 @@
+[gd_resource type="Theme" load_steps=6 format=3]
+
+[ext_resource type="FontFile" path="res://fonts/Barlow-SemiBold.ttf" id="1"]
+[ext_resource type="FontFile" path="res://fonts/BarlowCondensed-Bold.ttf" id="2"]
+
+[sub_resource type="StyleBoxFlat" id="outline"]
+bg_color = Color(0.04, 0.063, 0.059, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="pressed"]
+bg_color = Color(0.3, 0.33, 0.32, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxEmpty" id="none"]
+
+[resource]
+default_font = ExtResource("1")
+default_font_size = 15
+Button/fonts/font = ExtResource("2")
+Button/font_sizes/font_size = 21
+Button/styles/normal = SubResource("outline")
+Button/styles/hover = SubResource("outline")
+Button/styles/pressed = SubResource("pressed")
+Button/styles/focus = SubResource("none")
+Button/styles/disabled = SubResource("outline")

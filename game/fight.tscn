@@ -1,0 +1,252 @@
+[gd_scene load_steps=17 format=3]
+
+[ext_resource type="Script" path="res://fight.gd" id="1"]
+[ext_resource type="Theme" path="res://theme.tres" id="2"]
+[ext_resource type="Texture2D" path="res://art/corridor.svg" id="3"]
+[ext_resource type="Shader" path="res://corridor.gdshader" id="4"]
+[ext_resource type="Shader" path="res://tunnel.gdshader" id="5"]
+[ext_resource type="Texture2D" path="res://art/marine.svg" id="6"]
+[ext_resource type="Texture2D" path="res://art/medic.svg" id="7"]
+[ext_resource type="Script" path="res://gauge.gd" id="8"]
+[ext_resource type="Script" path="res://hand.gd" id="9"]
+[ext_resource type="Script" path="res://sounds.gd" id="10"]
+[ext_resource type="Script" path="res://sheet.gd" id="11"]
+[ext_resource type="Script" path="res://store.gd" id="12"]
+[ext_resource type="FontFile" path="res://fonts/BarlowCondensed-Bold.ttf" id="13"]
+[ext_resource type="Script" path="res://status.gd" id="14"]
+
+[sub_resource type="ShaderMaterial" id="corridor"]
+shader = ExtResource("4")
+
+[sub_resource type="ShaderMaterial" id="tunnel"]
+shader = ExtResource("5")
+
+[sub_resource type="StyleBoxFlat" id="panel"]
+bg_color = Color(0.05, 0.047, 0.047, 0.96)
+content_margin_left = 20.0
+content_margin_top = 22.0
+content_margin_right = 20.0
+content_margin_bottom = 14.0
+
+[node name="Fight" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("2")
+script = ExtResource("1")
+
+[node name="Game" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Column" type="VBoxContainer" parent="Game"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/separation = 0
+
+[node name="Room" type="Control" parent="Game/Column"]
+clip_contents = true
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Corridor" type="TextureRect" parent="Game/Column/Room"]
+material = SubResource("corridor")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = ExtResource("3")
+expand_mode = 1
+
+[node name="Threats" type="HBoxContainer" parent="Game/Column/Room"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 0.87
+offset_left = 16.0
+offset_top = 50.0
+offset_right = -16.0
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Tunnel" type="ColorRect" parent="Game/Column/Room"]
+material = SubResource("tunnel")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Marine" type="TextureRect" parent="Game/Column/Room"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = -12.0
+offset_top = -84.0
+offset_right = 100.0
+offset_bottom = 11.0
+mouse_filter = 2
+texture = ExtResource("6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Medic" type="TextureRect" parent="Game/Column/Room"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -100.0
+offset_top = -84.0
+offset_right = 12.0
+offset_bottom = 11.0
+mouse_filter = 2
+texture = ExtResource("7")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Status" type="Control" parent="Game/Column/Room"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 46.0
+mouse_filter = 2
+script = ExtResource("14")
+
+[node name="Menu" type="Button" parent="Game/Column/Room/Status"]
+layout_mode = 1
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -84.0
+text = "Menu"
+flat = true
+
+[node name="Gauge" type="Control" parent="Game/Column"]
+custom_minimum_size = Vector2(0, 68)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("8")
+
+[node name="Info" type="MarginContainer" parent="Game/Column"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 4
+
+[node name="Lines" type="VBoxContainer" parent="Game/Column/Info"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Top" type="Label" parent="Game/Column/Info/Lines"]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("13")
+theme_override_font_sizes/font_size = 20
+text = " "
+
+[node name="Sub" type="Label" parent="Game/Column/Info/Lines"]
+layout_mode = 2
+text = " "
+
+[node name="Hand" type="Control" parent="Game/Column"]
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+script = ExtResource("9")
+
+[node name="Footer" type="MarginContainer" parent="Game/Column"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="Row" type="HBoxContainer" parent="Game/Column/Footer"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Oxygen" type="Control" parent="Game/Column/Footer/Row"]
+custom_minimum_size = Vector2(118, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="End" type="Button" parent="Game/Column/Footer/Row"]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "End turn"
+
+[node name="Gone" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 1)
+
+[node name="Text" type="Label" parent="Gone"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_fonts/font = ExtResource("13")
+theme_override_font_sizes/font_size = 34
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Sheet" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 0.4)
+script = ExtResource("11")
+
+[node name="Panel" type="PanelContainer" parent="Sheet"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("panel")
+
+[node name="Lines" type="VBoxContainer" parent="Sheet/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 11
+
+[node name="Title" type="Label" parent="Sheet/Panel/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/line_spacing = -4
+theme_override_fonts/font = ExtResource("13")
+theme_override_font_sizes/font_size = 38
+autowrap_mode = 2
+
+[node name="Body" type="Label" parent="Sheet/Panel/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 2
+
+[node name="Buttons" type="VBoxContainer" parent="Sheet/Panel/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Sounds" type="Node" parent="."]
+script = ExtResource("10")
+
+[node name="Store" type="Node" parent="."]
+script = ExtResource("12")
