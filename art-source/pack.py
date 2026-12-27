@@ -49,7 +49,11 @@ for f in sorted(glob.glob(renders + '/*.png')):
         im = Image.fromarray((np.concatenate([c / np.maximum(al, 1e-3), al], -1) * 255).astype(np.uint8), 'RGBA')
         save(im.resize((im.width // 2, im.height // 2), Image.LANCZOS), name, 75)
     else:
-        save(im.convert('RGBA'), name)
+        im = im.convert('RGBA')
+        if name == 'captain-alarm':                     # a dark coat in red light needs lifting off the dark behind it
+            lut = [round(255 * (i / 255)**.68) for i in range(256)]
+            im = im.point(lut * 3 + list(range(256)))
+        save(im, name)
 for f in sorted(glob.glob(props + '/*.png')):
     im = halo(Image.open(f).convert('RGBA'), 9, 1.1, .55)
     save(im.resize((240, 192), Image.LANCZOS), 'card-' + os.path.basename(f)[:-4])
