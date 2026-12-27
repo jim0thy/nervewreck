@@ -1,14 +1,14 @@
 // The page: draws the state, plays the steps the engine returns, and takes input.
 {
-  const { RULES, CREW, CARDS, RELICS, THREATS, ROOMS, RESTS, SIGNALS, mult, move, worth, limit } = Engine;
+  const { RULES, LEVELS, CREW, CARDS, RELICS, THREATS, ROOMS, RESTS, SIGNALS, mult, move, worth, limit } = Engine;
   const $ = id => document.getElementById(id);
   const KEY = 'dead-air-ship-1';
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let state = null, picked = -1, busy = false, hurry = false, said = '', runs = 0, muted = false;
-  let chosen = -1, playtime = 0, lastTouch = 0;
+  let chosen = -1, playtime = 0, level = 1, lastTouch = 0;
   let drawnFight = null, lastBeat = 0, flat = false, warnTimer = 0;
 
-  const saved = () => ({ state, runs, muted, playtime });
+  const saved = () => ({ state, runs, muted, playtime, level });
   function save() { try { localStorage.setItem(KEY, JSON.stringify(saved())); } catch {} }
   const last = steps => steps[steps.length - 1].state;
   const signed = n => (n > 0 ? '+' + n : '−' + -n);
@@ -249,11 +249,14 @@
   function board() {
     const names = Object.keys(CREW), on = new Set(state && runs ? state.started : []);
     sheet(`<h1>Who goes in?</h1><p>Take three. Each brings four cards.</p>
-      <div class="crewpick">${names.map(n => `<button class="pick ${n}" data-n="${n}">${Art[n]}<span>${n}</span><small>${CREW[n].role}</small></button>`).join('')}</div>`,
+      <div class="crewpick">${names.map(n => `<button class="pick ${n}" data-n="${n}">${Art[n]}<span>${n}</span><small>${CREW[n].role}</small></button>`).join('')}</div>
+      <div id="levels"><b>Threat</b>${LEVELS.map((_, i) => `<button data-l="${i + 1}" aria-label="Threat level ${i + 1}">${i + 1}</button>`).join('')}<span></span></div>`,
       [['', () => begin(names.filter(n => on.has(n)))]]);
     const button = $('sheet').querySelector('.go');
     const show = () => {
       $('sheet').querySelectorAll('.pick').forEach(el => el.setAttribute('aria-pressed', on.has(el.dataset.n)));
+      $('levels').querySelectorAll('button').forEach(el => el.setAttribute('aria-pressed', +el.dataset.l === level));
+      $('levels').lastElementChild.textContent = LEVELS[level - 1].text;
       button.disabled = on.size !== RULES.crewSize;
       button.textContent = button.disabled ? `Pick ${RULES.crewSize - on.size} more` : 'Board the ship';
     };
@@ -263,11 +266,15 @@
       else { if (on.size === RULES.crewSize) on.delete([...on][0]); on.add(n); } // a fourth pick replaces the first
       Sound.play('pick'); show();
     }));
+    $('levels').addEventListener('click', e => {
+      const el = e.target.closest('[data-l]');
+      if (el) { level = +el.dataset.l; Sound.play('pick'); show(); }
+    });
     show();
   }
   function begin(crew) {
     runs++; playtime = 0;
-    state = Engine.newRun((Math.random() * 2 ** 31) | 0, crew);
+    state = Engine.newRun((Math.random() * 2 ** 31) | 0, crew, level);
     picked = -1; drawnFight = null;
     go();
   }
@@ -297,7 +304,7 @@
       }
     }));
     $('plan').innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="hull" d="M50 .5C72 1 90 8 94 22V94L86 99H14L6 94V22C10 8 28 1 50 .5z"/>${lines.join('')}</svg>${rooms.join('')}`;
-    $('where').textContent = 'Deck 1';
+    $('where').textContent = `Threat ${s.level || 1}`;
     $('condition').textContent = `Health ${s.health}, panic starts at ${s.next ?? s.base}`;
     $('room').innerHTML = `<b>${s.at ? 'Where next?' : 'Pick a way in'}</b>${s.crew.join(', ')}. ${s.cards.length} cards.`;
     $('enter').disabled = true; $('enter').textContent = 'Choose a room';
@@ -391,13 +398,14 @@
     return `<ul>${relics}<li><b>Your cards.</b> ${cards}.</li></ul>`;
   };
   function finish() {
-    const won = state.status === 'won', st = state.stats;
+    const won = state.status === 'won', st = state.stats, played = state.level || 1;
+    if (won && level === played && level < LEVELS.length) { level++; save(); } // a win offers the next level up
     const why = won ? 'The Captain is down, and the lift to the next deck is open.' : state.health <= 0 ? 'The threats got you.' : state.crew.length ? 'Only the Android is left to file the report.' : 'Nobody is left to hold the line.';
     sheet(`<h1>${won ? 'Deck cleared' : 'Dead air'}</h1><p>${why}</p>
-      <dl><dt>Reached</dt><dd>${ROOMS[Engine.room(state).type].name}, room ${state.at[0] + 1} of ${state.map.length}</dd><dt>Playing time</dt><dd>${Math.max(1, Math.round(playtime / 60000))} min</dd>
+      <dl><dt>Threat level</dt><dd>${played} of ${LEVELS.length}</dd><dt>Reached</dt><dd>${ROOMS[Engine.room(state).type].name}, room ${state.at[0] + 1} of ${state.map.length}</dd><dt>Playing time</dt><dd>${Math.max(1, Math.round(playtime / 60000))} min</dd>
       <dt>Biggest hit</dt><dd>${st.best ? `${st.best}, ${st.bestName}` : 'none'}</dd>
       <dt>Turns ended at 90 or more</dt><dd>${st.turnsHigh} of ${state.turns}</dd><dt>Turns ended below 40</dt><dd>${st.turnsLow} of ${state.turns}</dd>
-      <dt>Crew broken</dt><dd>${st.breaks.join(', ') || 'none'}</dd><dt>Runs started on this phone</dt><dd>${runs}</dd></dl>`, [['Go again', board]]);
+      <dt>Crew broken</dt><dd>${st.breaks.join(', ') || 'none'}</dd><dt>Runs started on this phone</dt><dd>${runs}</dd></dl>`, [[won && played < LEVELS.length ? `Try threat level ${played + 1}` : 'Go again', board]]);
   }
 
   // Input. Touching a card previews it; swiping it up, or a second tap, plays it.
@@ -471,7 +479,7 @@
     if (!d) try { d = usable(JSON.parse(localStorage.getItem(KEY))); } catch {}
     beat(); requestAnimationFrame(trace);
     if (d) {
-      state = d.state; runs = d.runs || 0; muted = !!d.muted; playtime = d.playtime || 0; Sound.toggle(!muted);
+      state = d.state; runs = d.runs || 0; muted = !!d.muted; playtime = d.playtime || 0; level = d.level || 1; Sound.toggle(!muted);
       go();
       return;
     }

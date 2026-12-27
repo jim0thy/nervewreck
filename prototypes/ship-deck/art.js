@@ -61,6 +61,7 @@ Object.assign(Art, {
 });
 Object.assign(Art.icons, {
   turret: 'M5 21l4-7h6l4 7M7 7h8v7H7zM15 9h7M15 12h5M10 7V4h2v3',
+  drone: 'M8 10h8v5H8zM8 11L3 7M16 11l5-4M1 6h5M18 6h5M12 15v4M10 19h4',
   vent: 'M3 4h18v16H3zM6 8h12M6 12h12M6 16h12',
   plate: 'M4 4h16v16H4zM7 7v.1M17 7v.1M7 17v.1M17 17v.1M9 12h6',
   over: 'M12 3a9 9 0 109 9M12 12l6-6M15 3h6v6',
