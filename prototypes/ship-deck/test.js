@@ -1,0 +1,99 @@
+// Rule checks: node test.js
+const assert = require('node:assert');
+const E = require('./engine.js');
+const last = steps => steps[steps.length - 1].state;
+const ALL = Object.keys(E.CREW), M = ['Marine', 'Medic', 'Engineer'], A = ['Marine', 'Medic', 'Android'];
+const fight = (over = {}, hand = [], crew = M) => ({ ...E.enter(E.newRun(1, crew), 0), hand, devices: [], ...over });
+const foe = (id, more) => ({ id, hp: 100, max: 100, power: 1, step: 0, ...more });
+
+// Crew: four core cards each, three crew, twelve cards.
+for (const c of ALL) assert.equal(Object.values(E.CARDS).filter(x => x.crew === c && x.core).length, 4);
+assert.equal(E.newRun(1, M).cards.length, 12);
+for (const [id, c] of Object.entries(E.CARDS)) if (c.from) assert(c.from.every(p => E.CARDS[p]) && c.from.some(p => E.CARDS[p].crew === c.crew), id);
+
+// Panic first, then the hit. A break takes the owner's cards from every pile.
+assert.deepEqual([0, 39, 40, 64, 65, 89, 90, 99].map(p => E.mult(fight(), p)), [1, 1, 2, 2, 3, 3, 5, 5]);
+let s = last(E.play(fight({ panic: 85, threats: [foe('crawler')] }, ['burst']), 0));
+assert.equal(s.panic, 93); assert.equal(s.stats.best, E.CARDS.burst.damage * 5);
+s = last(E.play(fight({ panic: 95 }, ['burst', 'sedate', 'flare']), 0));
+assert.deepEqual(s.crew, ['Medic', 'Engineer']); assert.equal(s.panic, 50); assert.deepEqual(s.hand, ['sedate']);
+assert(![...s.deck, ...s.discard, ...s.cards].some(id => E.CARDS[id].crew === 'Marine'));
+
+// The Android: no multiplier, no break, never the one at risk. Losing every human ends the run.
+s = fight({ panic: 95, edge: 'Medic', threats: [foe('crawler')] }, ['servo'], A);
+s = last(E.play(s, 0));
+assert.equal(s.stats.best, E.CARDS.servo.damage); assert.equal(s.edge, 'Medic');
+assert.equal(last(E.play(fight({ panic: 95, crew: ['Medic', 'Android'] }, ['adren'], A), 0)).status, 'lost');
+
+// The Engineer: devices act every turn, double when calm, are spent for the fight, and go when they break.
+s = last(E.play(fight({ panic: 20, threats: [foe('crawler')] }, ['turret']), 0));
+assert.deepEqual(s.devices, ['turret']); assert(!s.discard.includes('turret'));
+assert.equal(last(E.endTurn(s)).threats[0].hp, 100 - E.CARDS.turret.device.damage * 2);
+assert.equal(last(E.endTurn({ ...s, panic: 50 })).threats[0].hp, 100 - E.CARDS.turret.device.damage);
+assert.equal(E.forecast({ ...s, threats: [foe('crawler', { hp: 5 })] }).clears, true);
+assert.deepEqual(last(E.play({ ...s, panic: 99, edge: 'Engineer', hand: ['sentry'], oxygen: 3 }, 0)).devices, []);
+s = last(E.play(fight({ panic: 20, devices: ['turret'], threats: [foe('crawler')] }, ['over']), 0));
+assert.equal(s.threats[0].hp, 100 - E.CARDS.over.damage * 2 - E.CARDS.turret.device.damage * 2);
+
+// Threats
+assert.equal(E.forecast(fight({ panic: 95, threats: [foe('stalker')] })).damage, 20);
+assert.equal(E.forecast(fight({ panic: 20, threats: [foe('stalker')] })).damage, 4);
+assert.equal(E.forecast(fight({ threats: [foe('bloom', { step: 3 })] })).damage, 3 + 6);
+
+// Relics
+s = last(E.play(fight({ panic: 95, relics: ['redline'], threats: [foe('crawler')] }, ['breach']), 0));
+assert.equal(s.panic, 115); assert.equal(s.stats.best, E.CARDS.breach.damage * 5);
+s = last(E.play(fight({ panic: 99, relics: ['tags'], threats: [foe('crawler')] }, ['burst']), 0));
+assert.equal(s.threats[0].hp, 65); assert.equal(E.mult(s), 3);
+s = last(E.play(fight({ panic: 99, relics: ['tags'], threats: [foe('crawler', { hp: 9 })] }, ['burst']), 0));
+assert.equal(s.status, 'cleared');
+assert.equal(E.mult(fight({ relics: ['ice'] }), 39), 3); assert.equal(E.mult(fight({ relics: ['ice'] }), 40), 2);
+s = last(E.endTurn(fight({ panic: 10, relics: ['quiet'], threats: [foe('crawler')] })));
+assert.equal(s.oxygen, 4);
+
+// Rooms
+const at = (type, over) => { // any run standing in a room of this type
+  for (let seed = 1; seed < 400; seed++) {
+    let r = E.newRun(seed, M);
+    while (r.status === 'map' && E.exits(r).length) { r = E.enter(r, E.exits(r)[0][1]); if (E.room(r).type === type) return { ...r, ...over }; r = E.take(r, null); }
+  }
+};
+s = at('airlock', { health: 10, base: 40 });
+assert.equal(E.take(s, { kind: 'rest', id: 'sleep' }).health, 26);
+assert.equal(E.take(s, { kind: 'rest', id: 'settle' }).base, 20);
+s = at('salvage', { cards: ['sedate', 'rivet', 'burst', 'burst'], relics: [] });
+assert.deepEqual(E.offers(s).map(o => o.kind), ['weld', 'relic', 'relic']);
+assert.deepEqual(E.take(s, { kind: 'weld', id: 'steady' }).cards, ['burst', 'burst', 'steady']);
+for (const o of E.offers(at('signal'))) assert.equal(E.take(at('signal'), o).status, 'map');
+assert(E.take(at('signal', { health: 3 }), { kind: 'choice', id: 0 }).health >= 1);
+
+// Whole runs with careless play: every map can be walked, state is never changed in place, no card goes missing.
+let ends = {};
+for (let seed = 0; seed < 400; seed++) {
+  let r = E.newRun(seed, ALL.filter((_, i) => i !== seed % 4));
+  assert.equal(r.map.length, 7);
+  r.map.slice(0, 6).forEach((row, k) => { // every room can be reached and left
+    assert(row.every(x => x.to.length >= 1 && x.to.every(t => r.map[k + 1][t])));
+    if (k < 5) assert.equal(new Set(row.flatMap(x => x.to)).size, 3);
+  });
+  if (seed % 2) r.health = 900; // let half of them get far
+  for (let n = 0; n < 900 && !['won', 'lost'].includes(r.status); n++) {
+    const before = JSON.stringify(r);
+    let next;
+    if (r.status === 'map') { const e = E.exits(r); next = E.enter(r, e[n % e.length][1]); if (seed % 2) next.threats.forEach(t => { t.hp = Math.ceil(t.hp / 6); }); }
+    else if (r.status !== 'play') { const o = E.offers(r); assert(o.length >= 2); assert.deepEqual(o, E.offers(r)); next = E.take(r, o[n % o.length]); }
+    else {
+      const i = r.hand.findIndex((_, k) => E.canPlay(r, k)), f = E.forecast(r);
+      const steps = i < 0 || n % 5 === 4 ? E.endTurn(r) : E.play(r, i);
+      next = last(steps);
+      if (steps[steps.length - 1].text === 'Your turn.') assert.equal(r.health - next.health, f.damage);
+      if (next.status === 'play') assert.equal([...next.hand, ...next.deck, ...next.discard, ...next.spent].length, next.cards.length);
+      assert(next.panic >= 0 && next.panic < E.limit(next));
+    }
+    assert.equal(JSON.stringify(r), before);
+    r = next;
+  }
+  ends[r.status] = (ends[r.status] || 0) + 1;
+}
+assert(ends.won > 20 && ends.lost > 20 && !ends.play, JSON.stringify(ends));
+console.log('All rule checks passed.', ends);

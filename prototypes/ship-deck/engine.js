@@ -1,0 +1,419 @@
+// Dead Air, one full deck of the ship: all rules and numbers. No DOM in here.
+// Every function that changes a run is pure: it takes a state and returns a new one,
+// or a list of steps { text, kind, state, by }. The last step holds the new state;
+// by is the index of the threat that acted, if one did.
+const Engine = (() => {
+  const RULES = {
+    hand: 5, oxygen: 3, health: 40, startPanic: 40, breakReset: 50, limit: 100, crewSize: 3,
+    healAfterFight: 6,
+    calm: 40, // below this, cards and devices marked calm count double
+    curve: [[90, 5], [65, 3], [40, 2], [0, 1]], // [panic at or above, multiplier]
+  };
+
+  const CREW = {
+    Marine:   { role: 'Lands big hits. Spikes panic.' },
+    Medic:    { role: 'Raises or lowers panic precisely.' },
+    Engineer: { role: 'Builds devices that act every turn. Best below 40 panic.' },
+    Android:  { role: 'Same numbers at any panic. Never breaks, never multiplied.', immune: true },
+  };
+
+  // Panic applies first, then damage uses the new multiplier.
+  // calm: damage and block double below 40 panic. device: stays for the fight and acts every turn.
+  // flat: the multiplier never applies. core: in the deck from the start; the rest are found.
+  const CARDS = {
+    burst:   { crew: 'Marine', core: 1, name: 'Burst Fire',     cost: 1, damage: 6, panic: 8 },
+    shotgun: { crew: 'Marine', core: 1, name: 'Shotgun',        cost: 2, damage: 11, panic: 14 },
+    flare:   { crew: 'Marine', core: 1, name: 'Flare',          cost: 1, damage: 2, all: true, panic: 10 },
+    brace:   { crew: 'Marine', core: 1, name: 'Brace',          cost: 1, block: 9, panic: 5 },
+    butt:    { crew: 'Marine', name: 'Rifle Butt',     cost: 0, damage: 2, panic: 4 },
+    breach:  { crew: 'Marine', name: 'Breach Charge',  cost: 3, damage: 18, panic: 20 },
+
+    sedate:  { crew: 'Medic', core: 1, name: 'Sedative',       cost: 1, panic: -30 },
+    adren:   { crew: 'Medic', core: 1, name: 'Adrenaline',     cost: 0, panic: 12, draw: 2 },
+    pulse:   { crew: 'Medic', core: 1, name: 'Pulse Check',    cost: 1, setPanic: 85, draw: 1 },
+    rivet:   { crew: 'Medic', core: 1, name: 'Rivet Gun',      cost: 1, damage: 4 },
+    dress:   { crew: 'Medic', name: 'Field Dressing', cost: 1, heal: 6 },
+    breath:  { crew: 'Medic', name: 'Slow Breath',    cost: 1, panic: -12, block: 7 },
+
+    turret:  { crew: 'Engineer', core: 1, name: 'Turret',     cost: 1, device: { damage: 3, calm: true } },
+    vent:    { crew: 'Engineer', core: 1, name: 'Vent',       cost: 1, device: { panic: -7 } },
+    plate:   { crew: 'Engineer', core: 1, name: 'Hull Plate', cost: 1, block: 6, calm: true },
+    over:    { crew: 'Engineer', core: 1, name: 'Overclock',  cost: 1, damage: 4, calm: true, fire: true },
+    coil:    { crew: 'Engineer', name: 'Arc Coil',   cost: 2, device: { damage: 3, all: true, calm: true } },
+    shield:  { crew: 'Engineer', name: 'Shield Rig', cost: 1, device: { block: 3 } },
+
+    servo:   { crew: 'Android', core: 1, flat: true, name: 'Servo Punch', cost: 1, damage: 10 },
+    rail:    { crew: 'Android', core: 1, flat: true, name: 'Rail Shot',   cost: 2, damage: 22 },
+    frame:   { crew: 'Android', core: 1, flat: true, name: 'Hold Frame',  cost: 1, block: 9 },
+    scan:    { crew: 'Android', core: 1, flat: true, name: 'Scan',        cost: 0, draw: 1, block: 2 },
+    sweep:   { crew: 'Android', flat: true, name: 'Cold Sweep',  cost: 2, damage: 9, all: true },
+    coolant: { crew: 'Android', flat: true, name: 'Coolant',     cost: 1, panic: -14, block: 5 },
+
+    // Welded from two cards at a workbench. The two parts leave the deck.
+    steady:   { crew: 'Medic',    name: 'Steady Hands',   cost: 1, damage: 16, ignore: true, panic: -15, from: ['sedate', 'rivet'] },
+    fireball: { crew: 'Marine',   name: 'Fireball',       cost: 2, damage: 7, all: true, panic: 16, debt: 1, from: ['flare', 'breach'] },
+    berserk:  { crew: 'Marine',   name: 'Berserk',        cost: 1, damage: 11, panic: 20, draw: 1, from: ['shotgun', 'adren'] },
+    digin:    { crew: 'Marine',   name: 'Dig In',         cost: 1, block: 15, panic: -8, from: ['brace', 'breath'] },
+    stabil:   { crew: 'Medic',    name: 'Stabilise',      cost: 1, heal: 8, setPanic: 85, draw: 1, from: ['dress', 'pulse'] },
+    close:    { crew: 'Marine',   name: 'Close Quarters', cost: 0, damage: 7, panic: 9, from: ['burst', 'butt'] },
+    sentry:   { crew: 'Engineer', name: 'Hot Sentry',     cost: 1, panic: 8, device: { damage: 4, hot: true }, from: ['turret', 'burst'] },
+    freezer:  { crew: 'Engineer', name: 'Deep Freeze',    cost: 1, device: { panic: -9, block: 4 }, from: ['vent', 'frame'] },
+    bulwark:  { crew: 'Engineer', name: 'Bulwark',        cost: 1, block: 8, calm: true, draw: 1, from: ['plate', 'scan'] },
+    drive:    { crew: 'Engineer', name: 'Overdrive',      cost: 0, damage: 4, calm: true, fire: true, draw: 1, from: ['over', 'adren'] },
+    execute:  { crew: 'Android',  flat: true, name: 'Railgun', cost: 2, damage: 38, from: ['rail', 'servo'] },
+  };
+
+  const RELICS = {
+    redline: { name: 'Red Line',      text: 'Panic can reach 130 before anyone breaks. The multiplier still stops at 5.' },
+    tags:    { name: 'Dog Tags',      text: 'When someone breaks, every threat takes 35 damage. From then on your multiplier is 1 higher for each crew member lost.' },
+    wind:    { name: 'Second Wind',   text: 'The first card each turn that lifts panic to 90 or more gives you 1 oxygen.' },
+    exhale:  { name: 'Exhale',        text: 'Every kill lowers panic by 15.' },
+    skin:    { name: 'Thick Skin',    text: 'Your block is doubled while panic is 65 or more.' },
+    ice:     { name: 'Ice Water',     text: 'Below 40 panic your multiplier is 3.' },
+    battery: { name: 'Spare Battery', text: 'Every fight starts with a Turret already running.' },
+    quiet:   { name: 'Quiet Boots',   text: 'End your turn below 40 panic and you start the next with 1 more oxygen.' },
+  };
+
+  // Moves repeat in order. fear: your multiplier applies to its damage. grow: hits harder each time.
+  const THREATS = {
+    crawler:  { name: 'Crawler',  hp: 40, moves: [{ name: 'Claw', damage: 7 }, { name: 'Skitter', damage: 5, panic: 5 }] },
+    screamer: { name: 'Screamer', hp: 34, moves: [{ name: 'Wail', panic: 8 }, { name: 'Shriek', damage: 4, panic: 13 }] },
+    stalker:  { name: 'Stalker',  hp: 60, moves: [{ name: 'Hunt', damage: 4, fear: true }, { name: 'Circle', damage: 2, fear: true, panic: 4 }] },
+    bloom:    { name: 'Bloom',    hp: 46, moves: [{ name: 'Spread', damage: 3, grow: 2 }] },
+    captain:  { name: 'Captain',  hp: 170, moves: [{ name: 'Roll call', damage: 11, grow: 1 }, { name: 'Stare', damage: 3, fear: true, panic: 8 }, { name: 'Order', damage: 6, panic: 14 }] },
+  };
+  const ROOMS = {
+    fight:   { name: 'Threats', prize: 'a new card' },
+    nest:    { name: 'Nest', prize: 'a relic' },
+    salvage: { name: 'Salvage', prize: 'weld two cards, or a relic' },
+    airlock: { name: 'Airlock', prize: 'rest' },
+    signal:  { name: 'Signal', prize: 'unknown' },
+    bridge:  { name: 'Bridge', prize: 'the way out of this deck' },
+  };
+  // The ship, from the room you enter by up to the bridge. Each row is shuffled across three lanes.
+  const DECK_PLAN = [
+    ['fight', 'fight', 'fight'],
+    ['salvage', 'signal', 'fight'],
+    ['fight', 'nest', 'fight'],
+    ['airlock', 'signal', 'salvage'],
+    ['fight', 'nest', 'fight'],
+    ['airlock', 'salvage', 'airlock'],
+    ['bridge'],
+  ];
+  const PACKS = {
+    early: [['crawler', 'screamer'], ['stalker'], ['bloom', 'screamer'], ['crawler', 'crawler']],
+    late: [['stalker', 'screamer'], ['stalker', 'bloom'], ['crawler', 'bloom'], ['crawler', 'screamer', 'crawler']],
+    nest: [['stalker', 'screamer', 'crawler'], ['stalker', 'bloom', 'crawler'], ['bloom', 'screamer', 'bloom']],
+  };
+  // How threats scale by row.
+  const TOUGH = [0.85, 0.95, 1.1, 1.1, 1.2, 1.2, 1.1];
+  const POWER = [1, 1, 1.1, 1.1, 1.15, 1.15, 1.1];
+
+  const RESTS = {
+    sleep:  { name: 'Sleep', text: 'Recover 16 health.', heal: 16 },
+    settle: { name: 'Settle', text: 'Start every fight on this deck with 20 less panic.', base: -20 },
+    wire:   { name: 'Stay Wired', text: 'Start every fight on this deck with 25 more panic, and 1 more oxygen on the first turn.', base: 25, rush: 1 },
+  };
+  // Every outcome is shown before you choose. Nothing here is rolled in secret.
+  const SIGNALS = {
+    voice: { title: 'It knows your name', text: 'The radio has been off for an hour. It says the {who}’s name, twice, in a voice from home.', choices: [
+      { name: 'Answer it', text: 'Your next fight starts at 85 panic.', next: 85, relic: true },
+      { name: 'Pull the battery', text: 'Recover 8 health.', heal: 8 }] },
+    knocking: { title: 'Knocking', text: 'Something is knocking on the inside of a locked cabin. It stops when you stop walking.', choices: [
+      { name: 'Open it', text: 'Lose 9 health.', heal: -9, relic: true },
+      { name: 'Keep walking', text: 'Your next fight starts at 20 panic.', next: 20 }] },
+    distress: { title: 'Your own distress call', text: 'It is the {who}’s voice, calling for help. The recording is dated tomorrow.', choices: [
+      { name: 'Listen to the end', text: 'Start every fight on this deck with 15 more panic.', base: 15, relic: true },
+      { name: 'Wipe the tape', text: 'Start every fight on this deck with 10 less panic.', base: -10 }] },
+    pods: { title: 'The sleeping pods', text: 'Four pods. Three hold people who look like you. The fourth is open, and warm.', choices: [
+      { name: 'Climb in', text: 'Recover all health. Your next fight starts at 85 panic.', heal: 99, next: 85 },
+      { name: 'Strip the pod', text: 'Lose 5 health.', heal: -5, relic: true }] },
+  };
+
+  const copy = s => JSON.parse(JSON.stringify(s));
+  const has = (s, relic) => s.relics.includes(relic);
+  const humans = s => s.crew.filter(c => !CREW[c].immune);
+  const limit = s => (has(s, 'redline') ? 130 : RULES.limit);
+  const mult = (s, panic = s.panic) => (has(s, 'ice') && panic < RULES.calm ? 3 : RULES.curve.find(([at]) => panic >= at)[1])
+    + (has(s, 'tags') ? s.stats.breaks.length : 0);
+  const living = s => s.threats.filter(t => t.hp > 0);
+  const move = t => {
+    const all = THREATS[t.id].moves, m = all[t.step % all.length];
+    return m.damage ? { ...m, damage: Math.round(m.damage * t.power) + (m.grow || 0) * t.step } : m;
+  };
+
+  function random(s) {
+    s.seed = (s.seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(s.seed ^ (s.seed >>> 15), 1 | s.seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function shuffle(s, a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(random(s) * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function draw(s, n) {
+    while (n-- > 0) {
+      if (!s.deck.length) { s.deck = shuffle(s, s.discard); s.discard = []; }
+      if (!s.deck.length) return;
+      s.hand.push(s.deck.pop());
+    }
+  }
+
+  // The run
+  function buildMap(s) {
+    const signals = shuffle(s, Object.keys(SIGNALS));
+    const packs = Object.fromEntries(Object.entries(PACKS).map(([k, v]) => [k, shuffle(s, v.slice())]));
+    const deal = k => { const p = packs[k].shift(); packs[k].push(p); return p; };
+    return DECK_PLAN.map((plan, row) => shuffle(s, plan.slice()).map((type, lane) => {
+      const room = { type, to: [] };
+      if (type === 'fight') room.threats = deal(row < 2 ? 'early' : 'late');
+      if (type === 'nest') room.threats = deal('nest');
+      if (type === 'bridge') room.threats = ['captain'];
+      if (type === 'signal') { room.signal = signals.shift(); }
+      if (row + 1 < DECK_PLAN.length) {
+        const wide = DECK_PLAN[row + 1].length;
+        if (wide === 1) room.to = [0];
+        else room.to = lane === 1 ? [1, random(s) < 0.5 ? 0 : 2].sort() : [lane, 1].sort();
+      }
+      return room;
+    }));
+  }
+  function newRun(seed, crew = ['Marine', 'Medic', 'Engineer']) {
+    const s = {
+      v: 3, seed: seed | 0, crew: crew.slice(), started: crew.slice(),
+      cards: Object.keys(CARDS).filter(id => CARDS[id].core && crew.includes(CARDS[id].crew)),
+      relics: [], health: RULES.health, base: RULES.startPanic, rush: 0, next: null, at: null, path: [], status: 'map',
+      threats: [], hand: [], deck: [], discard: [], devices: [], spent: [], panic: RULES.startPanic,
+      oxygen: 0, block: 0, debt: 0, bonus: 0, winded: false, target: 0, turn: 0, turns: 0, fights: 0,
+      stats: { peak: 0, best: 0, bestName: '', turnsHigh: 0, turnsLow: 0, breaks: [] },
+    };
+    s.edge = humans(s)[0];
+    s.map = buildMap(s);
+    return s;
+  }
+  const room = s => s.map[s.at[0]][s.at[1]];
+  const exits = s => (s.at ? room(s).to.map(lane => [s.at[0] + 1, lane]) : s.map[0].map((_, lane) => [0, lane]));
+  function enter(prev, lane) {
+    const s = copy(prev);
+    s.at = exits(s).find(e => e[1] === lane);
+    s.path.push(lane);
+    if (room(s).threats) startFight(s); else Object.assign(s, { status: room(s).type, hand: [], devices: [], block: 0 });
+    return s;
+  }
+  const clampStart = p => Math.max(0, Math.min(95, p));
+  function startFight(s) {
+    const { threats, type } = room(s), tough = TOUGH[s.at[0]];
+    s.fights++;
+    s.threats = threats.map((id, i) => {
+      const max = Math.round(THREATS[id].hp * tough);
+      // Two of a kind start on different moves; a Bloom always starts small.
+      return { id, hp: max, max, power: POWER[s.at[0]], step: id !== 'bloom' && threats.indexOf(id) < i ? 1 : 0 };
+    });
+    s.deck = shuffle(s, s.cards.slice());
+    s.hand = []; s.discard = []; s.spent = []; s.devices = has(s, 'battery') ? ['turret'] : [];
+    s.turn = 0; s.target = 0; s.debt = 0; s.bonus = s.rush;
+    s.panic = clampStart(s.next ?? s.base); s.next = null;
+    s.edge = humans(s).includes(s.edge) ? s.edge : humans(s)[0];
+    s.status = 'play';
+    startTurn(s);
+  }
+  function startTurn(s) {
+    s.turn++; s.turns++;
+    s.oxygen = RULES.oxygen - s.debt + s.bonus; s.debt = 0; s.bonus = 0;
+    s.block = 0; s.winded = false;
+    draw(s, RULES.hand);
+  }
+
+  // The choices waiting in this room. The same state always gives the same choices.
+  function offers(prev) {
+    const s = copy(prev);
+    const relics = shuffle(s, Object.keys(RELICS).filter(id => !has(s, id))).map(id => ({ kind: 'relic', id }));
+    const of = room(s).type;
+    if (of === 'nest') return relics.slice(0, 3);
+    if (of === 'fight') {
+      const pool = Object.keys(CARDS).filter(id => !CARDS[id].from && s.crew.includes(CARDS[id].crew));
+      // Cards you don't have yet come up first.
+      const order = [...shuffle(s, pool.filter(id => !s.cards.includes(id))), ...shuffle(s, pool.filter(id => s.cards.includes(id)))];
+      return [...order.slice(0, 2), ...shuffle(s, order.slice(2)).slice(0, 1)].map(id => ({ kind: 'card', id }));
+    }
+    if (of === 'salvage') {
+      const welds = shuffle(s, Object.keys(CARDS).filter(id => CARDS[id].from && CARDS[id].from.every(c => s.cards.includes(c)))).map(id => ({ kind: 'weld', id }));
+      return [...welds.slice(0, 2), ...relics].slice(0, 3);
+    }
+    if (of === 'airlock') return Object.keys(RESTS).map(id => ({ kind: 'rest', id }));
+    if (of === 'signal') return SIGNALS[room(s).signal].choices.map((c, i) => ({ kind: 'choice', id: i, relic: c.relic && relics.length ? relics[0].id : undefined }));
+    return [];
+  }
+  function take(prev, offer) {
+    const s = copy(prev);
+    if (offer) {
+      const { kind, id } = offer;
+      if (kind === 'relic') s.relics.push(id);
+      if (kind === 'card') s.cards.push(id);
+      if (kind === 'weld') {
+        for (const part of CARDS[id].from) s.cards.splice(s.cards.indexOf(part), 1);
+        s.cards.push(id);
+      }
+      const does = kind === 'rest' ? RESTS[id] : kind === 'choice' ? SIGNALS[room(s).signal].choices[id] : {};
+      if (does.heal) s.health = Math.max(1, Math.min(RULES.health, s.health + does.heal));
+      if (does.base) s.base = clampStart(s.base + does.base);
+      if (does.rush) s.rush += does.rush;
+      if (does.next) s.next = does.next;
+      if (offer.relic) s.relics.push(offer.relic);
+    }
+    s.status = 'map'; s.threats = [];
+    return s;
+  }
+
+  // The fight
+  function hit(s, t, amount, name) {
+    t.hp = Math.max(0, t.hp - amount);
+    if (amount > s.stats.best) { s.stats.best = amount; s.stats.bestName = name; }
+  }
+  function settle(s, alive) { // after anything that can kill
+    if (has(s, 'exhale')) s.panic = Math.max(0, s.panic - 15 * (alive - living(s).length));
+    if (s.threats[s.target].hp <= 0) s.target = Math.max(0, s.threats.findIndex(t => t.hp > 0));
+    if (!living(s).length && s.status === 'play') {
+      s.status = room(s).type === 'bridge' ? 'won' : 'cleared';
+      s.health = Math.min(RULES.health, s.health + RULES.healAfterFight);
+    }
+  }
+  // Returns true if someone broke.
+  function setPanic(s, value, log) {
+    if (value < limit(s)) {
+      s.panic = Math.max(0, value);
+      s.stats.peak = Math.max(s.stats.peak, s.panic);
+      return false;
+    }
+    const who = s.edge;
+    const keep = id => CARDS[id].crew !== who;
+    s.crew = s.crew.filter(c => c !== who);
+    for (const pile of ['hand', 'deck', 'discard', 'cards', 'devices', 'spent']) s[pile] = s[pile].filter(keep);
+    s.panic = RULES.breakReset;
+    s.stats.peak = limit(s);
+    s.stats.breaks.push(who);
+    s.edge = humans(s)[0] || null;
+    if (!s.edge) s.status = 'lost';
+    else if (has(s, 'tags')) {
+      const alive = living(s).length;
+      for (const t of living(s)) hit(s, t, 35, 'Dog Tags');
+      settle(s, alive);
+    }
+    log(`The ${who} breaks. Their cards are gone.`, 'break');
+    return true;
+  }
+  function recorder(s) {
+    const steps = [];
+    return [steps, (text, kind, by) => steps.push({ text, kind, state: copy(s), by })];
+  }
+
+  const canPlay = (s, i) => s.status === 'play' && !!s.hand[i] && CARDS[s.hand[i]].cost <= s.oxygen;
+
+  // What a card is worth right now: panic lands first, then the multiplier applies.
+  function worth(s, id) {
+    const c = CARDS[id], panic = Math.max(0, c.setPanic ?? s.panic + (c.panic || 0));
+    const calm = c.calm && panic < RULES.calm ? 2 : 1;
+    return {
+      panic, breaks: !CREW[c.crew].immune && panic >= limit(s),
+      damage: (c.damage || 0) * calm * (c.ignore || c.flat || c.calm ? 1 : mult(s, panic)),
+      block: (c.block || 0) * calm * (has(s, 'skin') && panic >= 65 ? 2 : 1),
+    };
+  }
+  // What one device does if it acts now.
+  function deviceWorth(s, id) {
+    const d = CARDS[id].device, calm = d.calm && s.panic < RULES.calm ? 2 : 1;
+    return { damage: (d.damage || 0) * calm * (d.hot ? mult(s) : 1), block: d.block || 0, panic: d.panic || 0, all: d.all };
+  }
+  function runDevices(s) {
+    const alive = living(s).length;
+    let panic = 0;
+    for (const id of s.devices) {
+      const w = deviceWorth(s, id);
+      s.block += w.block; panic += w.panic;
+      if (!w.damage) continue;
+      const aim = s.threats[s.target].hp > 0 ? s.threats[s.target] : living(s)[0];
+      for (const t of w.all ? living(s) : aim ? [aim] : []) hit(s, t, w.damage, CARDS[id].name);
+    }
+    s.panic = Math.max(0, s.panic + panic);
+    settle(s, alive);
+  }
+
+  function play(prev, i) {
+    const s = copy(prev), [steps, log] = recorder(s);
+    if (!canPlay(s, i)) return steps;
+    const id = s.hand.splice(i, 1)[0], c = CARDS[id], w = worth(s, id), before = s.panic;
+    s.oxygen -= c.cost;
+    if (!CREW[c.crew].immune) s.edge = c.crew; // the Android never takes the strain
+    if (setPanic(s, w.panic, log)) return steps; // the card is lost with its owner
+    if (has(s, 'wind') && !s.winded && before < 90 && s.panic >= 90) { s.winded = true; s.oxygen++; }
+    if (c.debt) s.debt += c.debt;
+    if (c.device) { s.devices.push(id); s.spent.push(id); } else s.discard.push(id);
+    let said = c.device ? `${c.name} is running.` : `${c.name}.`;
+    if (c.damage) {
+      const alive = living(s).length;
+      const targets = c.all ? living(s) : [s.threats[s.target]];
+      for (const t of targets) hit(s, t, w.damage, c.name);
+      settle(s, alive);
+      said = `${c.name} hits for ${w.damage}${c.all ? ' each' : ''}.`;
+    }
+    s.block += w.block;
+    if (c.heal) s.health = Math.min(RULES.health, s.health + c.heal);
+    if (c.fire && s.status === 'play') runDevices(s);
+    if (c.draw) draw(s, c.draw);
+    log(said, c.damage ? 'hit' : 'card');
+    return steps;
+  }
+
+  function endTurn(prev) {
+    const s = copy(prev), [steps, log] = recorder(s);
+    if (s.status !== 'play') return steps;
+    if (s.panic >= 90) s.stats.turnsHigh++;
+    if (s.panic < RULES.calm) { s.stats.turnsLow++; if (has(s, 'quiet')) s.bonus = 1; }
+    s.discard.push(...s.hand); s.hand = [];
+    if (s.devices.length) {
+      runDevices(s);
+      log('Your devices act.', 'device');
+      if (s.status !== 'play') return steps;
+    }
+    for (const t of living(s)) {
+      if (t.hp <= 0) continue; // Dog Tags can kill between moves
+      const m = move(t), by = s.threats.indexOf(t);
+      t.step++;
+      // Damage lands before the same move's panic, so the shown number holds.
+      if (m.damage) {
+        const raw = m.damage * (m.fear ? mult(s) : 1);
+        const soaked = Math.min(s.block, raw);
+        s.block -= soaked;
+        s.health = Math.max(0, s.health - (raw - soaked));
+        if (s.health <= 0) s.status = 'lost';
+        log(`${THREATS[t.id].name}: ${m.name}, ${raw - soaked} damage${soaked ? ` (${soaked} blocked)` : ''}.`, 'hurt', by);
+        if (s.status !== 'play') return steps;
+      }
+      if (m.panic) {
+        if (!setPanic(s, s.panic + m.panic, log)) log(`${THREATS[t.id].name}: ${m.name}, +${m.panic} panic.`, 'fear', by);
+        if (s.status !== 'play') return steps;
+      }
+    }
+    startTurn(s);
+    log('Your turn.', 'turn');
+    return steps;
+  }
+
+  // What ending the turn now would do, with nothing hidden revealed.
+  function forecast(s) {
+    const steps = endTurn(s);
+    if (!steps.length) return null;
+    const end = steps[steps.length - 1].state, over = end.status === 'cleared' || end.status === 'won';
+    return {
+      damage: over ? 0 : s.health - end.health, panic: end.panic, dead: end.health <= 0, clears: over,
+      breaks: end.stats.breaks.slice(s.stats.breaks.length),
+    };
+  }
+
+  return { RULES, CREW, CARDS, RELICS, THREATS, ROOMS, RESTS, SIGNALS, mult, limit, worth, deviceWorth, move, living, humans, newRun, room, exits, enter, offers, take, canPlay, play, endTurn, forecast, copy };
+})();
+if (typeof module !== 'undefined') module.exports = Engine;

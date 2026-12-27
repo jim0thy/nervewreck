@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ship deck prototype</title>
+<meta name="claude:search" content="A playable prototype of a sci-fi horror deck-builder for a phone held in one hand. The player picks three of four crew, chooses a route up a branching map of one deck of a derelict ship, and swipes cards up to fight dark creatures while panic multiplies damage and breaks people at 100. Dark corridors that turn from pale green fog to red. Also: roguelike card game, Slay the Spire style run.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game">
+  <section id="scene" aria-label="Corridor">
+    <div id="corridor"></div>
+    <div id="red"></div>
+    <div id="threats"></div>
+    <div id="tunnel"></div>
+    <div id="crew"></div>
+    <div id="flash"></div>
+    <header><span id="healthbar"><i></i><b id="health"></b></span><span id="block"></span><span id="relics"></span><button class="menu">Menu</button></header>
+  </section>
+  <section id="gauge" aria-label="Panic">
+    <canvas id="trace" aria-hidden="true"></canvas>
+    <div id="mult"></div>
+    <div id="right"><div id="line"><span id="panic"></span><span id="devices"></span></div><div id="bar"></div><div id="ticks"></div></div>
+  </section>
+  <div id="info" aria-live="polite"><b></b><span></span></div>
+  <section id="hand" aria-label="Hand"></section>
+  <footer><span id="oxygen"></span><button id="end">End turn</button></footer>
+</main>
+<section id="deck" aria-label="Map of the deck" hidden>
+  <header><b id="where"></b><span id="condition"></span><button class="menu">Menu</button></header>
+  <div id="plan"></div>
+  <div id="room" aria-live="polite"></div>
+  <button id="enter" class="go">Choose a room</button>
+</section>
+<div id="gone" hidden><p></p></div>
+<div id="sheet" hidden><div role="dialog" aria-modal="true"></div></div>
+<script src="engine.js"></script>
+<script src="art.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
