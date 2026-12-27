@@ -2,7 +2,7 @@
 {
   const { RULES, LEVELS, CREW, CARDS, RELICS, THREATS, ROOMS, RESTS, SIGNALS, mult, move, worth, limit } = Engine;
   const $ = id => document.getElementById(id);
-  const KEY = 'dead-air-ship-1';
+  const KEY = 'dead-air-ship-1'; // from the old title; changing it would lose saved runs
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let state = null, picked = -1, busy = false, hurry = false, said = '', runs = 0, muted = false;
   let chosen = -1, playtime = 0, level = 1, lastTouch = 0;
@@ -484,7 +484,7 @@
       return;
     }
     state = Engine.enter(Engine.newRun(1), 0); render(); // something to look at behind the first screen
-    sheet(`<h1>Fear makes you stronger, until it breaks you</h1><p>Turn your sound on, and your ringer too on an iPhone.</p>${RULE_TEXT}`, [['Start', board]]);
+    sheet(`<h1>Nerve Wreck</h1><p><b>Fear makes you stronger, until it breaks you.</b></p><p>Turn your sound on, and your ringer too on an iPhone.</p>${RULE_TEXT}`, [['Start', board]]);
   }
   const hot = window.claude?.hot;
   hot?.snapshot(() => (runs ? saved() : {}));
