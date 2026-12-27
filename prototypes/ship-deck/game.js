@@ -60,14 +60,14 @@
     drawnFight = key;
     $('threats').innerHTML = state.threats.map((t, i) => `<button class="threat" data-t="${i}">
       <span class="next"></span><span class="tag"></span><span class="hp"><i></i><i></i></span>
-      <span class="body"><svg viewBox="0 0 120 170" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${Art[t.id]}</svg></span></button>`).join('');
+      <span class="body">${Art.threat(t.id)}</span></button>`).join('');
   }
   function drawHand() {
     $('hand').innerHTML = state.hand.map((id, i) => {
       const c = CARDS[id], e = effect(i);
       const up = e.fatal ? 'the ' + c.crew : c.panic > 0 || (c.panic && (c.damage || c.block)) ? `${signed(c.panic)} panic` : kindOf(c);
       return `<button class="card ${c.crew} ${Engine.canPlay(state, i) ? '' : 'no'} ${e.fatal ? 'fatal' : ''}" data-c="${i}" aria-label="${c.name}, ${c.cost} oxygen, ${e.long}">
-        <span class="cost">${c.cost}</span><svg viewBox="0 0 24 24"><path d="${Art.icons[id]}"/></svg>
+        <span class="cost">${c.cost}</span>${Art.object(id)}
         <span class="name">${c.name}</span><span class="big${isNaN(String(e.big).replace('−', '-')) ? ' word' : ''}">${e.big}</span><span class="up">${up}</span></button>`;
     }).join('');
   }
@@ -103,7 +103,7 @@
     const actor = picked >= 0 ? CARDS[s.hand[picked]].crew : s.edge, risk = actor && CREW[actor].immune ? s.edge : actor;
     if ($('crew').dataset.who !== s.started.join()) {
       $('crew').dataset.who = s.started.join();
-      $('crew').innerHTML = s.started.map(who => `<div data-w="${who}">${Art[who]}</div>`).join('');
+      $('crew').innerHTML = s.started.map(who => `<div data-w="${who}">${Art.crew(who)}</div>`).join('');
     }
     for (const el of $('crew').children) el.className = `${el.dataset.w} ${!s.crew.includes(el.dataset.w) ? 'broken' : risk === el.dataset.w ? 'edge' : ''}`;
     $('devices').innerHTML = s.devices.map(id => {
@@ -125,7 +125,6 @@
     for (const el of $('hand').children) el.classList.toggle('sel', +el.dataset.c === picked);
   }
   function render() { buildThreats(); drawHand(); drawView(); }
-  $('corridor').innerHTML = Art.corridor;
 
   // Effects
   function jolt(power) {
@@ -183,6 +182,7 @@
       Sound.beat(p);
       if (!still) {
         $('mult').animate([{ transform: 'scale(1)' }, { transform: `scale(${1.02 + p * .0016})` }, { transform: 'scale(1)' }], { duration: 240 });
+        document.querySelectorAll('.glow').forEach(el => el.animate([{ opacity: 1 }, { opacity: .45 }], { duration: 420, easing: 'ease-out' }));
         if (p >= 65) $('red').animate([{ filter: 'brightness(1.45)' }, { filter: 'brightness(1)' }], { duration: 320 });
       }
     }
@@ -247,9 +247,10 @@
     <p>Hold a card to see what it does. Swipe it up to play it, or tap it twice. Pick your way up through the ship to the bridge.</p>`;
   // Boarding: pick three of the four crew.
   function board() {
+    document.body.classList.remove('intro');
     const names = Object.keys(CREW), on = new Set(state && runs ? state.started : []);
     sheet(`<h1>Who goes in?</h1><p>Take three. Each brings four cards.</p>
-      <div class="crewpick">${names.map(n => `<button class="pick ${n}" data-n="${n}">${Art[n]}<span>${n}</span><small>${CREW[n].role}</small></button>`).join('')}</div>`,
+      <div class="crewpick">${names.map(n => `<button class="pick ${n}" data-n="${n}">${Art.portrait(n)}<span>${n}</span><small>${CREW[n].role}</small></button>`).join('')}</div>`,
       [['', () => begin(names.filter(n => on.has(n)))]]);
     const button = $('sheet').querySelector('.go');
     const show = () => {
@@ -296,7 +297,7 @@
         lines.push(`<path class="way ${k}" d="M${x} ${y}L${x2} ${y2}"/>`);
       }
     }));
-    $('plan').innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="hull" d="M50 .5C72 1 90 8 94 22V94L86 99H14L6 94V22C10 8 28 1 50 .5z"/>${lines.join('')}</svg>${rooms.join('')}`;
+    $('plan').innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>${rooms.join('')}`;
     $('where').textContent = 'Deck 1';
     $('condition').textContent = `Health ${s.health}, panic starts at ${s.next ?? s.base}`;
     $('room').innerHTML = `<b>${s.at ? 'Where next?' : 'Pick a way in'}</b>${s.crew.join(', ')}. ${s.cards.length} cards.`;
@@ -366,7 +367,7 @@
         salvage: ['Salvage', 'There is a workbench here. Weld two cards into one, or take what was left behind.'],
         airlock: ['Airlock', `The doors hold. You have a few quiet minutes. Health is ${state.health} of ${RULES.health}.`] }[type];
     let taken = -1;
-    const cards = looks.map((o, i) => `<button class="pick ${o.crew || ''}" data-p="${i}" aria-pressed="false">${icon(o.icon)}<span>${o.name}</span><span class="from">${o.from ? o.from.map(c => icon(c)).join('+') : o.tag}</span></button>`).join('');
+    const cards = looks.map((o, i) => `<button class="pick ${o.crew || ''}" data-p="${i}" aria-pressed="false">${Art.object(o.icon)}<span>${o.name}</span><span class="from">${o.from ? o.from.map(c => icon(c)).join('+') : o.tag}</span></button>`).join('');
     const leave = offer => { state = Engine.take(state, offer); go(); };
     sheet(`<h1>${title}</h1><p>${text}</p><div class="choices ${list.length === 2 ? 'two' : ''}">${cards}</div><p id="why" aria-live="polite">Tap one to see what it does.</p>`,
       [['Choose one', () => { Sound.play(list[taken].kind === 'weld' ? 'weld' : 'relic'); leave(list[taken]); }],
@@ -465,6 +466,10 @@
     [muted ? 'Turn sound on' : 'Turn sound off', () => { muted = !muted; Sound.toggle(!muted); save(); menu(); }], ['Start a new run', board]]);
   document.querySelectorAll('.menu').forEach(el => el.addEventListener('click', () => { if (!busy) menu(); }));
 
+  // Fetch the pictures early, so nothing pops in mid-fight.
+  const pictures = Art.preload([...Object.keys(CARDS), ...Object.keys(RELICS), ...Object.keys(RESTS)].map(id => 'card-' + id)
+    .concat(Object.keys(THREATS).flatMap(id => ['cold', 'alarm', 'glow'].map(k => `${id}-${k}`)), Object.keys(CREW).flatMap(id => ['cold', 'alarm', 'front'].map(k => `${id}-${k}`)), 'deck'));
+
   function start(data) {
     const usable = x => (x && x.state && x.state.v === 3 ? x : null);
     let d = usable(data);
@@ -476,6 +481,7 @@
       return;
     }
     state = Engine.enter(Engine.newRun(1), 0); render(); // something to look at behind the first screen
+    document.body.classList.add('intro');
     sheet(`<h1>Fear makes you stronger, until it breaks you</h1><p>Turn your sound on, and your ringer too on an iPhone.</p>${RULE_TEXT}`, [['Start', board]]);
   }
   const hot = window.claude?.hot;
