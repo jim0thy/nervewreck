@@ -1,6 +1,7 @@
 // Dead Air, panic fight prototype: all rules and numbers. No DOM in here.
 // play() and endTurn() are pure: they take a state and return a list of steps,
-// each { text, kind, state }. The last step holds the new state.
+// each { text, kind, state, by }. The last step holds the new state; by is the
+// index of the threat that acted, if one did.
 const Engine = (() => {
   const RULES = {
     hand: 5, oxygen: 3, health: 40, startPanic: 40, breakReset: 50,
@@ -110,7 +111,7 @@ const Engine = (() => {
   }
   function recorder(s) {
     const steps = [];
-    return [steps, (text, kind) => steps.push({ text, kind, state: copy(s) })];
+    return [steps, (text, kind, by) => steps.push({ text, kind, state: copy(s), by })];
   }
 
   const canPlay = (s, i) => s.status === 'play' && !!s.hand[i] && CARDS[s.hand[i]].cost <= s.oxygen;
@@ -146,7 +147,7 @@ const Engine = (() => {
     if (s.panic >= 90) s.stats.turnsHigh++;
     s.discard.push(...s.hand); s.hand = [];
     for (const t of living(s)) {
-      const m = move(t);
+      const m = move(t), by = s.threats.indexOf(t);
       t.step++;
       // Damage lands before the same move's panic, so the shown number holds.
       if (m.damage) {
@@ -155,11 +156,11 @@ const Engine = (() => {
         s.block -= soaked;
         s.health = Math.max(0, s.health - (raw - soaked));
         if (s.health <= 0) s.status = 'lost';
-        log(`${THREATS[t.id].name}: ${m.name}, ${raw - soaked} damage${soaked ? ` (${soaked} blocked)` : ''}.`, 'hurt');
+        log(`${THREATS[t.id].name}: ${m.name}, ${raw - soaked} damage${soaked ? ` (${soaked} blocked)` : ''}.`, 'hurt', by);
         if (s.status === 'lost') return steps;
       }
       if (m.panic) {
-        if (!setPanic(s, s.panic + m.panic, log)) log(`${THREATS[t.id].name}: ${m.name}, +${m.panic} panic.`, 'fear');
+        if (!setPanic(s, s.panic + m.panic, log)) log(`${THREATS[t.id].name}: ${m.name}, +${m.panic} panic.`, 'fear', by);
         if (s.status === 'lost') return steps;
       }
     }

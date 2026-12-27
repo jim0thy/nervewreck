@@ -1,11 +1,13 @@
 # Panic fight prototype
 
-A throwaway, no-art web page that asks one question from the design brief: is pushing panic from 85 to 95 thrilling? It does not decide the engine.
+A throwaway web page with placeholder drawings and made-in-code sound that asks one question from the design brief: is pushing panic from 85 to 95 thrilling? It does not decide the engine.
 
 Open `index.html` in a browser. It is portrait and one-handed, and it saves after every move.
 
 - `engine.js`: the rules, cards, threats and numbers. Tune the game here.
-- `index.html`: the page.
+- `index.html`, `style.css`, `game.js`: the page, its look, and its input and effects.
+- `art.js`: placeholder drawings.
+- `sound.js`: every sound, made in code.
 - `test.js`: rule checks (`node test.js`).
 - `simulate.js`: bots that check the balance (`node simulate.js 100`).
 
@@ -16,3 +18,5 @@ Choices made here that the brief leaves open:
 - Whoever acted last is the one who breaks. A card that breaks its owner has no effect.
 - The Stalker punishes high panic: your multiplier applies to its damage too.
 - Health is shared. The run ends when it reaches 0 or both crew have broken.
+
+The first version was text and buttons with no art, as the brief asks. Jim found it too bare to judge the feeling, so this version adds sound, darkness and pictures. The rules and numbers did not change.
