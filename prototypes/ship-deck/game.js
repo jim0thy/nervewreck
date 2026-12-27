@@ -484,7 +484,7 @@
       return;
     }
     state = Engine.enter(Engine.newRun(1), 0); render(); // something to look at behind the first screen
-    sheet(`<h1>Nerve Wreck</h1><p><b>Fear makes you stronger, until it breaks you.</b></p><p>Turn your sound on, and your ringer too on an iPhone.</p>${RULE_TEXT}`, [['Start', board]]);
+    sheet(`<h1>Nervewreck</h1><p><b>Fear makes you stronger, until it breaks you.</b></p><p>Turn your sound on, and your ringer too on an iPhone.</p>${RULE_TEXT}`, [['Start', board]]);
   }
   const hot = window.claude?.hot;
   hot?.snapshot(() => (runs ? saved() : {}));

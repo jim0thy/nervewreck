@@ -1,4 +1,4 @@
-# Nerve Wreck: ship deck prototype
+# Nervewreck: ship deck prototype
 
 One full deck of the ship, as a throwaway web page. It asks whether the game stays fun over a longer run with more than one way to win, including a low-panic build. It does not decide the engine. The one-fight prototype before it is in `../panic-fight`.
 

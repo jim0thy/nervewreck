@@ -1,4 +1,4 @@
-// Nerve Wreck, one full deck of the ship: all rules and numbers. No DOM in here.
+// Nervewreck, one full deck of the ship: all rules and numbers. No DOM in here.
 // Every function that changes a run is pure: it takes a state and returns a new one,
 // or a list of steps { text, kind, state, by }. The last step holds the new state;
 // by is the index of the threat that acted, if one did.
