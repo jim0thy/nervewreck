@@ -1,4 +1,4 @@
-# Ship deck prototype
+# Nervewreck: ship deck prototype
 
 One full deck of the ship, as a throwaway web page. It asks whether the game stays fun over a longer run with more than one way to win, including a low-panic build. It does not decide the engine. The one-fight prototype before it is in `../panic-fight`.
 
@@ -18,5 +18,5 @@ Choices made here that the brief leaves open:
 - The map has seven rows, and the last is the Captain. Rooms show who is inside before you choose.
 - Signal rooms show every outcome before you choose.
 - Healing: 6 after every fight, 8 more if you take no card, a guaranteed airlock before the Captain, and Field Dressing in every Medic deck. Healing cards work once a fight, so stalling never pays.
-- Four threat levels. Higher ones raise damage and panic rather than health, so fights don't get longer. Bots that pick prizes at random win about 65, 42, 19 and 3% of runs.
+- Four threat levels: Static, Mayday, Last Words and Dead Air. Higher ones raise damage and panic rather than health, so fights don't get longer. Bots that pick prizes at random win about 65, 42, 19 and 3% of runs.
 - Red Line: panic can reach 130, with no extra multiplier. Dog Tags: a break also deals 35 damage to every threat.

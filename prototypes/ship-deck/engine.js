@@ -1,4 +1,4 @@
-// Dead Air, one full deck of the ship: all rules and numbers. No DOM in here.
+// Nervewreck, one full deck of the ship: all rules and numbers. No DOM in here.
 // Every function that changes a run is pure: it takes a state and returns a new one,
 // or a list of steps { text, kind, state, by }. The last step holds the new state;
 // by is the index of the threat that acted, if one did.
@@ -116,10 +116,10 @@ const Engine = (() => {
 
   // Threat levels hit harder and frighten more. Health barely moves, so fights don't get longer.
   const LEVELS = [
-    { damage: 1.1, panic: 0, hp: 1, text: 'For a first run.' },
-    { damage: 1.25, panic: 1, hp: 1, text: 'They hit harder and frighten more.' },
-    { damage: 1.4, panic: 2, hp: 1.05, text: 'A mistake costs you someone.' },
-    { damage: 1.55, panic: 4, hp: 1.1, text: 'Nobody should come back from this.' },
+    { name: 'Static', damage: 1.1, panic: 0, hp: 1, text: 'For a first run.' },
+    { name: 'Mayday', damage: 1.25, panic: 1, hp: 1, text: 'They hit harder and frighten more.' },
+    { name: 'Last Words', damage: 1.4, panic: 2, hp: 1.05, text: 'A mistake costs you someone.' },
+    { name: 'Dead Air', damage: 1.55, panic: 4, hp: 1.1, text: 'Nobody should come back from this.' },
   ];
 
   const RESTS = {

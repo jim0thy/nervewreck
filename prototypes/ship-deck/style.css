@@ -126,11 +126,11 @@ footer{display:flex;align-items:center;gap:14px;padding:0 16px 12px}
 .crewpick .portrait{height:112px;margin-bottom:-6px;-webkit-mask:linear-gradient(#000 72%,transparent);mask:linear-gradient(#000 72%,transparent)}
 .crewpick small{font:400 14px/1.2 "Saira Semi Condensed",sans-serif;text-align:center}
 .crewpick .pick[aria-pressed=true]{transform:none;filter:none}
-#levels{display:flex;align-items:center;gap:7px;font-size:14px;line-height:1.2;color:var(--soft)}#levels b{font-size:21px;flex:none;color:var(--text)}
-#levels button{width:44px;height:44px;flex:none;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,9px 100%,0 calc(100% - 9px));background:#24343a;font:700 23px var(--head);text-align:center}#levels button[aria-pressed=true]{background:linear-gradient(#ff5a44,#b91c10);color:#fff}
+#levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;font-size:14px;line-height:1.2;text-align:center;color:var(--soft)}#levels span{grid-column:1/-1}
+#levels button{height:44px;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,9px 100%,0 calc(100% - 9px));background:#24343a;color:var(--text);font:700 18px var(--head);white-space:nowrap}#levels button[aria-pressed=true]{background:linear-gradient(#ff5a44,#b91c10);color:#fff}
 /* First screen: the corridor, and what is waiting in it */
 .intro #scene{position:absolute;inset:0 0 34%}.intro #scene header,.intro .threat>:not(.body),.intro #gauge,.intro #info,.intro #hand,.intro footer{visibility:hidden}
-.intro #threats{inset:4% 0 14%}.intro #sheet{background:none}.intro #sheet>div{background:linear-gradient(transparent,#070b0de0 70px,#070b0d 40%);border:0;box-shadow:none;padding-top:70px}
+.intro #sheet h1{font-size:62px;line-height:.9}.intro #sheet h1+p b{font-size:22px}.intro #threats{inset:4% 0 14%}.intro #sheet{background:none}.intro #sheet>div{background:linear-gradient(transparent,#070b0de0 70px,#070b0d 40%);border:0;box-shadow:none;padding-top:70px}
 
 /* Map */
 #deck{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 40%,#16252b,#04080a 75%);display:flex;flex-direction:column;align-items:center;z-index:3}
