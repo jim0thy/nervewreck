@@ -129,8 +129,8 @@ footer{display:flex;align-items:center;gap:14px;padding:0 16px 12px}
 .crewpick .pick{min-height:0;padding:8px 8px 9px;font-size:21px;opacity:.6;justify-content:flex-start;gap:3px}
 .crewpick .pick svg{width:auto;height:74px;stroke:none;fill:none}.crewpick .pick small{font:400 14px/1.2 Barlow,sans-serif;text-align:center}
 .crewpick .pick[aria-pressed=true]{opacity:1;transform:none}
-#levels{display:flex;align-items:center;gap:7px;font-size:14px;line-height:1.2}#levels b{font-size:18px;flex:none}
-#levels button{width:44px;height:44px;flex:none;border:2px solid #ffffff80;border-radius:6px;font:700 20px "Barlow Condensed","Arial Narrow",sans-serif;text-align:center}#levels button[aria-pressed=true]{background:var(--red);border-color:#fff}
+#levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;font-size:14px;line-height:1.2;text-align:center}#levels span{grid-column:1/-1}
+#levels button{height:44px;border:2px solid #ffffff80;border-radius:6px;font:700 16px "Barlow Condensed","Arial Narrow",sans-serif;padding:0;text-align:center;white-space:nowrap}#levels button[aria-pressed=true]{background:var(--red);border-color:#fff}
 .choices.two{grid-template-columns:1fr 1fr}
 .threat .grow{font-size:14px}
 @media(max-height:690px){.room{width:46px;height:46px;margin:-23px 0 0 -23px}#room{min-height:70px;padding-block:4px}.crewpick .pick svg{height:54px}#deck header{padding-block:0}}

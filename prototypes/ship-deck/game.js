@@ -250,7 +250,7 @@
     const names = Object.keys(CREW), on = new Set(state && runs ? state.started : []);
     sheet(`<h1>Who goes in?</h1><p>Take three. Each brings four cards.</p>
       <div class="crewpick">${names.map(n => `<button class="pick ${n}" data-n="${n}">${Art[n]}<span>${n}</span><small>${CREW[n].role}</small></button>`).join('')}</div>
-      <div id="levels"><b>Threat</b>${LEVELS.map((_, i) => `<button data-l="${i + 1}" aria-label="Threat level ${i + 1}">${i + 1}</button>`).join('')}<span></span></div>`,
+      <div id="levels">${LEVELS.map((l, i) => `<button data-l="${i + 1}">${l.name}</button>`).join('')}<span></span></div>`,
       [['', () => begin(names.filter(n => on.has(n)))]]);
     const button = $('sheet').querySelector('.go');
     const show = () => {
@@ -304,7 +304,7 @@
       }
     }));
     $('plan').innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="hull" d="M50 .5C72 1 90 8 94 22V94L86 99H14L6 94V22C10 8 28 1 50 .5z"/>${lines.join('')}</svg>${rooms.join('')}`;
-    $('where').textContent = `Threat ${s.level || 1}`;
+    $('where').textContent = LEVELS[(s.level || 1) - 1].name;
     $('condition').textContent = `Health ${s.health}, panic starts at ${s.next ?? s.base}`;
     $('room').innerHTML = `<b>${s.at ? 'Where next?' : 'Pick a way in'}</b>${s.crew.join(', ')}. ${s.cards.length} cards.`;
     $('enter').disabled = true; $('enter').textContent = 'Choose a room';
@@ -402,10 +402,10 @@
     if (won && level === played && level < LEVELS.length) { level++; save(); } // a win offers the next level up
     const why = won ? 'The Captain is down, and the lift to the next deck is open.' : state.health <= 0 ? 'The threats got you.' : state.crew.length ? 'Only the Android is left to file the report.' : 'Nobody is left to hold the line.';
     sheet(`<h1>${won ? 'Deck cleared' : 'Dead air'}</h1><p>${why}</p>
-      <dl><dt>Threat level</dt><dd>${played} of ${LEVELS.length}</dd><dt>Reached</dt><dd>${ROOMS[Engine.room(state).type].name}, room ${state.at[0] + 1} of ${state.map.length}</dd><dt>Playing time</dt><dd>${Math.max(1, Math.round(playtime / 60000))} min</dd>
+      <dl><dt>Threat level</dt><dd>${LEVELS[played - 1].name}, ${played} of ${LEVELS.length}</dd><dt>Reached</dt><dd>${ROOMS[Engine.room(state).type].name}, room ${state.at[0] + 1} of ${state.map.length}</dd><dt>Playing time</dt><dd>${Math.max(1, Math.round(playtime / 60000))} min</dd>
       <dt>Biggest hit</dt><dd>${st.best ? `${st.best}, ${st.bestName}` : 'none'}</dd>
       <dt>Turns ended at 90 or more</dt><dd>${st.turnsHigh} of ${state.turns}</dd><dt>Turns ended below 40</dt><dd>${st.turnsLow} of ${state.turns}</dd>
-      <dt>Crew broken</dt><dd>${st.breaks.join(', ') || 'none'}</dd><dt>Runs started on this phone</dt><dd>${runs}</dd></dl>`, [[won && played < LEVELS.length ? `Try threat level ${played + 1}` : 'Go again', board]]);
+      <dt>Crew broken</dt><dd>${st.breaks.join(', ') || 'none'}</dd><dt>Runs started on this phone</dt><dd>${runs}</dd></dl>`, [[won && played < LEVELS.length ? `Try ${LEVELS[played].name}` : 'Go again', board]]);
   }
 
   // Input. Touching a card previews it; swiping it up, or a second tap, plays it.
