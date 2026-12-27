@@ -99,6 +99,7 @@ header b{font-size:22px}
   // What a card would do right now, in as few words as possible.
   function describe(i) {
     const c = CARDS[state.hand[i]];
+    if (state.status !== 'play') return ''; // the room is over, so nothing can be played
     const steps = Engine.play({ ...state, oxygen: 9 }, i);
     const broke = last(steps).stats.breaks.length > state.stats.breaks.length;
     if (broke) return `<span class="bad">Breaks the ${c.crew}, no effect</span>`;
