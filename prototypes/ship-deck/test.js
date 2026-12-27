@@ -35,6 +35,11 @@ assert.deepEqual(last(E.play({ ...s, panic: 99, edge: 'Engineer', hand: ['sentry
 s = last(E.play(fight({ panic: 20, devices: ['turret'], threats: [foe('crawler')] }, ['over']), 0));
 assert.equal(s.threats[0].hp, 100 - E.CARDS.over.damage * 2 - E.CARDS.turret.device.damage * 2);
 
+// A played card can't be drawn again in the same turn, so free draws never loop.
+s = fight({ deck: [], discard: ['scan'] }, ['scan'], A);
+s = last(E.play(last(E.play(s, 0)), 0));
+assert.deepEqual(s.hand, []); assert.equal(last(E.endTurn(s)).hand.length, 2);
+
 // Threats
 assert.equal(E.forecast(fight({ panic: 95, threats: [foe('stalker')] })).damage, 20);
 assert.equal(E.forecast(fight({ panic: 20, threats: [foe('stalker')] })).damage, 4);
@@ -51,6 +56,11 @@ assert.equal(E.mult(fight({ relics: ['ice'] }), 39), 3); assert.equal(E.mult(fig
 s = last(E.endTurn(fight({ panic: 10, relics: ['quiet'], threats: [foe('crawler')] })));
 assert.equal(s.oxygen, 4);
 
+// Healing: a dressing works once a fight, and every route offers it.
+s = last(E.play(fight({ health: 10 }, ['dress']), 0));
+assert.equal(s.health, 18); assert.deepEqual(s.spent, ['dress']); assert(!s.discard.includes('dress'));
+assert(E.newRun(1, A).cards.includes('dress'));
+
 // Rooms
 const at = (type, over) => { // any run standing in a room of this type
   for (let seed = 1; seed < 400; seed++) {
@@ -61,6 +71,9 @@ const at = (type, over) => { // any run standing in a room of this type
 s = at('airlock', { health: 10, base: 40 });
 assert.equal(E.take(s, { kind: 'rest', id: 'sleep' }).health, 26);
 assert.equal(E.take(s, { kind: 'rest', id: 'settle' }).base, 20);
+s = at('fight', { health: 10, status: 'cleared' });
+assert.equal(E.offers(s).length, 4); assert.equal(E.take(s, E.offers(s)[3]).health, 18);
+assert(E.newRun(5).map[5].every(x => x.type === 'airlock'));
 s = at('salvage', { cards: ['sedate', 'rivet', 'burst', 'burst'], relics: [] });
 assert.deepEqual(E.offers(s).map(o => o.kind), ['weld', 'relic', 'relic']);
 assert.deepEqual(E.take(s, { kind: 'weld', id: 'steady' }).cards, ['burst', 'burst', 'steady']);
@@ -87,7 +100,7 @@ for (let seed = 0; seed < 400; seed++) {
       const steps = i < 0 || n % 5 === 4 ? E.endTurn(r) : E.play(r, i);
       next = last(steps);
       if (steps[steps.length - 1].text === 'Your turn.') assert.equal(r.health - next.health, f.damage);
-      if (next.status === 'play') assert.equal([...next.hand, ...next.deck, ...next.discard, ...next.spent].length, next.cards.length);
+      if (next.status === 'play') assert.equal([...next.hand, ...next.deck, ...next.discard, ...next.played, ...next.spent].length, next.cards.length);
       assert(next.panic >= 0 && next.panic < E.limit(next));
     }
     assert.equal(JSON.stringify(r), before);

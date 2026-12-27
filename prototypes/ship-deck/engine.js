@@ -6,6 +6,7 @@ const Engine = (() => {
   const RULES = {
     hand: 5, oxygen: 3, health: 40, startPanic: 40, breakReset: 50, limit: 100, crewSize: 3,
     healAfterFight: 6,
+    patch: 8, // health for taking no card after a fight
     calm: 40, // below this, cards and devices marked calm count double
     curve: [[90, 5], [65, 3], [40, 2], [0, 1]], // [panic at or above, multiplier]
   };
@@ -19,6 +20,7 @@ const Engine = (() => {
 
   // Panic applies first, then damage uses the new multiplier.
   // calm: damage and block double below 40 panic. device: stays for the fight and acts every turn.
+  // once: gone until the next fight, so nobody stalls to heal.
   // flat: the multiplier never applies. core: in the deck from the start; the rest are found.
   const CARDS = {
     burst:   { crew: 'Marine', core: 1, name: 'Burst Fire',     cost: 1, damage: 6, panic: 8 },
@@ -30,9 +32,9 @@ const Engine = (() => {
 
     sedate:  { crew: 'Medic', core: 1, name: 'Sedative',       cost: 1, panic: -30 },
     adren:   { crew: 'Medic', core: 1, name: 'Adrenaline',     cost: 0, panic: 12, draw: 2 },
-    pulse:   { crew: 'Medic', core: 1, name: 'Pulse Check',    cost: 1, setPanic: 85, draw: 1 },
+    pulse:   { crew: 'Medic', name: 'Pulse Check',    cost: 1, setPanic: 85, draw: 1 },
     rivet:   { crew: 'Medic', core: 1, name: 'Rivet Gun',      cost: 1, damage: 4 },
-    dress:   { crew: 'Medic', name: 'Field Dressing', cost: 1, heal: 6 },
+    dress:   { crew: 'Medic', core: 1, name: 'Field Dressing', cost: 1, heal: 8, once: true },
     breath:  { crew: 'Medic', name: 'Slow Breath',    cost: 1, panic: -12, block: 7 },
 
     turret:  { crew: 'Engineer', core: 1, name: 'Turret',     cost: 1, device: { damage: 3, calm: true } },
@@ -54,7 +56,7 @@ const Engine = (() => {
     fireball: { crew: 'Marine',   name: 'Fireball',       cost: 2, damage: 7, all: true, panic: 16, debt: 1, from: ['flare', 'breach'] },
     berserk:  { crew: 'Marine',   name: 'Berserk',        cost: 1, damage: 11, panic: 20, draw: 1, from: ['shotgun', 'adren'] },
     digin:    { crew: 'Marine',   name: 'Dig In',         cost: 1, block: 15, panic: -8, from: ['brace', 'breath'] },
-    stabil:   { crew: 'Medic',    name: 'Stabilise',      cost: 1, heal: 8, setPanic: 85, draw: 1, from: ['dress', 'pulse'] },
+    stabil:   { crew: 'Medic',    name: 'Stabilise',      cost: 1, heal: 10, setPanic: 85, draw: 1, once: true, from: ['dress', 'pulse'] },
     close:    { crew: 'Marine',   name: 'Close Quarters', cost: 0, damage: 7, panic: 9, from: ['burst', 'butt'] },
     sentry:   { crew: 'Engineer', name: 'Hot Sentry',     cost: 1, panic: 8, device: { damage: 4, hot: true }, from: ['turret', 'burst'] },
     freezer:  { crew: 'Engineer', name: 'Deep Freeze',    cost: 1, device: { panic: -9, block: 4 }, from: ['vent', 'frame'] },
@@ -97,7 +99,7 @@ const Engine = (() => {
     ['fight', 'nest', 'fight'],
     ['airlock', 'signal', 'salvage'],
     ['fight', 'nest', 'fight'],
-    ['airlock', 'salvage', 'airlock'],
+    ['airlock', 'airlock', 'airlock'], // every route can rest before the Captain
     ['bridge'],
   ];
   const PACKS = {
@@ -187,7 +189,7 @@ const Engine = (() => {
       v: 3, seed: seed | 0, crew: crew.slice(), started: crew.slice(),
       cards: Object.keys(CARDS).filter(id => CARDS[id].core && crew.includes(CARDS[id].crew)),
       relics: [], health: RULES.health, base: RULES.startPanic, rush: 0, next: null, at: null, path: [], status: 'map',
-      threats: [], hand: [], deck: [], discard: [], devices: [], spent: [], panic: RULES.startPanic,
+      threats: [], hand: [], deck: [], discard: [], played: [], devices: [], spent: [], panic: RULES.startPanic,
       oxygen: 0, block: 0, debt: 0, bonus: 0, winded: false, target: 0, turn: 0, turns: 0, fights: 0,
       stats: { peak: 0, best: 0, bestName: '', turnsHigh: 0, turnsLow: 0, breaks: [] },
     };
@@ -214,7 +216,7 @@ const Engine = (() => {
       return { id, hp: max, max, power: POWER[s.at[0]], step: id !== 'bloom' && threats.indexOf(id) < i ? 1 : 0 };
     });
     s.deck = shuffle(s, s.cards.slice());
-    s.hand = []; s.discard = []; s.spent = []; s.devices = has(s, 'battery') ? ['turret'] : [];
+    s.hand = []; s.discard = []; s.played = []; s.spent = []; s.devices = has(s, 'battery') ? ['turret'] : [];
     s.turn = 0; s.target = 0; s.debt = 0; s.bonus = s.rush;
     s.panic = clampStart(s.next ?? s.base); s.next = null;
     s.edge = humans(s).includes(s.edge) ? s.edge : humans(s)[0];
@@ -238,7 +240,7 @@ const Engine = (() => {
       const pool = Object.keys(CARDS).filter(id => !CARDS[id].from && s.crew.includes(CARDS[id].crew));
       // Cards you don't have yet come up first.
       const order = [...shuffle(s, pool.filter(id => !s.cards.includes(id))), ...shuffle(s, pool.filter(id => s.cards.includes(id)))];
-      return [...order.slice(0, 2), ...shuffle(s, order.slice(2)).slice(0, 1)].map(id => ({ kind: 'card', id }));
+      return [...order.slice(0, 2), ...shuffle(s, order.slice(2)).slice(0, 1)].map(id => ({ kind: 'card', id })).concat({ kind: 'patch' });
     }
     if (of === 'salvage') {
       const welds = shuffle(s, Object.keys(CARDS).filter(id => CARDS[id].from && CARDS[id].from.every(c => s.cards.includes(c)))).map(id => ({ kind: 'weld', id }));
@@ -254,6 +256,7 @@ const Engine = (() => {
       const { kind, id } = offer;
       if (kind === 'relic') s.relics.push(id);
       if (kind === 'card') s.cards.push(id);
+      if (kind === 'patch') s.health = Math.min(RULES.health, s.health + RULES.patch);
       if (kind === 'weld') {
         for (const part of CARDS[id].from) s.cards.splice(s.cards.indexOf(part), 1);
         s.cards.push(id);
@@ -292,7 +295,7 @@ const Engine = (() => {
     const who = s.edge;
     const keep = id => CARDS[id].crew !== who;
     s.crew = s.crew.filter(c => c !== who);
-    for (const pile of ['hand', 'deck', 'discard', 'cards', 'devices', 'spent']) s[pile] = s[pile].filter(keep);
+    for (const pile of ['hand', 'deck', 'discard', 'played', 'cards', 'devices', 'spent']) s[pile] = s[pile].filter(keep);
     s.panic = RULES.breakReset;
     s.stats.peak = limit(s);
     s.stats.breaks.push(who);
@@ -308,6 +311,7 @@ const Engine = (() => {
   }
   function recorder(s) {
     const steps = [];
+    s.played ||= []; // runs saved before this pile existed
     return [steps, (text, kind, by) => steps.push({ text, kind, state: copy(s), by })];
   }
 
@@ -351,7 +355,7 @@ const Engine = (() => {
     if (setPanic(s, w.panic, log)) return steps; // the card is lost with its owner
     if (has(s, 'wind') && !s.winded && before < 90 && s.panic >= 90) { s.winded = true; s.oxygen++; }
     if (c.debt) s.debt += c.debt;
-    if (c.device) { s.devices.push(id); s.spent.push(id); } else s.discard.push(id);
+    if (c.device) { s.devices.push(id); s.spent.push(id); } else (c.once ? s.spent : s.played).push(id); // played cards can't come back this turn
     let said = c.device ? `${c.name} is running.` : `${c.name}.`;
     if (c.damage) {
       const alive = living(s).length;
@@ -373,7 +377,7 @@ const Engine = (() => {
     if (s.status !== 'play') return steps;
     if (s.panic >= 90) s.stats.turnsHigh++;
     if (s.panic < RULES.calm) { s.stats.turnsLow++; if (has(s, 'quiet')) s.bonus = 1; }
-    s.discard.push(...s.hand); s.hand = [];
+    s.discard.push(...s.hand, ...s.played); s.hand = []; s.played = [];
     if (s.devices.length) {
       runDevices(s);
       log('Your devices act.', 'device');

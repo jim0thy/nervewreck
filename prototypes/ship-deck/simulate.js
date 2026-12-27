@@ -41,13 +41,14 @@ function plan(s, start, feel) {
   return best;
 }
 function run(seed, feel, crew) {
-  let s = E.newRun(seed, crew), dice = seed;
+  let s = E.newRun(seed, crew), dice = seed, boss = null;
   const picks = [], roll = n => (dice = (dice * 1103515245 + 12345) & 0x7fffffff, (dice >> 8) % n);
   while (s.status !== 'won' && s.status !== 'lost' && s.turns < 200) {
+    if (s.status === 'map' && s.at && s.at[0] === 5) boss = s.health;
     if (s.status === 'map') { const e = E.exits(s); s = E.enter(s, e[roll(e.length)][1]); continue; }
     if (s.status !== 'play') {
       const all = E.offers(s), o = all[roll(all.length)];
-      if (o) { if (o.kind !== 'choice') picks.push(o.id); if (o.relic) picks.push(o.relic); }
+      if (o) { if (o.id !== undefined && o.kind !== 'choice') picks.push(o.id); if (o.relic) picks.push(o.relic); }
       s = E.take(s, o); continue;
     }
     const start = s;
@@ -58,7 +59,7 @@ function run(seed, feel, crew) {
     }
     if (s.status === 'play') s = last(E.endTurn(s));
   }
-  return { s, picks };
+  return { s, picks, boss };
 }
 module.exports = { run, STYLES };
 if (require.main === module) {
@@ -71,7 +72,7 @@ if (require.main === module) {
       const pct = f => Math.round(100 * r.filter(f).length / RUNS) + '%';
       const avg = f => (r.reduce((n, x) => n + f(x), 0) / RUNS).toFixed(1);
       console.log(name.padEnd(5), `no ${out}`.padEnd(12), 'win', pct(x => x.s.status === 'won').padStart(4), '| lost by row', [0, 1, 2, 3, 4, 5, 6].map(k => r.filter(x => x.s.at[0] === k && x.s.status !== 'won').length).join('/'),
-        '| fights', avg(x => x.s.fights), '| turns', avg(x => x.s.turns), '| breaks', avg(x => x.s.stats.breaks.length), '| turns 90+/<40', avg(x => x.s.stats.turnsHigh), avg(x => x.s.stats.turnsLow));
+        '| health at Captain', (r.filter(x => x.boss).reduce((n, x) => n + x.boss, 0) / r.filter(x => x.boss).length).toFixed(0), '| fights', avg(x => x.s.fights), '| turns', avg(x => x.s.turns), '| breaks', avg(x => x.s.stats.breaks.length), '| turns 90+/<40', avg(x => x.s.stats.turnsHigh), avg(x => x.s.stats.turnsLow));
       if (process.argv[3]) {
         const by = {};
         for (const x of r) for (const id of new Set(x.picks)) { const b = by[id] ??= [0, 0]; b[0]++; if (x.s.status === 'won') b[1]++; }

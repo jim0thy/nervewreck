@@ -340,6 +340,7 @@
     if (c.fire) bits.push('all your devices act at once');
     if (c.draw) bits.push(`draw ${c.draw}`);
     if (c.debt) bits.push(`${c.debt} less oxygen next turn`);
+    if (c.once) bits.push('works once a fight');
     const text = bits.join('; ');
     return `${text[0].toUpperCase()}${text.slice(1)}. Costs ${c.cost} oxygen.`;
   }
@@ -357,19 +358,19 @@
     return { icon: id, crew: c.crew, name: c.name, tag: c.crew, why: sentence(c) + (have ? ` You have ${have} already.` : ''), verb: 'Take' };
   }
   function choose() {
-    const list = Engine.offers(state), room = Engine.room(state), type = room.type, looks = list.map(dress);
+    const all = Engine.offers(state), patch = all.find(o => o.kind === 'patch'), list = all.filter(o => o !== patch), room = Engine.room(state), type = room.type, looks = list.map(dress);
     const back = state.stats.breaks.length ? ` The ${state.stats.breaks.join(' and the ')} is still gone.` : '';
     const signal = type === 'signal' && SIGNALS[room.signal];
     const [title, text] = signal ? [signal.title, signal.text.replace('{who}', state.edge)]
-      : { fight: ['Room cleared', `Add a card to your deck.${back}`], nest: ['Nest cleared', `Take a relic.${back}`],
+      : { fight: ['Room cleared', `You catch your breath and recover ${RULES.healAfterFight}. Health is ${state.health} of ${RULES.health}. Add a card, or use the time to patch up.${back}`], nest: ['Nest cleared', `You catch your breath and recover ${RULES.healAfterFight}. Health is ${state.health} of ${RULES.health}. Take a relic.${back}`],
         salvage: ['Salvage', 'There is a workbench here. Weld two cards into one, or take what was left behind.'],
-        airlock: ['Airlock', 'The doors hold. You have a few quiet minutes.'] }[type];
+        airlock: ['Airlock', `The doors hold. You have a few quiet minutes. Health is ${state.health} of ${RULES.health}.`] }[type];
     let taken = -1;
     const cards = looks.map((o, i) => `<button class="pick ${o.crew || ''}" data-p="${i}" aria-pressed="false">${icon(o.icon)}<span>${o.name}</span><span class="from">${o.from ? o.from.map(c => icon(c)).join('+') : o.tag}</span></button>`).join('');
     const leave = offer => { state = Engine.take(state, offer); go(); };
     sheet(`<h1>${title}</h1><p>${text}</p><div class="choices ${list.length === 2 ? 'two' : ''}">${cards}</div><p id="why" aria-live="polite">Tap one to see what it does.</p>`,
       [['Choose one', () => { Sound.play(list[taken].kind === 'weld' ? 'weld' : 'relic'); leave(list[taken]); }],
-        ...(type === 'fight' ? [['Leave them', () => leave(null)]] : [])]);
+        ...(patch && state.health < RULES.health ? [[`Patch up instead: +${Math.min(RULES.patch, RULES.health - state.health)} health`, () => { Sound.play('calm'); leave(patch); }]] : patch ? [['Leave them', () => leave(null)]] : [])]);
     const button = $('sheet').querySelector('.go');
     button.disabled = true;
     $('sheet').querySelectorAll('.pick').forEach(el => el.addEventListener('click', () => {

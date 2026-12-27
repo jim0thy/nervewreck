@@ -15,4 +15,5 @@ Choices made here that the brief leaves open:
 - The Android never breaks and is never multiplied. If only the Android is left, the run ends.
 - The map has seven rows, and the last is the Captain. Rooms show who is inside before you choose.
 - Signal rooms show every outcome before you choose.
+- Healing: 6 after every fight, 8 more if you take no card, a guaranteed airlock before the Captain, and Field Dressing in every Medic deck. Healing cards work once a fight, so stalling never pays.
 - Red Line: panic can reach 130, with no extra multiplier. Dog Tags: a break also deals 35 damage to every threat.
