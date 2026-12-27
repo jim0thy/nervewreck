@@ -1,9 +1,9 @@
 // Plays the deck with simple bots to check the balance.
-// node simulate.js [runs] [style: hot, cold or flex] [crew left out, e.g. Android] [seed shift]
+// node simulate.js [runs] [style: hot, cold or flex] [crew left out, e.g. Android] [seed shift] [threat level]
 // Bots see only what a player sees: a card that draws ends the plan, then they plan again.
 // They pick routes and prizes at random, so the prizes can be compared.
 const E = require('./engine.js');
-const RUNS = +process.argv[2] || 100, OUT = process.argv[4], SHIFT = +process.argv[5] || 0;
+const RUNS = +process.argv[2] || 100, OUT = process.argv[4], SHIFT = +process.argv[5] || 0, LEVEL = +process.argv[6] || 1;
 const last = steps => steps[steps.length - 1].state;
 const STYLES = {
   hot: p => (p >= 90 ? 0 : p >= 65 ? 10 : p >= 40 ? 3 : 0),  // spikes, and rests just under 90
@@ -40,9 +40,10 @@ function plan(s, start, feel) {
   });
   return best;
 }
-function run(seed, feel, crew) {
-  let s = E.newRun(seed, crew), dice = seed, boss = null;
+function run(seed, feel, crew, level = LEVEL, gift) {
+  let s = E.newRun(seed, crew, level), dice = seed, boss = null;
   const picks = [], roll = n => (dice = (dice * 1103515245 + 12345) & 0x7fffffff, (dice >> 8) % n);
+  if (gift) gift(s);
   while (s.status !== 'won' && s.status !== 'lost' && s.turns < 200) {
     if (s.status === 'map' && s.at && s.at[0] === 5) boss = s.health;
     if (s.status === 'map') { const e = E.exits(s); s = E.enter(s, e[roll(e.length)][1]); continue; }

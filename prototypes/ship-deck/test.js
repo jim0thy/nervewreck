@@ -45,6 +45,10 @@ assert.equal(E.forecast(fight({ panic: 95, threats: [foe('stalker')] })).damage,
 assert.equal(E.forecast(fight({ panic: 20, threats: [foe('stalker')] })).damage, 4);
 assert.equal(E.forecast(fight({ threats: [foe('bloom', { step: 3 })] })).damage, 3 + 6);
 
+// Threat levels raise damage and panic together.
+const claw = level => E.move({ ...E.enter(E.newRun(1, M, level), 0).threats[0], id: 'screamer', step: 1 });
+for (let l = 2; l <= E.LEVELS.length; l++) { assert(claw(l).damage >= claw(l - 1).damage); assert(claw(l).panic > claw(l - 1).panic); }
+
 // Relics
 s = last(E.play(fight({ panic: 95, relics: ['redline'], threats: [foe('crawler')] }, ['breach']), 0));
 assert.equal(s.panic, 115); assert.equal(s.stats.best, E.CARDS.breach.damage * 5);
@@ -52,7 +56,7 @@ s = last(E.play(fight({ panic: 99, relics: ['tags'], threats: [foe('crawler')] }
 assert.equal(s.threats[0].hp, 65); assert.equal(E.mult(s), 3);
 s = last(E.play(fight({ panic: 99, relics: ['tags'], threats: [foe('crawler', { hp: 9 })] }, ['burst']), 0));
 assert.equal(s.status, 'cleared');
-assert.equal(E.mult(fight({ relics: ['ice'] }), 39), 3); assert.equal(E.mult(fight({ relics: ['ice'] }), 40), 2);
+assert.equal(E.mult(fight({ relics: ['ice'] }), 39), 4); assert.equal(E.mult(fight({ relics: ['ice'] }), 40), 2);
 s = last(E.endTurn(fight({ panic: 10, relics: ['quiet'], threats: [foe('crawler')] })));
 assert.equal(s.oxygen, 4);
 
