@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panic fight prototype</title>
+<meta name="claude:search" content="A playable no-art prototype of a sci-fi horror card battler for a phone held in one hand. The player taps cards to fight threats across two rooms while a panic meter multiplies damage and breaks a crew member at 100. Plain text rows on a full-screen colour that shifts from deep green to red as panic climbs. Also: deck-builder, roguelike card game, Slay the Spire style combat test.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#fff;--soft:#ffffffc9;--line:#ffffff40;--dark:#00000047}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#12332f;color:var(--ink);font:16px/1.3 Barlow,system-ui,sans-serif;transition:background-color .35s;overflow:hidden;-webkit-user-select:none;user-select:none}
+body[data-m="2"]{background:#4a4213}body[data-m="3"]{background:#7a3410}body[data-m="5"]{background:#bd1220}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:start;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+b,h1,h2,.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700}
+#game{height:100%;max-width:480px;margin:auto;padding:4px 16px 12px;display:flex;flex-direction:column;gap:6px}
+header{display:flex;align-items:center;gap:11px;white-space:nowrap;font-size:15px}
+header b{font-size:22px}
+#menu{margin-inline-start:auto;min-height:44px;padding:0 0 0 20px;text-decoration:underline;text-underline-offset:3px}
+#threats{margin-top:auto;display:grid;gap:5px}
+.threat{display:grid;grid-template-columns:1fr auto;column-gap:10px;padding:5px 10px 7px;min-height:50px;background:var(--dark);border:2px solid transparent;border-radius:4px;width:100%}
+.threat.aim{border-color:#fff}
+.threat b{white-space:nowrap;font-size:20px;line-height:1.15}
+.threat .plan{text-align:end;font-size:15px;align-self:center}
+.threat .hp{grid-column:1/-1;height:5px;background:#ffffff2e;margin-top:3px;position:relative}
+.hp i{position:absolute;inset:0 auto 0 0;background:#fff}.hp i.lose{background:#ffffff70}
+.dead{opacity:.4;border-color:transparent}
+#meter{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center}
+#mult{font-size:64px;line-height:.9;min-width:62px}
+#bar{height:22px;background:var(--dark);position:relative}
+#bar i{position:absolute;inset:0 auto 0 0;background:#fff;transition:width .25s}
+#bar i.to{background:#ffffff80}
+#bar s{position:absolute;top:0;bottom:0;width:2px;background:#000000a0}
+#ticks{position:relative;height:18px;font-size:14px;color:var(--soft)}
+#ticks span{position:absolute;transform:translateX(-50%)}
+#panic{font-size:15px}
+#next{grid-column:1/-1;font-size:15px;min-height:21px;margin-top:2px}
+#next.bad,.card .bad{font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+#hand{display:grid;gap:5px;align-content:start;flex:0 1 auto;overflow-y:auto}
+.card{display:grid;grid-template-columns:30px 1fr auto;gap:0 10px;align-items:center;width:100%;min-height:45px;padding:3px 12px 3px 8px;background:#f5f1ea;color:#1c1512;border-radius:4px}
+.card.medic{background:#cfe6e2}
+.card .cost{font-size:26px;text-align:center}
+.card b{font-size:19px;line-height:1.1;display:block}
+.card small{font-size:14px;line-height:1.2;display:block}
+.card .up{font-size:19px;text-align:end}
+.card.no{opacity:.45}
+.card.sel{background:#1c1512;color:#fff;box-shadow:inset 0 0 0 2px #fff}
+#end,.go{min-height:52px;border:2px solid #fff;border-radius:4px;text-align:center;font:700 22px "Barlow Condensed","Arial Narrow",sans-serif;width:100%;flex:none}
+.go{background:#fff;color:#1c1512}
+.alt{min-height:48px;width:100%;text-align:center;text-decoration:underline;text-underline-offset:3px}
+.busy #hand,.busy #end{opacity:.35}
+#sheet{position:fixed;inset:0;background:#000000a6;display:flex;align-items:flex-end;justify-content:center}
+#sheet[hidden]{display:none}
+#sheet>div{background:#161110;width:100%;max-width:480px;max-height:100%;overflow:auto;padding:24px 20px 16px;display:grid;gap:12px}
+#sheet h1{font-size:40px;line-height:1.05;margin:0}
+#sheet p{margin:0}
+#sheet dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:0}#sheet dd{margin:0;font-weight:600;text-align:end}
+.jolt{animation:jolt .4s}
+@keyframes jolt{20%{transform:translateX(-9px)}45%{transform:translateX(7px)}70%{transform:translateX(-4px)}}
+@media(max-height:690px){#mult{font-size:48px;min-width:48px}.threat{min-height:40px;padding-block:1px 4px}#threats,#hand{gap:3px}#game{gap:4px;padding-block:0 6px}.card{min-height:40px;padding-block:1px}.card b{font-size:18px}.card small{line-height:1.1}#end{min-height:46px}}
+@media(prefers-reduced-motion:reduce){.jolt{animation:none}body,#bar i{transition:none}}
+</style>
+</head>
+<body>
+<main id="game">
+  <header>
+    <span>Room <b id="room"></b></span><span>Health <b id="health"></b></span><span>Oxygen <b id="oxygen"></b></span><span>Block <b id="block"></b></span>
+    <button id="menu">Menu</button>
+  </header>
+  <section id="threats" aria-label="Threats"></section>
+  <section id="meter" aria-label="Panic">
+    <div id="mult" class="num"></div>
+    <div>
+      <div id="panic"></div>
+      <div id="bar"></div>
+      <div id="ticks"></div>
+    </div>
+    <div id="next" aria-live="polite"></div>
+  </section>
+  <section id="hand" aria-label="Hand"></section>
+  <button id="end">End turn</button>
+</main>
+<div id="sheet" hidden><div role="dialog" aria-modal="true"></div></div>
+<script src="engine.js"></script>
+<script>
+{
+  const { RULES, CARDS, THREATS, FIGHTS, mult, move } = Engine;
+  const $ = id => document.getElementById(id);
+  const KEY = 'dead-air-panic-1';
+  let state = null, picked = -1, busy = false, hurry = false, said = '', warn = false, runs = 0;
+
+  const saved = () => ({ state, runs });
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(saved())); } catch {} }
+  const last = steps => steps[steps.length - 1].state;
+  const signed = n => (n > 0 ? '+' + n : '−' + -n);
+
+  // What a card would do right now, in as few words as possible.
+  function describe(i) {
+    const c = CARDS[state.hand[i]];
+    const steps = Engine.play({ ...state, oxygen: 9 }, i);
+    const broke = last(steps).stats.breaks.length > state.stats.breaks.length;
+    if (broke) return `<span class="bad">Breaks the ${c.crew}, no effect</span>`;
+    const to = c.setPanic ?? Math.max(0, state.panic + (c.panic || 0));
+    const bits = [];
+    if (c.damage) bits.push(`${c.damage * mult(to)} damage${c.all ? ' to every threat' : ''}`);
+    if (c.block) bits.push(`Block ${c.block}`);
+    if (c.heal) bits.push(`Heal ${c.heal}`);
+    if (c.setPanic) bits.push(`Set panic to ${c.setPanic}`);
+    if (c.draw) bits.push(`${bits.length ? 'draw' : 'Draw'} ${c.draw}`);
+    return bits.join(', ') || 'Calm the crew';
+  }
+  function plan(t, s) {
+    const m = move(t), bits = [];
+    if (m.damage) bits.push(m.fear ? `${m.damage * mult(s.panic)} damage (${m.damage} × ${mult(s.panic)})` : `${m.damage} damage`);
+    if (m.panic) bits.push(`+${m.panic} panic`);
+    return `${m.name}: ${bits.join(', ')}`;
+  }
+  function outlook(s) {
+    if (s.status === 'cleared' || s.status === 'won') return ['Clears the room', false];
+    if (s.status === 'lost') return ['Ends the run', true];
+    const f = Engine.forecast(s);
+    const hurt = f.damage ? `${f.damage} damage` : 'no damage';
+    if (f.dead) return [`Threats next: ${hurt}. That kills you.`, true];
+    if (f.breaks.length) return [`Threats next: ${hurt}, and the ${f.breaks.join(' and ')} breaks`, true];
+    return [`Threats next: ${hurt}, panic to ${f.panic}`, false];
+  }
+
+  function render() {
+    const s = state;
+    const view = picked >= 0 ? last(Engine.play(s, picked)) : s;
+    document.body.dataset.m = mult(s.panic);
+    document.body.classList.toggle('busy', busy);
+    $('room').textContent = `${s.fight + 1}/${FIGHTS.length}`;
+    $('health').textContent = s.health;
+    $('oxygen').textContent = `${s.oxygen}/${RULES.oxygen}`;
+    $('block').textContent = s.block;
+    $('threats').innerHTML = s.threats.map((t, i) => {
+      const d = THREATS[t.id], after = view.threats[i].hp, dead = t.hp <= 0;
+      const hp = dead ? 'dead' : after < t.hp ? `${t.hp} → ${after}` : t.hp;
+      return `<button class="threat ${dead ? 'dead' : i === s.target ? 'aim' : ''}" data-t="${i}" ${dead ? 'disabled' : ''} aria-pressed="${i === s.target}">
+        <b>${d.name} ${hp}</b><span class="plan">${dead ? '' : plan(t, view)}</span>
+        <span class="hp"><i class="lose" style="width:${100 * t.hp / d.hp}%"></i><i style="width:${100 * after / d.hp}%"></i></span></button>`;
+    }).join('');
+    const broke = view.stats.breaks.length > s.stats.breaks.length;
+    const shown = broke ? 100 : view.panic;
+    $('mult').textContent = '×' + mult(s.panic);
+    const change = shown === s.panic ? '' : broke ? ' → 100' : ` → ${shown} (×${mult(shown)})`;
+    $('panic').textContent = `Panic ${s.panic}${change}. ${s.edge} breaks at 100.`;
+    if (picked >= 0) $('panic').textContent = `Panic ${s.panic}${change}. ${CARDS[s.hand[picked]].crew} breaks at 100.`;
+    const lo = Math.min(s.panic, shown), hi = Math.max(s.panic, shown);
+    $('bar').innerHTML = `<i class="to" style="width:${hi}%"></i><i style="width:${lo}%"></i>` + ticks.map(([at]) => `<s style="left:${at}%"></s>`).join('');
+    const [text, bad] = busy || warn ? [said, warn] : outlook(view);
+    $('next').textContent = text; $('next').className = bad ? 'bad' : '';
+    $('hand').innerHTML = s.hand.map((id, i) => {
+      const c = CARDS[id], sel = i === picked;
+      return `<button class="card ${c.crew.toLowerCase()} ${Engine.canPlay(s, i) ? '' : 'no'} ${sel ? 'sel' : ''}" data-c="${i}">
+        <span class="cost num">${c.cost}</span><span><b>${c.name}</b><small>${describe(i)}</small></span>
+        <span class="up num">${sel ? 'Tap to play' : c.panic ? signed(c.panic) + ' panic' : ''}</span></button>`;
+    }).join('');
+  }
+  const ticks = RULES.curve.filter(([at]) => at > 0);
+  $('ticks').innerHTML = ticks.map(([at, m]) => `<span style="left:${at}%">×${m}</span>`).join('');
+
+  async function run(steps) {
+    picked = -1; busy = true; hurry = false;
+    for (const [i, step] of steps.entries()) {
+      const before = state;
+      state = step.state; said = step.text;
+      render();
+      if (step.kind === 'break' || state.health < before.health) {
+        const g = $('game'); g.classList.remove('jolt'); void g.offsetWidth; g.classList.add('jolt');
+      }
+      const wait = step.kind === 'break' ? 1300 : i < steps.length - 1 ? 650 : 0;
+      for (let t = 0; t < wait && !(hurry && step.kind !== 'break'); t += 50) await new Promise(r => setTimeout(r, 50));
+    }
+    busy = false;
+    save(); render();
+    if (state.status !== 'play') setTimeout(finish, 500);
+  }
+
+  function sheet(html, actions) {
+    $('sheet').firstElementChild.innerHTML = html + actions.map(([label], i) => `<button class="${i ? 'alt' : 'go'}" data-a="${i}">${label}</button>`).join('');
+    $('sheet').hidden = false;
+    $('sheet').querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { $('sheet').hidden = true; actions[b.dataset.a][1](); }));
+    $('sheet').querySelector('.go').focus({ preventScroll: true });
+  }
+  const RULE_TEXT = `
+    <p><b>Panic multiplies your damage</b>, up to ×5 at 90. The card's panic lands before its hit.</p>
+    <p><b>At 100 someone breaks.</b> It is whoever acted last, and all their cards are gone for the rest of the run.</p>
+    <p>Tap a card to see what it does, then tap it again to play it. Tap a threat to aim at it. Clear two rooms.</p>`;
+  function begin() {
+    runs++;
+    state = Engine.newRun((Math.random() * 2 ** 31) | 0);
+    picked = -1; 
+    save(); render();
+  }
+  function finish() {
+    if (state.status === 'cleared') {
+      const lost = state.stats.breaks.length ? `The ${state.stats.breaks.join(' and the ')} is still gone.` : 'Both crew are still with you.';
+      sheet(`<h1>Room cleared</h1><p>${lost} You recover up to ${RULES.healBetweenFights} health and panic settles at ${RULES.startPanic}. The next room holds a Stalker, and your panic multiplies its damage too.</p>`,
+        [['Open the door', () => { state = Engine.nextFight(state); save(); render(); }]]);
+      return;
+    }
+    const won = state.status === 'won', st = state.stats;
+    const why = won ? 'Both rooms are clear.' : state.crew.length ? 'The threats got you.' : 'Nobody is left to hold the line.';
+    sheet(`<h1>${won ? 'You made it out' : 'Dead air'}</h1><p>${why}</p>
+      <dl><dt>Highest panic</dt><dd>${st.peak}</dd><dt>Biggest hit</dt><dd>${st.best ? `${st.best}, ${st.bestName}` : 'none'}</dd>
+      <dt>Turns ended at 90 or more</dt><dd>${st.turnsHigh}</dd><dt>Crew broken</dt><dd>${st.breaks.join(', ') || 'none'}</dd>
+      <dt>Runs started on this phone</dt><dd>${runs}</dd></dl>`, [['Go again', begin]]);
+  }
+
+  $('hand').addEventListener('click', e => {
+    const b = e.target.closest('[data-c]');
+    if (!b || busy || state.status !== 'play') return;
+    const i = +b.dataset.c;
+    if (!Engine.canPlay(state, i)) { picked = -1; said = 'Not enough oxygen for that card.'; warn = true; render(); warn = false; return; }
+    if (picked === i) { run(Engine.play(state, i)); return; }
+    picked = i; render();
+  });
+  $('threats').addEventListener('click', e => {
+    const b = e.target.closest('[data-t]');
+    if (!b || busy) return;
+    state.target = +b.dataset.t; save(); render();
+  });
+  $('end').addEventListener('click', () => { if (!busy && state.status === 'play') run(Engine.endTurn(state)); });
+  document.addEventListener('pointerdown', () => { if (busy) hurry = true; });
+  $('menu').addEventListener('click', () => { if (!busy) sheet(`<h1>Paused</h1>${RULE_TEXT}`, [['Keep playing', () => {}], ['Start a new run', begin]]); });
+
+  function start(data) {
+    let d = data && data.state ? data : null;
+    if (!d) try { d = JSON.parse(localStorage.getItem(KEY)); } catch {}
+    if (d && d.state) {
+      state = d.state; runs = d.runs || 0;
+      render();
+      if (state.status !== 'play') finish();
+      return;
+    }
+    state = Engine.newRun(1); render();
+    sheet(`<h1>Fear makes you stronger, until it breaks you</h1>${RULE_TEXT}`, [['Start', begin]]);
+  }
+  const hot = window.claude?.hot;
+  hot?.snapshot(saved);
+  if (hot?.ready) hot.ready(start); else start(hot?.data);
+}
+</script>
+</body>
+</html>

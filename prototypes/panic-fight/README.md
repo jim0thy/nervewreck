@@ -1,0 +1,18 @@
+# Panic fight prototype
+
+A throwaway, no-art web page that asks one question from the design brief: is pushing panic from 85 to 95 thrilling? It does not decide the engine.
+
+Open `index.html` in a browser. It is portrait and one-handed, and it saves after every move.
+
+- `engine.js`: the rules, cards, threats and numbers. Tune the game here.
+- `index.html`: the page.
+- `test.js`: rule checks (`node test.js`).
+- `simulate.js`: bots that check the balance (`node simulate.js 100`).
+
+Choices made here that the brief leaves open:
+
+- Panic is one shared meter: x1, x2 from 40, x3 from 65, x5 from 90. There is no x4.
+- A card's panic lands before its damage.
+- Whoever acted last is the one who breaks. A card that breaks its owner has no effect.
+- The Stalker punishes high panic: your multiplier applies to its damage too.
+- Health is shared. The run ends when it reaches 0 or both crew have broken.

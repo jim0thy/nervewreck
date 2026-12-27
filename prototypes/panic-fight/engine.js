@@ -1,0 +1,182 @@
+// Dead Air, panic fight prototype: all rules and numbers. No DOM in here.
+// play() and endTurn() are pure: they take a state and return a list of steps,
+// each { text, kind, state }. The last step holds the new state.
+const Engine = (() => {
+  const RULES = {
+    hand: 5, oxygen: 3, health: 40, startPanic: 40, breakReset: 50,
+    healBetweenFights: 8,
+    // [panic at or above, multiplier]. No x4: the step at 90 is meant to be a cliff.
+    curve: [[90, 5], [65, 3], [40, 2], [0, 1]],
+  };
+
+  // panic applies first, then damage uses the new multiplier.
+  const CARDS = {
+    burst:   { crew: 'Marine', name: 'Burst Fire',     cost: 1, damage: 5, panic: 8 },
+    shotgun: { crew: 'Marine', name: 'Shotgun',        cost: 2, damage: 9, panic: 14 },
+    flare:   { crew: 'Marine', name: 'Flare',          cost: 1, damage: 2, all: true, panic: 10 },
+    butt:    { crew: 'Marine', name: 'Rifle Butt',     cost: 0, damage: 1, panic: 4 },
+    breach:  { crew: 'Marine', name: 'Breach Charge',  cost: 3, damage: 14, panic: 20 },
+    brace:   { crew: 'Marine', name: 'Brace',          cost: 1, block: 9, panic: 5 },
+    sedate:  { crew: 'Medic',  name: 'Sedative',       cost: 1, panic: -30 },
+    adren:   { crew: 'Medic',  name: 'Adrenaline',     cost: 0, panic: 12, draw: 2 },
+    dress:   { crew: 'Medic',  name: 'Field Dressing', cost: 1, heal: 6 },
+    breath:  { crew: 'Medic',  name: 'Slow Breath',    cost: 1, panic: -12, block: 6 },
+    rivet:   { crew: 'Medic',  name: 'Rivet Gun',      cost: 1, damage: 3 },
+    pulse:   { crew: 'Medic',  name: 'Pulse Check',    cost: 1, setPanic: 85, draw: 1 },
+  };
+
+  // Moves repeat in order. fear: true means your multiplier applies to its damage.
+  const THREATS = {
+    crawler:  { name: 'Crawler',  hp: 40, moves: [{ name: 'Claw', damage: 7 }, { name: 'Skitter', damage: 5, panic: 5 }] },
+    screamer: { name: 'Screamer', hp: 34, moves: [{ name: 'Wail', panic: 6 }, { name: 'Shriek', damage: 3, panic: 12 }] },
+    stalker:  { name: 'Stalker',  hp: 60, moves: [{ name: 'Hunt', damage: 4, fear: true }, { name: 'Circle', damage: 2, fear: true, panic: 4 }] },
+  };
+  const FIGHTS = [['crawler', 'screamer'], ['stalker', 'screamer', 'crawler']];
+
+  const copy = s => JSON.parse(JSON.stringify(s));
+  const mult = p => RULES.curve.find(([at]) => p >= at)[1];
+  const living = s => s.threats.filter(t => t.hp > 0);
+  const move = t => { const m = THREATS[t.id].moves; return m[t.step % m.length]; };
+
+  function random(s) {
+    s.seed = (s.seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(s.seed ^ (s.seed >>> 15), 1 | s.seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function shuffle(s, a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(random(s) * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function draw(s, n) {
+    while (n-- > 0) {
+      if (!s.deck.length) { s.deck = shuffle(s, s.discard); s.discard = []; }
+      if (!s.deck.length) return;
+      s.hand.push(s.deck.pop());
+    }
+  }
+  function startTurn(s) {
+    s.turn++; s.turns++; s.oxygen = RULES.oxygen; s.block = 0;
+    draw(s, RULES.hand);
+  }
+  function startFight(s) {
+    s.threats = FIGHTS[s.fight].map(id => ({ id, hp: THREATS[id].hp, step: 0 }));
+    s.deck = shuffle(s, Object.keys(CARDS).filter(id => s.crew.includes(CARDS[id].crew)));
+    s.hand = []; s.discard = []; s.turn = 0; s.target = 0;
+    s.panic = RULES.startPanic; s.status = 'play';
+    startTurn(s);
+  }
+  function newRun(seed) {
+    const s = {
+      seed: seed | 0, fight: 0, turns: 0, health: RULES.health, crew: ['Marine', 'Medic'], edge: 'Marine',
+      stats: { peak: 0, best: 0, bestName: '', turnsHigh: 0, breaks: [] },
+    };
+    startFight(s);
+    return s;
+  }
+  function nextFight(prev) {
+    const s = copy(prev);
+    s.fight++;
+    s.health = Math.min(RULES.health, s.health + RULES.healBetweenFights);
+    startFight(s);
+    return s;
+  }
+
+  // Returns true if someone broke.
+  function setPanic(s, value, log) {
+    if (value < 100) {
+      s.panic = Math.max(0, value);
+      s.stats.peak = Math.max(s.stats.peak, s.panic);
+      return false;
+    }
+    const who = s.edge;
+    const keep = id => CARDS[id].crew !== who;
+    s.crew = s.crew.filter(c => c !== who);
+    for (const pile of ['hand', 'deck', 'discard']) s[pile] = s[pile].filter(keep);
+    s.panic = RULES.breakReset;
+    s.stats.peak = 100;
+    s.stats.breaks.push(who);
+    s.edge = s.crew[0] || null;
+    if (!s.crew.length) s.status = 'lost';
+    log(`${who} breaks. Their cards are gone.`, 'break');
+    return true;
+  }
+  function hit(s, t, amount, name) {
+    t.hp = Math.max(0, t.hp - amount);
+    if (amount > s.stats.best) { s.stats.best = amount; s.stats.bestName = name; }
+  }
+  function recorder(s) {
+    const steps = [];
+    return [steps, (text, kind) => steps.push({ text, kind, state: copy(s) })];
+  }
+
+  const canPlay = (s, i) => s.status === 'play' && !!s.hand[i] && CARDS[s.hand[i]].cost <= s.oxygen;
+
+  function play(prev, i) {
+    const s = copy(prev), [steps, log] = recorder(s);
+    if (!canPlay(s, i)) return steps;
+    const id = s.hand.splice(i, 1)[0], c = CARDS[id];
+    s.oxygen -= c.cost;
+    s.edge = c.crew;
+    const next = c.setPanic ?? s.panic + (c.panic || 0);
+    if (setPanic(s, next, log)) return steps; // the card is lost with its owner
+    s.discard.push(id);
+    let said = `${c.name}.`;
+    if (c.damage) {
+      const amount = c.damage * mult(s.panic);
+      const targets = c.all ? living(s) : [s.threats[s.target]];
+      for (const t of targets) hit(s, t, amount, c.name);
+      said = `${c.name} hits for ${amount}${c.all ? ' each' : ''}.`;
+    }
+    if (c.block) s.block += c.block;
+    if (c.heal) s.health = Math.min(RULES.health, s.health + c.heal);
+    if (c.draw) draw(s, c.draw);
+    if (s.threats[s.target].hp <= 0) s.target = Math.max(0, s.threats.findIndex(t => t.hp > 0));
+    if (!living(s).length) s.status = s.fight + 1 < FIGHTS.length ? 'cleared' : 'won';
+    log(said, c.damage ? 'hit' : 'card');
+    return steps;
+  }
+
+  function endTurn(prev) {
+    const s = copy(prev), [steps, log] = recorder(s);
+    if (s.status !== 'play') return steps;
+    if (s.panic >= 90) s.stats.turnsHigh++;
+    s.discard.push(...s.hand); s.hand = [];
+    for (const t of living(s)) {
+      const m = move(t);
+      t.step++;
+      // Damage lands before the same move's panic, so the shown number holds.
+      if (m.damage) {
+        const raw = m.damage * (m.fear ? mult(s.panic) : 1);
+        const soaked = Math.min(s.block, raw);
+        s.block -= soaked;
+        s.health = Math.max(0, s.health - (raw - soaked));
+        if (s.health <= 0) s.status = 'lost';
+        log(`${THREATS[t.id].name}: ${m.name}, ${raw - soaked} damage${soaked ? ` (${soaked} blocked)` : ''}.`, 'hurt');
+        if (s.status === 'lost') return steps;
+      }
+      if (m.panic) {
+        if (!setPanic(s, s.panic + m.panic, log)) log(`${THREATS[t.id].name}: ${m.name}, +${m.panic} panic.`, 'fear');
+        if (s.status === 'lost') return steps;
+      }
+    }
+    startTurn(s);
+    log('Your turn.', 'turn');
+    return steps;
+  }
+
+  // What ending the turn now would do, with nothing hidden revealed.
+  function forecast(s) {
+    const steps = endTurn(s);
+    if (!steps.length) return null;
+    const end = steps[steps.length - 1].state;
+    const from = s.stats.breaks.length;
+    return { damage: s.health - end.health, panic: end.panic, dead: end.health <= 0, breaks: end.stats.breaks.slice(from) };
+  }
+
+  return { RULES, CARDS, THREATS, FIGHTS, mult, move, living, newRun, nextFight, canPlay, play, endTurn, forecast, copy };
+})();
+if (typeof module !== 'undefined') module.exports = Engine;
