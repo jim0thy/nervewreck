@@ -1,4 +1,5 @@
-// Plays the prototype with simple bots to check the balance: node simulate.js [runs] [bot name starts with]
+// Plays the prototype with simple bots to check the balance: node simulate.js [runs] [bot name starts with] [seed shift]
+// A third argument shifts the seeds. Power-ups are picked at random, then compared.
 // Bots see only what a player sees: a card that draws ends the plan, then they plan again.
 const E = require('./engine.js');
 const RUNS = +process.argv[2] || 400;
@@ -10,7 +11,7 @@ const BOTS = {
   'timid, never touches 90': Object.assign(p => (p >= 65 ? 8 : 0), { cap: 89 }),
   'middle, sits at 65-89': p => (p >= 90 ? -40 : p >= 65 ? 8 : 0),
   'hover, sits at 90+':    p => (p >= 90 ? 30 : p >= 65 ? 10 : 0),
-  'flexible':              p => [0, 0, 3, 6, 0, 9][E.mult(p)],
+  'flexible':              p => (p >= 90 ? 9 : p >= 65 ? 6 : p >= 40 ? 3 : 0),
 };
 const BREAK_COST = 45;
 
@@ -48,8 +49,8 @@ function plan(s, start, feel) {
 }
 function run(seed, feel) {
   let s = E.newRun(seed);
-  const at90 = { plays: 0, all: 0 };
-  while (s.status === 'play' && s.turns < 60) {
+  const picks = [], at90 = { plays: 0, all: 0 };
+  while (s.status === 'play' && s.turns < 120) {
     const start = s;
     for (;;) {
       const { first } = plan(s, start, feel);
@@ -58,17 +59,27 @@ function run(seed, feel) {
       at90.all++; if (s.panic >= 90) at90.plays++;
       if (s.status !== 'play') break;
     }
-    if (s.status === 'cleared') { s = E.nextFight(s); continue; }
+    if (s.status === 'cleared') {
+      const three = E.offers(s), offer = three[(seed + s.turns) % three.length];
+      if (offer) picks.push(offer.id);
+      s = E.nextFight(s, offer);
+      continue;
+    }
     if (s.status === 'play') s = last(E.endTurn(s));
   }
-  return { s, at90 };
+  return { s, at90, picks };
 }
 for (const [name, feel] of Object.entries(BOTS)) {
   if (!name.startsWith(process.argv[3] || '')) continue;
-  const r = Array.from({ length: RUNS }, (_, i) => run(i * 7919 + 1, feel));
+  const r = Array.from({ length: RUNS }, (_, i) => run((i + (+process.argv[4] || 0)) * 7919 + 1, feel));
   const pct = f => Math.round(100 * r.filter(f).length / RUNS) + '%';
   const avg = f => (r.reduce((n, x) => n + f(x), 0) / RUNS).toFixed(1);
-  console.log(name.padEnd(24), 'win', pct(x => x.s.status === 'won'), '| reach fight 2', pct(x => x.s.fight > 0),
+  console.log(name.padEnd(24), 'win', pct(x => x.s.status === 'won'), '| lost in room', E.FIGHTS.map((_, k) => r.filter(x => x.s.fight === k && x.s.status !== 'won').length).join('/'),
     '| turns', avg(x => x.s.turns), '| cards at 90+', avg(x => x.at90.plays), '| any break', pct(x => x.s.stats.breaks.length),
     '| break then win', pct(x => x.s.stats.breaks.length && x.s.status === 'won'), '| health left', avg(x => x.s.health));
+  if (process.argv[3]) {
+    const by = {};
+    for (const x of r) for (const id of x.picks) { const b = by[id] ??= [0, 0]; b[0]++; if (x.s.status === 'won') b[1]++; }
+    console.log(JSON.stringify(by)); // { power-up: [times taken, runs won with it] }
+  }
 }

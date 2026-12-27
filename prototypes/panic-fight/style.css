@@ -18,6 +18,8 @@ header{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:12px
 #healthbar i{position:absolute;inset:0 auto 0 0;background:#4d8579;transition:width .3s}
 #healthbar b{position:relative;padding-inline-start:8px;font-size:17px;line-height:22px}
 #block{font-weight:600}
+#relics{display:flex;gap:6px}#relics svg{width:24px;height:24px;padding:2px;border:1px solid #ffffff70;border-radius:4px;background:#00000090}
+header svg,.pick svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;display:block}
 #menu{margin-inline-start:auto;min-height:44px;padding-inline-start:20px;text-decoration:underline;text-underline-offset:3px}
 
 #threats{position:absolute;inset:50px 6px 13%;display:flex;justify-content:center}
@@ -93,5 +95,14 @@ footer{display:flex;align-items:center;gap:14px;padding:0 16px 12px}
 #sheet>div{background:#0d0c0cf2;width:100%;max-width:480px;max-height:100%;overflow:auto;padding:22px 20px 14px;display:grid;gap:11px}
 #sheet h1{font-size:38px;line-height:1.05;margin:0}#sheet p{margin:0}
 #sheet dl{display:grid;grid-template-columns:1fr auto;gap:5px 16px;margin:0}#sheet dd{margin:0;font-weight:600;text-align:end}
+.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding-top:12px}
+.pick{min-height:158px;border-radius:8px;border:2px solid #ffffff80;background:#22302e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:12px 5px;font:700 19px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;transition:transform .13s}
+.pick>svg{width:58px;height:58px}
+.pick.Marine{background:var(--bone);color:#17110d;border-color:var(--bone)}.pick.Medic{background:var(--mint);color:#17110d;border-color:var(--mint)}
+.pick .from{display:flex;gap:5px;align-items:center;font-size:16px}.pick .from svg{width:22px;height:22px}
+.pick[aria-pressed=true]{transform:translateY(-10px);box-shadow:0 0 0 3px #fff,0 0 26px #ffffff60;border-color:transparent}
+#why{min-height:84px}#why b{font-size:21px;display:block}
+.go:disabled{background:none;color:#fff;opacity:.5}
+#sheet ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:15px}
 @media(max-height:690px){#hand{height:126px;padding-top:9px}.card svg{width:26px;height:26px}.card .big{font-size:20px}.card .up{font-size:13px}#mult{font-size:48px;min-width:48px}#info{padding-block:3px 0;min-height:48px}#end{min-height:46px}footer{padding-bottom:7px}#threats{top:42px}}
 @media(prefers-reduced-motion:reduce){.sway,#crew .edge svg{animation:none!important}#corridor,#tunnel,.threat .body{transition:none}}

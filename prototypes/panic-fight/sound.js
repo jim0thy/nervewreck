@@ -57,11 +57,11 @@ const Sound = (() => {
   // Called on every heartbeat, so breathing and the ringing in the ears follow it.
   function beat(panic) {
     if (!ctx) return;
-    const v = 0.12 + 0.8 * (panic / 100) ** 2, now = ctx.currentTime;
+    const v = 0.12 + 0.8 * Math.min(1, panic / 100) ** 2, now = ctx.currentTime;
     hit({ type: 'sine', from: 78, to: 38, time: 0.16, level: v });
     hit({ type: 'sine', from: 62, to: 34, time: 0.18, level: v * 0.7, delay: 0.17 });
     ring.gain.setTargetAtTime(panic >= 90 ? 0.012 : 0, now, 0.4);
-    const deep = panic >= 65 ? (panic - 55) / 45 * 0.16 : 0;
+    const deep = panic >= 65 ? Math.min(1, (panic - 55) / 45) * 0.16 : 0;
     breath.gain.cancelScheduledValues(now);
     breath.gain.setTargetAtTime(deep, now, 0.09);
     breath.gain.setTargetAtTime(deep * 0.1, now + 0.25, 0.1);
@@ -78,6 +78,8 @@ const Sound = (() => {
     screamer() { for (const f of [710, 757, 1130]) hit({ type: 'sawtooth', from: f, to: f * 1.7, time: 0.75, level: 0.07, attack: 0.12 }); hit({ from: 1500, to: 3400, time: 0.75, level: 0.3, filter: 'bandpass', q: 3, attack: 0.1 }); },
     stalker() { hit({ type: 'sawtooth', from: 74, to: 36, time: 0.8, level: 0.3, attack: 0.15 }); hit({ from: 240, to: 70, time: 0.7, level: 0.8, attack: 0.1 }); },
     die() { hit({ type: 'sawtooth', from: 190, to: 28, time: 1, level: 0.25 }); hit({ from: 1800, to: 60, time: 0.9, level: 0.4 }); },
+    relic() { for (const [f, d] of [[196, 0], [233, .09], [294, .18]]) hit({ type: 'triangle', from: f, time: 1.1, level: 0.2, delay: d, attack: 0.05 }); },
+    weld() { for (let i = 0; i < 9; i++) hit({ from: 7000, to: 3000, time: 0.05 + (i % 3) * 0.03, level: 0.3, delay: i * 0.07, filter: 'highpass' }); hit({ type: 'sawtooth', from: 100, to: 97, time: 0.75, level: 0.12 }); },
     pick() { hit({ from: 2600, to: 1800, time: 0.03, level: 0.08 }); },
   };
   // A break: everything stops at once, then the ship fades back in.
