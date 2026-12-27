@@ -39,7 +39,7 @@
     if (c.debt) bits.push(['', `${c.debt} less oxygen next turn`]);
     return { big: bits[0][0], long: bits.map(b => b[1]).join(', ') };
   }
-  const icon = (id, label) => `<svg viewBox="0 0 24 24" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><path d="${Art.icons[id]}"/></svg>`;
+  const icon = Art.mini;
   const kindOf = c => (c.device ? 'each turn' : c.damage ? 'damage' : c.block ? 'block' : c.heal ? 'health' : c.panic ? 'panic' : '');
   function outlook(s) {
     if (s.status === 'cleared' || s.status === 'won') return ['That clears the room', false];
@@ -84,10 +84,7 @@
     $('block').textContent = s.block ? `Block ${s.block}` : '';
     $('oxygen').innerHTML = Array.from({ length: RULES.oxygen }, (_, i) => `<i class="${i < s.oxygen ? 'full' : ''}"></i>`).join('') + ` ${s.oxygen} oxygen`;
     $('red').style.opacity = [0, 0, .12, .5, 0, .95][mood];
-    if (!still) {
-      $('tunnel').style.transform = `scale(${1.25 - s.panic * 0.0042})`;
-      $('corridor').style.transform = `scale(${1 + s.panic * 0.0025})`;
-    }
+    if (!still) $('tunnel').style.transform = `scale(${1.25 - s.panic * 0.0042})`;
     for (const el of $('threats').children) {
       const i = +el.dataset.t, t = s.threats[i], d = { name: THREATS[t.id].name, hp: t.max }, after = view.threats[i].hp, dead = t.hp <= 0;
       el.className = `threat ${s.threats.length === 1 ? 'solo ' : ''}${dead ? 'dead' : i === s.target ? 'aim' : ''}`;
@@ -97,7 +94,6 @@
       el.children[1].textContent = `${d.name} ${after < t.hp ? `${t.hp} → ${after}` : t.hp}`;
       el.children[2].children[0].style.width = 100 * t.hp / d.hp + '%';
       el.children[2].children[1].style.width = 100 * after / d.hp + '%';
-      if (!still) el.children[3].style.transform = `scale(${1 + s.panic * 0.0022})`;
     }
     // Who breaks at the limit: the last human to act. The Android never takes the strain.
     const actor = picked >= 0 ? CARDS[s.hand[picked]].crew : s.edge, risk = actor && CREW[actor].immune ? s.edge : actor;
@@ -182,7 +178,6 @@
       Sound.beat(p);
       if (!still) {
         $('mult').animate([{ transform: 'scale(1)' }, { transform: `scale(${1.02 + p * .0016})` }, { transform: 'scale(1)' }], { duration: 240 });
-        document.querySelectorAll('.glow').forEach(el => el.animate([{ opacity: 1 }, { opacity: .45 }], { duration: 420, easing: 'ease-out' }));
         if (p >= 65) $('red').animate([{ filter: 'brightness(1.45)' }, { filter: 'brightness(1)' }], { duration: 320 });
       }
     }
@@ -192,18 +187,41 @@
   let points = [], lastDraw = 0;
   function trace(now) {
     requestAnimationFrame(trace);
+    if (now - lastSwirl > 80 && !document.hidden) { lastSwirl = now; swirl(still ? 0 : now / 1000); }
     if (now - lastDraw < 30) return;
     lastDraw = now;
-    const c = $('trace'), w = c.clientWidth, h = c.clientHeight;
+    const c = $('trace'), w = Math.ceil(c.clientWidth / 2), h = Math.ceil(c.clientHeight / 2); // drawn at pixel-art size
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const t = (now - lastBeat) / 1000;
     const wave = flat ? 0 : t < .04 ? -.2 : t < .09 ? 1 : t < .14 ? -.45 : t > .24 && t < .34 ? .22 : 0;
     points.push(wave * (.35 + (state ? state.panic : 0) / 150));
     points = points.slice(-Math.ceil(w / 3));
     pen.clearRect(0, 0, w, h);
-    pen.strokeStyle = '#fff'; pen.lineWidth = 2; pen.beginPath();
+    pen.strokeStyle = '#fff'; pen.lineWidth = 1; pen.beginPath();
     points.forEach((y, i) => pen.lineTo(w - (points.length - i) * 3, h * .55 - y * h * .5));
     pen.stroke();
+  }
+
+  // The backdrop: slow dark liquid in flat bands of colour. It takes the colour of the panic meter and churns with it.
+  const INKS = { 1: ['#080f15', '#0c1a22', '#112a35', '#173c49'], 2: ['#0d0f12', '#1c1910', '#2f2611', '#473711'], 3: ['#110c0c', '#26120b', '#42200c', '#63300f'], 5: ['#14060a', '#33080c', '#580f10', '#841814'] };
+  const ink = Object.fromEntries(Object.entries(INKS).map(([m, list]) => [m, list.map(c => 0xff000000 | parseInt(c.slice(5), 16) << 16 | parseInt(c.slice(3, 5), 16) << 8 | parseInt(c.slice(1, 3), 16))]));
+  const pool = $('swirl').getContext('2d');
+  let lastSwirl = -1e9;
+  function swirl(t) {
+    const c = $('swirl'), w = Math.ceil(c.clientWidth / 4), h = Math.ceil(c.clientHeight / 4);
+    if (!w || !h) return;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const pic = pool.createImageData(w, h), out = new Uint32Array(pic.data.buffer), inks = ink[document.body.dataset.m || 1];
+    const speed = t * .22, size = 5.5 / Math.max(w, h);
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      let u = (x - w / 2) * size, v = (y - h * .62) * size;
+      const far = Math.sqrt(u * u + v * v), turn = 2.2 / (far + .7) + speed * .3, cos = Math.cos(turn), sin = Math.sin(turn);
+      [u, v] = [u * cos - v * sin, u * sin + v * cos];
+      for (let k = 1; k < 4; k++) { u += .62 / k * Math.sin(k * 1.7 * v + speed + k); v += .62 / k * Math.cos(k * 1.5 * u - speed * 1.3); }
+      const level = (Math.sin(u * 1.6 + v) + 1) * 2 + ((x + y) % 2) * .22;
+      out[i] = inks[Math.min(3, level | 0)];
+    }
+    pool.putImageData(pic, 0, 0);
   }
 
   async function run(steps) {
@@ -297,7 +315,7 @@
     s.map.forEach((row, r) => row.forEach((room, l) => {
       const [x, y] = spot(r, l), id = [r, l].join(), went = s.path[r] === l;
       const cls = went ? 'went' : open.includes(id) ? 'can' : r <= here + 1 ? 'missed' : '';
-      rooms.push(`<button class="room ${room.type} ${cls}" data-r="${id}" style="left:${x}%;top:${y}%" aria-label="${ROOMS[room.type].name}, row ${r + 1}" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="${Art.map[room.type]}"/></svg></button>`);
+      rooms.push(`<button class="room ${room.type} ${cls}" data-r="${id}" style="left:${x}%;top:${y}%" aria-label="${ROOMS[room.type].name}, row ${r + 1}" aria-pressed="false">${Art.room(room.type)}</button>`);
       for (const to of room.to) {
         const [x2, y2] = spot(r + 1, to);
         const k = went && s.path[r + 1] === to ? 'went' : went && here === r ? 'can' : '';
@@ -476,7 +494,7 @@
 
   // Fetch the pictures early, so nothing pops in mid-fight.
   const pictures = Art.preload([...Object.keys(CARDS), ...Object.keys(RELICS), ...Object.keys(RESTS)].map(id => 'card-' + id)
-    .concat(Object.keys(THREATS).flatMap(id => ['cold', 'alarm', 'glow'].map(k => `${id}-${k}`)), Object.keys(CREW).flatMap(id => ['cold', 'alarm', 'front'].map(k => `${id}-${k}`)), 'deck'));
+    .concat(Object.keys(THREATS).flatMap(id => ['cold', 'alarm'].map(k => `${id}-${k}`)), Object.keys(CREW).flatMap(id => ['cold', 'alarm', 'front'].map(k => `${id}-${k}`)), 'deck'));
 
   function start(data) {
     const usable = x => (x && x.state && x.state.v === 3 ? x : null);

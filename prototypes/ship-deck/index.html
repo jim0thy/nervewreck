@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <title>Nervewreck ship deck</title>
-<meta name="claude:search" content="Nervewreck, a playable prototype of a sci-fi horror deck-builder for a phone held in one hand. The player picks three of four crew, chooses a route up a branching map of one deck of a derelict ship, and swipes cards up to fight glowing deep-sea creatures while panic multiplies damage and breaks people at 100. Rendered 3D figures in a cold steel corridor that turns alarm red. Also: roguelike card game, Slay the Spire style run.">
+<meta name="claude:search" content="Nervewreck, a playable prototype of a sci-fi horror deck-builder for a phone held in one hand. The player picks three of four crew, chooses a route up a branching map of one deck of a derelict ship, and swipes cards up to fight glowing deep-sea creatures while panic multiplies damage and breaks people at 100. Pixel art throughout, with tilting cards over a slow swirling backdrop and a cold steel corridor that turns alarm red. Also: roguelike card game, Slay the Spire style run.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@600;700;800&family=Saira+Semi+Condensed:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<canvas id="swirl" aria-hidden="true"></canvas>
 <main id="game">
   <section id="scene" aria-label="Corridor">
-    <div id="corridor"><img src="art/corridor-cold.webp" alt=""><img id="red" src="art/corridor-alarm.webp" alt=""></div>
+    <div id="corridor"><img src="art/corridor-cold.png" alt=""><img id="red" src="art/corridor-alarm.png" alt=""></div>
     <div id="mist"></div>
     <div id="threats"></div>
     <div id="tunnel"></div>
@@ -36,6 +37,7 @@
 </section>
 <div id="gone" hidden><p></p></div>
 <div id="sheet" hidden><div role="dialog" aria-modal="true"></div></div>
+<div id="crt" aria-hidden="true"></div>
 <script src="engine.js"></script>
 <script src="art.js"></script>
 <script src="sound.js"></script>

@@ -4,7 +4,7 @@ One full deck of the ship, as a throwaway web page. It asks whether the game sta
 
 - `engine.js`: the rules, cards, threats, map and numbers. Tune the game here.
 - `index.html`, `style.css`, `game.js`: the page, its look, and its input and effects.
-- `art/`, `art.js`: the rendered pictures, and the code that places them. They are made by the scripts in `/art-source`.
+- `art/`, `art.js`: the pixel art, and the code that places them. They are made by the scripts in `/art-source`.
 - `sound.js`: placeholder sound, made in code.
 - `test.js`: rule checks (`node test.js`).
 - `simulate.js`: bots that check the balance (`node simulate.js 40 cold Marine` plays 40 calm runs without the Marine).
