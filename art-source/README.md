@@ -5,7 +5,7 @@ The game's pictures are pixel art. Each one starts as a model described in code 
 - `sculpt.py`: the tools: clay-like shapes, materials, lights and camera.
 - `threats.py`: the five creatures, each in cold light, in red alarm light, and as its own glow alone.
 - `crew.py`: the four crew, from the front and from behind.
-- `props.py`: one object for each card, relic and rest choice.
+- `props.py`: one object for each card, relic and rest choice. A rare card shares its picture with the usual one.
 - `places.py`: the corridor and the map of the deck.
 - `pixel.py`: turns the renders into the game's PNGs. It also holds the palette and the map symbols.
 

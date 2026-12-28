@@ -1,6 +1,6 @@
 // The page: draws the state, plays the steps the engine returns, and takes input.
 {
-  const { RULES, LEVELS, CREW, CARDS, RELICS, THREATS, ROOMS, RESTS, SIGNALS, mult, move, worth, limit } = Engine;
+  const { RULES, LEVELS, CREW, CARDS, RELICS, THREATS, ROOMS, RESTS, SIGNALS, UNLOCKS, mult, move, worth, limit } = Engine;
   const $ = id => document.getElementById(id);
   const KEY = 'dead-air-ship-1'; // from the old title; changing it would lose saved runs
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -9,7 +9,9 @@
   let drawnFight = null, lastBeat = 0, flat = false, warnTimer = 0;
 
   let real = null; // the true state while a hit is still counting up on screen
-  const saved = () => ({ state: real || state, runs, muted, playtime, level });
+  // Kept between runs: the best this phone has done, and the prizes earned so far.
+  let best = { hit: 0, name: '', chain: 0 }, open = [], fresh = [], told = false;
+  const saved = () => ({ state: real || state, runs, muted, playtime, level, best, open });
   function save() { try { localStorage.setItem(KEY, JSON.stringify(saved())); } catch {} }
   const last = steps => steps[steps.length - 1].state;
   const signed = n => (n > 0 ? '+' + n : '−' + -n);
@@ -67,7 +69,7 @@
     $('hand').innerHTML = state.hand.map((id, i) => {
       const c = CARDS[id], e = effect(i);
       const up = e.fatal ? 'the ' + c.crew : c.panic > 0 || (c.panic && (c.damage || c.block)) ? `${signed(c.panic)} panic` : kindOf(c);
-      return `<button class="card ${c.crew} ${Engine.canPlay(state, i) ? '' : 'no'} ${e.fatal ? 'fatal' : ''}" data-c="${i}" aria-label="${c.name}, ${c.cost} oxygen, ${e.long}">
+      return `<button class="card ${c.crew} ${c.rare ? 'rare' : ''} ${Engine.canPlay(state, i) ? '' : 'no'} ${e.fatal ? 'fatal' : ''}" data-c="${i}" aria-label="${c.rare ? 'Rare ' : ''}${c.name}, ${c.cost} oxygen, ${e.long}">
         <span class="cost">${c.cost}</span>${Art.object(id)}
         <span class="name">${c.name}</span><span class="big${isNaN(String(e.big).replace('−', '-')) ? ' word' : ''}">${e.big}</span><span class="up">${up}</span></button>`;
     }).join('');
@@ -90,7 +92,7 @@
     $('healthbar').className = safe >= RULES.health * .35 ? '' : s.health <= RULES.health * .64 ? 'right' : 'none'; // keep the word off the stripes
     $('next').innerHTML = [healed ? `+${healed} now` : '', cast && cast.dead ? '<b>Kills you</b>' : loss ? `−${loss} next` : '', !healed && s.block ? `Block ${s.block}` : ''].filter(Boolean).map(t => `<span>${t}</span>`).join('');
     $('vitals').className = cast && cast.dead ? 'dying' : s.health <= RULES.health * .3 ? 'low' : '';
-    $('oxygen').innerHTML = Array.from({ length: Math.max(RULES.oxygen, s.oxygen) }, (_, i) => `<i class="${i < s.oxygen ? 'full' : ''}"></i>`).join('') + ` ${s.oxygen} oxygen`;
+    $('oxygen').innerHTML = Array.from({ length: Math.max(RULES.oxygen, s.oxygen) }, (_, i) => `<i class="${i < s.oxygen ? 'full' : ''}"></i>`).join('') + ` ${s.oxygen}<span> oxygen</span>`;
     $('red').style.opacity = [0, 0, .12, .5, 0, .95][mood];
     if (!still) $('tunnel').style.transform = `scale(${1.25 - s.panic * 0.0042})`;
     for (const el of $('threats').children) {
@@ -216,9 +218,9 @@
     state = { ...now, threats: before.threats, oxygen: before.oxygen - (step.cost || 0), target: before.target, health: before.health, block: before.block, status: 'play' };
     render();
     if (surge(mood)) await hold(200);
-    const struck = [...$('threats').children].filter((_, i) => now.threats[i].hp < before.threats[i].hp);
-    if (times > 1 && struck.length && !hurry) {
-      const counts = struck.map(el => { const c = document.createElement('span'); c.className = 'count'; c.textContent = base; c.style.fontSize = '56px'; el.append(c); return c; });
+    const struck = [...$('threats').children].filter((_, i) => now.threats[i].hp < before.threats[i].hp), aimed = struck.filter(el => +el.dataset.t === (step.hit.at ?? +el.dataset.t));
+    if (times > 1 && aimed.length && !hurry) {
+      const counts = aimed.map(el => { const c = document.createElement('span'); c.className = 'count'; c.textContent = base; c.style.fontSize = '56px'; el.append(c); return c; });
       Sound.play('tick', 0);
       await hold(110);
       if (!still && !hurry) {
@@ -251,13 +253,58 @@
     }
     real = null; state = before;
   }
+  // Relics fire one after another, each a note higher than the last.
+  async function chain(fired) {
+    for (const [n, { id, text }] of fired.entries()) {
+      const el = $('relics').children[state.relics.indexOf(id)];
+      if (!el || hurry) continue;
+      const box = el.getBoundingClientRect(), label = document.createElement('span');
+      label.className = 'fired'; label.innerHTML = `<b>${RELICS[id].name}</b>${text}`;
+      label.style.cssText = `left:${Math.max(4, box.left)}px;top:${box.bottom + 2}px`;
+      document.body.append(label);
+      label.animate([{ opacity: 1, transform: 'scale(1.3)' }, { opacity: 1, transform: 'none', offset: .15 }, { opacity: 1, offset: .8 }, { opacity: 0 }], { duration: 900 }).onfinish = () => label.remove();
+      if (!still) el.animate([{ transform: 'none', filter: 'brightness(4)' }, { transform: 'scale(2) rotate(-10deg)', filter: 'brightness(2)', offset: .3 }, { transform: 'none', filter: 'none' }], { duration: 420 });
+      Sound.play('relic', n);
+      jolt(.05 + n * .06);
+      await hold(300);
+      if (n < fired.length - 1) label.style.visibility = 'hidden';
+    }
+  }
+  // A strip across the top, over any screen: something earned or a record beaten.
+  const toasts = [];
+  async function toast(html) {
+    toasts.push(html);
+    if (toasts.length > 1) return;
+    while (toasts.length) {
+      $('toast').innerHTML = toasts[0]; $('toast').hidden = false;
+      // In a fight it sits over the crew, clear of the relics and the threats' next moves.
+      $('toast').style.top = state.status === 'play' ? $('gauge').getBoundingClientRect().top - $('toast').offsetHeight + 'px' : 0;
+      Sound.play('unlock');
+      if (!still) $('toast').animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 220, easing: 'steps(6)' });
+      await pause(2600);
+      $('toast').hidden = true; toasts.shift();
+    }
+  }
+  const prize = id => CARDS[id] || RELICS[id];
+  function progress() {
+    const st = state.stats;
+    if (st.best > best.hit) {
+      if (best.hit && !told) { told = true; toast(`<span><b>New biggest hit</b>${st.best} with ${st.bestName}</span>`); }
+      best.hit = st.best; best.name = st.bestName;
+    }
+    best.chain = Math.max(best.chain, st.chain || 0);
+    for (const u of UNLOCKS) if (!open.includes(u.id) && u.done(state)) {
+      open.push(u.id); fresh.push(u.id);
+      toast(`${Art.mini(u.id)}<span><b>Unlocked: ${prize(u.id).name}</b>It can turn up from your next run.</span>`);
+    }
+  }
   function show(step, before) {
     const now = step.state, bodies = [...$('threats').children];
     let hit = 0;
     now.threats.forEach((t, i) => {
       const had = before.threats[i] ? before.threats[i].hp : 0, lost = had - t.hp;
       if (lost <= 0 || !bodies[i]) return;
-      const full = step.hit ? Math.max(step.hit.damage, lost) : lost;
+      const full = step.hit && (step.hit.at ?? i) === i ? Math.max(step.hit.damage, lost) : lost;
       hit = Math.max(hit, full);
       pop(bodies[i], full, 40 + Math.min(64, full * .8), full >= 60 ? 'huge' : '');
       if (t.hp <= 0) { shatter(bodies[i], t.id); if (full > lost) pop(bodies[i], `Overkill +${full - lost}`, 27, 'over'); }
@@ -271,13 +318,8 @@
     }
     if (step.kind !== 'turn' && now.oxygen > before.oxygen) { pop($('oxygen'), `+${now.oxygen - before.oxygen}`, 34); Sound.play('air'); }
     if (step.kind !== 'turn' && (now.chain || 0) > 1 && now.chain > (before.chain || 0)) { pop($('team'), `Chain ${now.chain}`, 24, 'chain'); Sound.play('link', now.chain); }
+    if (step.kind === 'relic') Sound.play('device');
     if (step.kind === 'close') { banner('Close call', '+1 oxygen'); Sound.play('close'); }
-    if (step.by === undefined && step.kind !== 'turn') {
-      // Show which relic just did something.
-      const lit = !before.winded && now.winded ? 'wind' : now.relics.includes('exhale') && now.threats.some((t, i) => t.hp <= 0 && before.threats[i].hp > 0) ? 'exhale' : '';
-      const el = $('relics').children[now.relics.indexOf(lit)];
-      if (el) { el.animate([{ transform: 'scale(2.4)', background: '#fff', color: '#000' }, { transform: 'scale(1)' }], { duration: 700 }); Sound.play('relic'); }
-    }
     if (step.by !== undefined) {
       const b = bodies[step.by], hurt = before.health - now.health;
       Sound.play(before.threats[step.by].id);
@@ -382,8 +424,9 @@
         $('gone').hidden = true; flat = false;
         continue;
       }
-      render(); show(step, before); surge(mood);
-      const wait = i < steps.length - 1 ? ({ close: 1200, hit: 420, card: 420 }[step.kind] || 800) : 0;
+      render(); show(step, before); surge(mood); progress();
+      if (step.fired && step.fired.length) await chain(step.fired);
+      const wait = i < steps.length - 1 ? ({ close: 1200, hit: 420, card: 420, relic: 420, team: 420 }[step.kind] || 800) : 0;
       for (let t = 0; t < wait && !hurry; t += 50) await pause(50);
       hurry = false;
     }
@@ -413,7 +456,7 @@
     sheet(`<h1>Who goes in?</h1><p>Take three. Each brings four cards.</p>
       <div class="crewpick">${names.map(n => `<button class="pick ${n}" data-n="${n}">${Art.portrait(n)}<span>${n}</span><small>${CREW[n].role}</small></button>`).join('')}</div>
       <div id="levels">${LEVELS.map((l, i) => `<button data-l="${i + 1}">${l.name}</button>`).join('')}<span></span></div>`,
-      [['', () => begin(names.filter(n => on.has(n)))]]);
+      [['', () => begin(names.filter(n => on.has(n)))], [`Unlocks: ${open.length} of ${UNLOCKS.length}`, () => locker(board)]]);
     const button = $('sheet').querySelector('.go');
     const show = () => {
       $('sheet').querySelectorAll('.pick').forEach(el => el.setAttribute('aria-pressed', on.has(el.dataset.n)));
@@ -436,13 +479,13 @@
   }
   function begin(crew) {
     runs++; playtime = 0;
-    state = Engine.newRun((Math.random() * 2 ** 31) | 0, crew, level);
-    picked = -1; drawnFight = null;
+    state = Engine.newRun((Math.random() * 2 ** 31) | 0, crew, level, open);
+    picked = -1; drawnFight = null; fresh = []; told = false;
     go();
   }
   // Shows whichever screen the run is waiting on.
   function go() {
-    save();
+    progress(); save();
     $('deck').hidden = state.status !== 'map';
     if (state.status === 'map') { chosen = -1; drawMap(); return; }
     render();
@@ -521,10 +564,10 @@
       const c = SIGNALS[Engine.room(state).signal].choices[id];
       return { icon: relic || (c.heal > 0 ? 'sleep' : 'settle'), name: c.name, tag: relic ? RELICS[relic].name : '', why: c.text + (relic ? ` You gain ${RELICS[relic].name}: ${RELICS[relic].text}` : ''), verb: 'Choose' };
     }
-    const c = CARDS[id];
+    const c = CARDS[id], rare = c.rare ? 'rare' : '';
     if (kind === 'weld') return { icon: id, crew: c.crew, name: c.name, from: c.from, why: `Replaces ${c.from.map(x => CARDS[x].name).join(' and ')}. ${sentence(c)}`, verb: 'Weld' };
-    const have = state.cards.filter(x => x === id).length;
-    return { icon: id, crew: c.crew, name: c.name, tag: c.crew, why: sentence(c) + (have ? ` You have ${have} already.` : ''), verb: 'Take' };
+    const have = state.cards.filter(x => x.replace('+', '') === id.replace('+', '')).length;
+    return { icon: id, crew: c.crew, rare, name: c.name, tag: rare ? `Rare ${c.crew}` : c.crew, why: (rare ? 'Stronger than the usual one. ' : '') + sentence(c) + (have ? ` You have ${have} already.` : ''), verb: 'Take' };
   }
   function choose() {
     const all = Engine.offers(state), patch = all.find(o => o.kind === 'patch'), list = all.filter(o => o !== patch), room = Engine.room(state), type = room.type, looks = list.map(dress);
@@ -535,13 +578,14 @@
         salvage: ['Salvage', 'There is a workbench here. Weld two cards into one, or take what was left behind.'],
         airlock: ['Airlock', `The doors hold. You have a few quiet minutes. Health is ${state.health} of ${RULES.health}.`] }[type];
     let taken = -1;
-    const cards = looks.map((o, i) => `<button class="pick ${o.crew || ''}" data-p="${i}" aria-pressed="false">${Art.object(o.icon)}<span>${o.name}</span><span class="from">${o.from ? o.from.map(c => icon(c)).join('+') : o.tag}</span></button>`).join('');
+    const cards = looks.map((o, i) => `<button class="pick ${o.crew || ''} ${o.rare || ''}" data-p="${i}" aria-pressed="false">${Art.object(o.icon)}<span>${o.name}</span><span class="from">${o.from ? o.from.map(c => icon(c)).join('+') : o.tag}</span></button>`).join('');
     const leave = offer => { state = Engine.take(state, offer); go(); };
     sheet(`<h1>${title}</h1><p>${text}</p><div class="choices ${list.length === 2 ? 'two' : ''}">${cards}</div><p id="why" aria-live="polite">Tap one to see what it does.</p>`,
       [['Choose one', () => { Sound.play(list[taken].kind === 'weld' ? 'weld' : 'relic'); leave(list[taken]); }],
         ...(patch && state.health < RULES.health ? [[`Patch up instead: +${Math.min(RULES.patch, RULES.health - state.health)} health`, () => { Sound.play('calm'); leave(patch); }]] : patch ? [['Leave them', () => leave(null)]] : [])]);
     const button = $('sheet').querySelector('.go');
     button.disabled = true;
+    if (['fight', 'nest', 'salvage'].includes(type)) deal([...$('sheet').querySelectorAll('.pick')]);
     $('sheet').querySelectorAll('.pick').forEach(el => el.addEventListener('click', () => {
       taken = +el.dataset.p;
       const o = looks[taken];
@@ -551,23 +595,49 @@
       Sound.play('pick');
     }));
   }
+  // Prizes start face down and turn over one at a time. A rare one shakes first.
+  async function deal(cards) {
+    if (still) return;
+    cards.forEach(el => el.classList.add('down'));
+    await pause(260);
+    for (const [i, el] of cards.entries()) {
+      const rare = el.classList.contains('rare');
+      if (!el.isConnected) return;
+      if (rare) { Sound.play('hush'); el.animate([0, -4, 4, -3, 3, -5, 5, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 520 }); await pause(540); }
+      await el.animate([{ transform: 'none' }, { transform: 'scaleX(0)' }], { duration: 90, easing: 'steps(4)' }).finished;
+      el.classList.remove('down');
+      Sound.play(rare ? 'rare' : 'flip', i);
+      el.animate(rare ? [{ transform: 'scaleX(0)' }, { transform: 'scale(1.18)', filter: 'brightness(3)', offset: .35 }, { transform: 'none', filter: 'none' }] : [{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: rare ? 480 : 110, easing: 'steps(8)' });
+      await pause(rare ? 420 : 130);
+    }
+  }
+  // Everything that can be earned, and how.
+  function locker(back) {
+    const rows = UNLOCKS.map(({ id, text }) => {
+      const got = open.includes(id), p = prize(id);
+      return `<li class="${got ? 'got' : ''}">${Art.mini(id)}<span><b>${got ? p.name : 'Locked'}</b>${got ? p.text || sentence(p) : text}</span></li>`;
+    }).join('');
+    sheet(`<h1>Unlocks</h1><p>${best.hit ? `Biggest hit <b>${best.hit}</b>, ${best.name}. Longest chain <b>${best.chain}</b>.` : 'Finish a goal in a run, and its prize can turn up from the next.'}</p><ul class="locker">${rows}</ul>`, [['Back', back]]);
+  }
   // What the run is carrying, for the menu.
   const owned = () => {
     const count = {};
     for (const id of state.cards) count[id] = (count[id] || 0) + 1;
     const relics = state.relics.map(id => `<li><b>${RELICS[id].name}.</b> ${RELICS[id].text}</li>`).join('');
-    const cards = Object.entries(count).map(([id, n]) => CARDS[id].name + (n > 1 ? ` ×${n}` : '')).join(', ');
+    const cards = Object.entries(count).map(([id, n]) => (CARDS[id].rare ? 'Rare ' : '') + CARDS[id].name + (n > 1 ? ` ×${n}` : '')).join(', ');
     return `<ul>${relics}<li><b>Your cards.</b> ${cards}.</li></ul>`;
   };
   function finish() {
     const won = state.status === 'won', st = state.stats, played = state.level || 1;
     if (won && level === played && level < LEVELS.length) { level++; save(); } // a win offers the next level up
     const why = won ? 'The Captain is down, and the lift to the next deck is open.' : state.health <= 0 ? 'The threats got you.' : state.crew.length ? 'Only the Android is left to file the report.' : 'Nobody is left to hold the line.';
-    sheet(`<h1>${won ? 'Deck cleared' : 'Dead air'}</h1><p>${why}</p>
+    const next = UNLOCKS.find(u => !open.includes(u.id));
+    const earned = fresh.map(id => `<li class="got">${Art.mini(id)}<span><b>Unlocked: ${prize(id).name}</b>${prize(id).text || sentence(prize(id))}</span></li>`).join('') || (next ? `<li>${Art.mini(next.id)}<span><b>Next to unlock</b>${next.text}</span></li>` : '');
+    sheet(`<h1>${won ? 'Deck cleared' : 'Dead air'}</h1><p>${why}</p>${earned && `<ul class="locker">${earned}</ul>`}
       <dl><dt>Threat level</dt><dd>${LEVELS[played - 1].name}, ${played} of ${LEVELS.length}</dd><dt>Reached</dt><dd>${ROOMS[Engine.room(state).type].name}, room ${state.at[0] + 1} of ${state.map.length}</dd><dt>Playing time</dt><dd>${Math.max(1, Math.round(playtime / 60000))} min</dd>
-      <dt>Biggest hit</dt><dd>${st.best ? `${st.best}, ${st.bestName}` : 'none'}</dd>
+      <dt>Biggest hit</dt><dd>${st.best ? `${st.best}, ${st.bestName}` : 'none'}</dd><dt>Your record</dt><dd>${best.hit ? `${best.hit}, ${best.name}` : 'none'}</dd><dt>Longest chain</dt><dd>${st.chain || 0} cards</dd>
       <dt>Turns ended at 90 or more</dt><dd>${st.turnsHigh} of ${state.turns}</dd><dt>Turns ended below 40</dt><dd>${st.turnsLow} of ${state.turns}</dd>
-      <dt>Crew broken</dt><dd>${st.breaks.join(', ') || 'none'}</dd><dt>Runs started on this phone</dt><dd>${runs}</dd></dl>`, [[won && played < LEVELS.length ? `Try ${LEVELS[played].name}` : 'Go again', board]]);
+      <dt>Crew broken</dt><dd>${st.breaks.join(', ') || 'none'}</dd></dl>`, [[won && played < LEVELS.length ? `Try ${LEVELS[played].name}` : 'Go again', board]]);
   }
 
   // Input. Touching a card previews it; swiping it up, or a second tap, plays it.
@@ -632,11 +702,11 @@
   $('end').addEventListener('click', () => { if (ready()) run(Engine.endTurn(state)); });
   document.addEventListener('pointerdown', () => { lastTouch = performance.now(); if (busy) hurry = true; Sound.start(); });
   const menu = () => sheet(`<h1>Paused</h1>${owned()}${RULE_TEXT.replaceAll('100', limit(state))}`, [['Keep playing', () => {}],
-    [muted ? 'Turn sound on' : 'Turn sound off', () => { muted = !muted; Sound.toggle(!muted); save(); menu(); }], ['Start a new run', board]]);
+    [muted ? 'Turn sound on' : 'Turn sound off', () => { muted = !muted; Sound.toggle(!muted); save(); menu(); }], ['Unlocks', () => locker(menu)], ['Start a new run', board]]);
   document.querySelectorAll('.menu').forEach(el => el.addEventListener('click', () => { if (!busy) menu(); }));
 
   // Fetch the pictures early, so nothing pops in mid-fight.
-  const pictures = Art.preload([...Object.keys(CARDS), ...Object.keys(RELICS), ...Object.keys(RESTS)].map(id => 'card-' + id)
+  const pictures = Art.preload([...Object.keys(CARDS).filter(id => !CARDS[id].rare), ...Object.keys(RELICS), ...Object.keys(RESTS)].map(id => 'card-' + id)
     .concat(Object.keys(THREATS).flatMap(id => ['cold', 'alarm'].map(k => `${id}-${k}`)), Object.keys(CREW).flatMap(id => ['cold', 'alarm', 'front'].map(k => `${id}-${k}`)), 'deck'));
 
   function start(data) {
@@ -645,7 +715,7 @@
     if (!d) try { d = usable(JSON.parse(localStorage.getItem(KEY))); } catch {}
     beat(); requestAnimationFrame(trace);
     if (d) {
-      state = d.state; runs = d.runs || 0; muted = !!d.muted; playtime = d.playtime || 0; level = d.level || 1; Sound.toggle(!muted);
+      state = d.state; runs = d.runs || 0; muted = !!d.muted; playtime = d.playtime || 0; level = d.level || 1; best = d.best || best; open = d.open || []; Sound.toggle(!muted);
       go();
       return;
     }

@@ -68,7 +68,7 @@ assert.equal(last(E.endTurn(fight({ panic: 89, threats: [foe('stalker')] }))).ox
 s = E.endTurn(fight({ panic: 99, threats: [foe('screamer')] }));
 assert(s.some(x => x.kind === 'break') && !s.some(x => x.kind === 'close'));
 // A hit says what it is made of.
-assert.deepEqual(E.play(fight({ panic: 60 }, ['burst']), 0)[0].hit, { base: E.CARDS.burst.damage, times: 3, damage: E.CARDS.burst.damage * 3 });
+assert.deepEqual(E.play(fight({ panic: 60 }, ['burst']), 0)[0].hit, { base: E.CARDS.burst.damage, times: 3, damage: E.CARDS.burst.damage * 3, at: 0 });
 
 // A kill gives back an oxygen now, or next turn if a device does it after yours.
 s = last(E.play(fight({ panic: 0, threats: [foe('crawler', { hp: 1 }), foe('crawler')] }, ['burst']), 0));
@@ -84,6 +84,25 @@ assert.equal(team[1].kind, 'team'); assert.deepEqual(last(team).threats.map(t =>
 assert.equal(E.play(last(team), 0).length, 1); assert.equal(last(E.endTurn(last(team))).chain, 0);
 s = fight({ crew: ['Medic', 'Engineer'], oxygen: 9, threats: [foe('crawler')] }, ['sedate', 'plate']);
 assert.equal(last(E.play(last(E.play(s, 0)), 0)).threats[0].hp, 100);
+
+// Rare cards are stronger in what the card already does, and never cost more panic.
+for (const [id, c] of Object.entries(E.CARDS)) if (c.rare) {
+  const plain = E.CARDS[id.slice(0, -1)], worth = x => (x.damage || 0) + (x.block || 0) + (x.heal || 0) + (x.draw || 0) - Math.min(0, x.panic || 0) + (x.device ? (x.device.damage || 0) + (x.device.block || 0) - (x.device.panic || 0) : 0);
+  assert(worth(c) > worth(plain), id); assert(!c.core && c.cost === plain.cost && (c.panic || 0) <= (plain.panic || 0), id);
+}
+// Relics that set each other off.
+s = E.play(fight({ panic: 95, relics: ['spill', 'airline', 'exhale'], deck: ['brace', 'brace'], threats: [foe('crawler', { hp: 3 }), foe('crawler', { hp: 5 }), foe('stalker')] }, ['rivet']), 0);
+assert.deepEqual(last(s).threats.map(t => t.hp), [0, 0, 100 - 17]); assert.deepEqual(s[0].fired.map(f => f.id), ['spill', 'spill', 'airline', 'exhale']);
+assert.equal(last(s).hand.length, 2); assert.equal(last(s).oxygen, 4); assert.equal(last(s).panic, 55);
+s = E.play(fight({ panic: 45, chain: 2, acted: ['Marine', 'Medic'], relics: ['fuse', 'chorus'], threats: [foe('crawler')] }, ['plate']), 0);
+assert.deepEqual(s.map(x => x.kind), ['card', 'relic', 'team', 'team']); assert.equal(last(s).threats[0].hp, 100 - 4 - 9 - 4);
+// Locked prizes stay out of the offers until they have been earned.
+for (const u of E.UNLOCKS) assert((E.CARDS[u.id] || E.RELICS[u.id]).extra);
+for (let seed = 0, seen = new Set(); seed < 300; seed++) {
+  let r = { ...E.enter(E.newRun(seed, M, 1, seed % 2 ? E.UNLOCKS.map(u => u.id) : []), 0), status: 'cleared' };
+  for (const o of E.offers(r)) if (o.kind === 'card' && E.CARDS[o.id].extra) { assert(seed % 2); seen.add(o.id); }
+  if (seed === 299) assert(seen.size >= 3);
+}
 
 // Healing: a dressing works once a fight, and every route offers it.
 s = last(E.play(fight({ health: 10 }, ['dress']), 0));

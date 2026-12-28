@@ -90,7 +90,11 @@ const Sound = (() => {
     signal() { for (let i = 0; i < 4; i++) hit({ from: 1800 + i * 500, to: 700, time: 0.14, level: 0.22, delay: i * 0.13, filter: 'bandpass', q: 6 }); hit({ type: 'sine', from: 440, to: 431, time: 1.4, level: 0.06, delay: 0.3 }); },
     bloom() { hit({ type: 'sine', from: 60, to: 130, time: 0.6, level: 0.5, attack: 0.3 }); hit({ from: 700, to: 200, time: 0.6, level: 0.4, attack: 0.25, filter: 'bandpass' }); },
     captain() { for (const f of [58, 87, 116.500]) hit({ type: 'sawtooth', from: f, to: f * 0.94, time: 1, level: 0.16, attack: 0.08 }); hit({ from: 500, to: 60, time: 0.8, level: 0.7 }); },
-    relic() { for (const [f, d] of [[196, 0], [233, .09], [294, .18]]) hit({ type: 'triangle', from: f, time: 1.1, level: 0.2, delay: d, attack: 0.05 }); },
+    relic(n = 0) { const k = 2 ** (Math.min(12, n * 3) / 12); for (const [f, d] of [[294, 0], [440, .06]]) hit({ type: 'triangle', from: f * k, time: 0.7, level: 0.2, delay: d, attack: 0.01 }); hit({ type: 'square', from: 588 * k, time: 0.06, level: 0.06 }); },
+    flip(n) { hit({ from: 3000, to: 900, time: 0.07, level: 0.3 }); hit({ type: 'triangle', from: 330 + n * 70, time: 0.12, level: 0.12 }); },
+    hush() { hit({ from: 200, to: 3000, time: 0.5, level: 0.22, filter: 'bandpass', attack: 0.45 }); },
+    rare() { [523, 659, 784, 1047, 1319].forEach((f, i) => hit({ type: 'triangle', from: f, time: 0.8, level: 0.16, delay: i * 0.06 })); hit({ type: 'sine', from: 110, to: 55, time: 0.5, level: 0.5 }); },
+    unlock() { [392, 494, 587, 784].forEach((f, i) => hit({ type: 'square', from: f, time: i === 3 ? 0.6 : 0.12, level: 0.07, delay: i * 0.11 })); },
     weld() { for (let i = 0; i < 9; i++) hit({ from: 7000, to: 3000, time: 0.05 + (i % 3) * 0.03, level: 0.3, delay: i * 0.07, filter: 'highpass' }); hit({ type: 'sawtooth', from: 100, to: 97, time: 0.75, level: 0.12 }); },
     tick(k) { hit({ type: 'square', from: 262 * 2 ** (Math.round(k * 10) * 2.4 / 12), time: 0.05, level: 0.09 }); }, // k runs from 0 to 1 as a hit counts up
     slam(n) { hit({ type: 'sine', from: 190, to: 45, time: 0.22, level: 0.7 }); hit({ from: 3500, to: 500, time: 0.1, level: 0.3 }); hit({ type: 'square', from: 110 * n, time: 0.12, level: 0.08 }); },

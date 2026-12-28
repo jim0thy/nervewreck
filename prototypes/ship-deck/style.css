@@ -136,11 +136,26 @@ footer{display:flex;align-items:center;gap:12px;padding:0 14px 12px}
 @keyframes warnpip{50%{background:var(--main)}}
 #oxygen{position:relative}#oxygen .pop,#team .pop{top:-34px;left:0;white-space:nowrap}#team .chain{z-index:4;font-size:30px!important;color:var(--edge,#ffde7a)}.pop.together{top:auto;bottom:22%;left:0;right:0;text-align:center;color:#fff}
 #end,.go{min-height:52px;font-size:30px;line-height:1;flex:1;clip-path:var(--cut);padding-bottom:5px;text-shadow:2px 2px #05080c}
-#end{background:#cf7a24;box-shadow:inset 0 3px #ffde7a,inset 0 -6px #5a2a10}
+#end{white-space:nowrap}#end{background:#cf7a24;box-shadow:inset 0 3px #ffde7a,inset 0 -6px #5a2a10}
 .go{background:#1b8dc0;box-shadow:inset 0 3px #4fd2f2,inset 0 -6px #0e4a6e}
 #end:active,.go:active{transform:translateY(3px);filter:brightness(1.2)}
 .alt{min-height:48px;font-size:23px;color:var(--soft)}
 .busy .card{filter:brightness(.6)}.busy #oxygen,.busy #end{opacity:.45}
+
+/* Rare cards: a gold edge and a band of light that crosses the picture */
+.rare::before{background:linear-gradient(100deg,#ffde7a,#fff7d0,#f2ae38,#ffde7a)}
+.card.rare::after,.pick.rare::after{background:
+  linear-gradient(105deg,#0000 42%,#ffffff59 42% 47%,#0000 47% 50%,#ffffff59 50% 58%,#0000 58%) 0 0/260% 100%,
+  repeating-conic-gradient(var(--main) 0 25%,#0000 0 50%) 0 var(--w1,56px)/4px 4px repeat-x,
+  linear-gradient(#5a2a10,#cf7a24 var(--w1,56px),var(--main) 0 calc(100% - 5px),var(--deep) 0);animation:foil 2.6s steps(26) infinite}
+@keyframes foil{from{background-position:160% 0,0 var(--w1,56px),0 0}60%,to{background-position:-60% 0,0 var(--w1,56px),0 0}}
+.pick.down{pointer-events:none}.pick.down>*{visibility:hidden}
+.pick.down::after{animation:none;background:repeating-conic-gradient(#1f3140 0 25%,#142029 0 50%) 0 0/16px 16px}
+.pick.rare.down::before{background:var(--text)}
+
+.fired{position:fixed;z-index:8;background:var(--ink);clip-path:var(--cut);padding:4px 10px 6px;font-size:20px;line-height:1;color:#ffde7a;transform-origin:0 0;pointer-events:none}.fired b{display:block;color:#fff}
+#toast{position:fixed;inset:0 0 auto;margin:auto;max-width:480px;z-index:8;display:flex;align-items:center;gap:12px;padding:10px 16px 14px;background:#142029;box-shadow:inset 0 -4px #ffde7a;pointer-events:none;color:var(--soft)}#toast[hidden]{display:none}#toast b{display:block;font-size:26px;line-height:1;color:#ffde7a}
+#sheet .locker{gap:8px}.locker li{display:flex;align-items:center;gap:12px;line-height:1;min-height:38px}.locker b{display:block;font-size:22px}.locker .mini{flex:none;margin:0}.locker li:not(.got) .mini{filter:brightness(0) invert(.35)}
 
 /* Panels */
 #gone,#sheet{position:fixed;inset:0;display:flex;z-index:5}
@@ -199,6 +214,6 @@ body:has(#deck:not([hidden])) #game{visibility:hidden}
 @media(max-height:600px){#plan{--k:1.3334}.room{width:42px;height:42px;margin:-21px 0 0 -21px}}
 @media(max-height:690px){#heart{font-size:34px;line-height:26px;min-width:62px}#heart svg{width:18px;height:18px}#healthbar{height:24px}#healthbar b{font-size:19px;line-height:23px}#next{font-size:18px;line-height:14px;min-width:58px}#vitals{padding-block:2px 6px}}
 @media(max-height:600px){#crew{--px:1}}
-@media(max-width:350px){.well{font-size:19px}#condition{line-height:1}.card .name,.card .up{font-size:15px}#info b{font-size:21px}.fig{--px:1}}
+@media(max-width:350px){.well{font-size:19px}#condition{line-height:1}.card .name,.card .up{font-size:15px}#info b{font-size:21px}.fig{--px:1}#oxygen span{display:none}#levels{gap:4px}#levels button{font-size:18px}}
 @media(min-height:1000px){:root{--px:3}#crew,.portrait{--px:2}}
 @media(prefers-reduced-motion:reduce){.fig i,.card,.room.can,#vitals #heart,#crew .edge img{animation:none!important}#tunnel{transition:none}}

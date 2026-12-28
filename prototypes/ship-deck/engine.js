@@ -8,6 +8,7 @@ const Engine = (() => {
     healAfterFight: 6,
     patch: 8, // health for taking no card after a fight
     team: 3, // when all three crew act in one turn, every threat takes this for each card played so far
+    rare: 1 / 8, // how often a found card is its rare version
     calm: 40, // below this, cards and devices marked calm count double
     curve: [[90, 5], [65, 3], [40, 2], [0, 1]], // [panic at or above, multiplier]
   };
@@ -52,6 +53,12 @@ const Engine = (() => {
     sweep:   { crew: 'Android', flat: true, name: 'Cold Sweep',  cost: 2, damage: 11, all: true },
     coolant: { crew: 'Android', flat: true, name: 'Coolant',     cost: 1, panic: -14, block: 5 },
 
+    // extra: offered only once it has been unlocked.
+    suppress: { crew: 'Marine',   extra: true, name: 'Suppress',  cost: 2, damage: 5, all: true, block: 6, panic: 9 },
+    defib:    { crew: 'Medic',    extra: true, name: 'Defib',     cost: 1, heal: 5, setPanic: 65, once: true },
+    mine:     { crew: 'Engineer', extra: true, name: 'Trip Mine', cost: 1, damage: 8, calm: true },
+    core:     { crew: 'Android',  extra: true, flat: true, name: 'Cold Core', cost: 1, damage: 10, draw: 1 },
+
     // Never offered: the Spare Battery's own device.
     drone:   { crew: 'Engineer', token: true, name: 'Drone', cost: 1, device: { damage: 3 } },
 
@@ -69,6 +76,19 @@ const Engine = (() => {
     execute:  { crew: 'Android',  flat: true, name: 'Railgun', cost: 2, damage: 31, from: ['rail', 'servo'] },
   };
 
+  // Every card you can find has a rare version, id plus '+'. It is stronger in what the card already does.
+  function rare({ core, ...c }) {
+    const more = n => Math.ceil(n * 1.5), r = { ...c, rare: true };
+    if (c.damage) r.damage = more(c.damage);
+    if (c.block) r.block = more(c.block);
+    if (c.heal) r.heal = c.heal + 4;
+    if (c.draw) r.draw = c.draw + 1;
+    if (c.panic < 0 && !c.block) r.panic = Math.round(c.panic * 1.3);
+    if (c.device) r.device = { ...c.device, ...(c.device.damage && { damage: c.device.damage + 2 }), ...(c.device.block && { block: c.device.block + 2 }), ...(c.device.panic && { panic: c.device.panic - 5 }) };
+    return r;
+  }
+  for (const [id, c] of Object.entries(CARDS)) if (!c.from && !c.token) CARDS[id + '+'] = rare(c);
+
   const RELICS = {
     redline: { name: 'Red Line',      text: 'Panic can reach 130 before anyone breaks. The multiplier still stops at 5.' },
     tags:    { name: 'Dog Tags',      text: 'When someone breaks, every threat takes 35 damage. From then on your multiplier is 1 higher for each crew member lost.' },
@@ -78,7 +98,23 @@ const Engine = (() => {
     ice:     { name: 'Ice Water',     text: 'Below 40 panic your multiplier is 4.' },
     battery: { name: 'Spare Battery', text: 'Every fight starts with a Drone running. It deals 3 damage every turn.' },
     quiet:   { name: 'Quiet Boots',   text: 'End your turn below 40 panic and you start the next with 1 more oxygen.' },
+    spill:   { extra: true, name: 'Spillover',  text: 'Damage beyond a kill carries on into the next threat.' },
+    fuse:    { extra: true, name: 'Short Fuse', text: 'Every third card in a turn deals 4 damage to every threat.' },
+    chorus:  { extra: true, name: 'Chorus',     text: 'All together strikes a second time for almost half the damage.' },
+    airline: { extra: true, name: 'Air Line',   text: 'Every kill on your turn draws a card.' },
   };
+
+  // Earned in one run, offered from the next. They add variety more than strength.
+  const UNLOCKS = [
+    { id: 'spill', text: 'Deal 60 damage in one hit.', done: s => s.stats.best >= 60 },
+    { id: 'fuse', text: 'Play 6 cards in one turn.', done: s => s.stats.chain >= 6 },
+    { id: 'chorus', text: 'Set off All together 6 times in one run.', done: s => s.stats.team >= 6 },
+    { id: 'airline', text: 'Kill two threats in one turn.', done: s => s.stats.multi >= 2 },
+    { id: 'suppress', text: 'Make two close calls in one run.', done: s => s.stats.close >= 2 },
+    { id: 'defib', text: 'Clear a room with 10 health or less.', done: s => s.status === 'cleared' && s.health <= 10 + RULES.healAfterFight },
+    { id: 'mine', text: 'Run three devices at once.', done: s => s.devices.length >= 3 },
+    { id: 'core', text: 'Reach the Captain with all three crew.', done: s => !!s.at && s.at[0] === DECK_PLAN.length - 1 && s.crew.length === RULES.crewSize },
+  ];
 
   // Moves repeat in order. fear: your multiplier applies to its damage. grow: hits harder each time.
   const THREATS = {
@@ -117,7 +153,7 @@ const Engine = (() => {
 
   // Threat levels hit harder and frighten more. Health moves less, so fights don't get longer.
   const LEVELS = [
-    { name: 'Static', damage: 1.2, panic: 0, hp: 1.18, text: 'For a first run.' },
+    { name: 'Static', damage: 1.26, panic: 0, hp: 1.2, text: 'For a first run.' },
     { name: 'Mayday', damage: 1.38, panic: 1, hp: 1.25, text: 'They hit harder and frighten more.' },
     { name: 'Last Words', damage: 1.56, panic: 2, hp: 1.32, text: 'A mistake costs you someone.' },
     { name: 'Dead Air', damage: 1.72, panic: 4, hp: 1.38, text: 'Nobody should come back from this.' },
@@ -200,9 +236,9 @@ const Engine = (() => {
       return room;
     }));
   }
-  function newRun(seed, crew = ['Marine', 'Medic', 'Engineer'], level = 1) {
+  function newRun(seed, crew = ['Marine', 'Medic', 'Engineer'], level = 1, extra = []) {
     const s = {
-      v: 3, level, seed: seed | 0, crew: crew.slice(), started: crew.slice(),
+      v: 3, level, extra: extra.slice(), seed: seed | 0, crew: crew.slice(), started: crew.slice(),
       cards: Object.keys(CARDS).filter(id => CARDS[id].core && crew.includes(CARDS[id].crew)),
       relics: [], health: RULES.health, base: RULES.startPanic, rush: 0, next: null, at: null, path: [], status: 'map',
       threats: [], hand: [], deck: [], discard: [], played: [], devices: [], spent: [], panic: RULES.startPanic,
@@ -250,14 +286,15 @@ const Engine = (() => {
   // The choices waiting in this room. The same state always gives the same choices.
   function offers(prev) {
     const s = copy(prev);
-    const relics = shuffle(s, Object.keys(RELICS).filter(id => !has(s, id))).map(id => ({ kind: 'relic', id }));
+    const known = (list, id) => !list[id].extra || (s.extra || []).includes(id);
+    const relics = shuffle(s, Object.keys(RELICS).filter(id => !has(s, id) && known(RELICS, id))).map(id => ({ kind: 'relic', id }));
     const of = room(s).type;
     if (of === 'nest') return relics.slice(0, 3);
     if (of === 'fight') {
-      const pool = Object.keys(CARDS).filter(id => !CARDS[id].from && !CARDS[id].token && s.crew.includes(CARDS[id].crew));
+      const pool = Object.keys(CARDS).filter(id => !CARDS[id].from && !CARDS[id].token && !CARDS[id].rare && known(CARDS, id) && s.crew.includes(CARDS[id].crew)), have = id => s.cards.includes(id) || s.cards.includes(id + '+');
       // Cards you don't have yet come up first.
-      const order = [...shuffle(s, pool.filter(id => !s.cards.includes(id))), ...shuffle(s, pool.filter(id => s.cards.includes(id)))];
-      return [...order.slice(0, 2), ...shuffle(s, order.slice(2)).slice(0, 1)].map(id => ({ kind: 'card', id })).concat({ kind: 'patch' });
+      const order = [...shuffle(s, pool.filter(id => !have(id))), ...shuffle(s, pool.filter(have))];
+      return [...order.slice(0, 2), ...shuffle(s, order.slice(2)).slice(0, 1)].map(id => ({ kind: 'card', id: random(s) < RULES.rare ? id + '+' : id })).concat({ kind: 'patch' });
     }
     if (of === 'salvage') {
       const welds = shuffle(s, Object.keys(CARDS).filter(id => CARDS[id].from && CARDS[id].from.every(c => s.cards.includes(c)))).map(id => ({ kind: 'weld', id }));
@@ -294,13 +331,17 @@ const Engine = (() => {
     t.hp = Math.max(0, t.hp - amount);
     if (amount > s.stats.best) { s.stats.best = amount; s.stats.bestName = name; }
   }
+  let fired = []; // relics that did something since the last step, in order, for the page to show
+  const fire = (id, text) => fired.push({ id, text });
   function settle(s, alive) { // after anything that can kill
     const kills = alive - living(s).length;
     s.felled = (s.felled || 0) + kills;
     s.stats.multi = Math.max(s.stats.multi || 0, s.felled);
     // Every kill gives back 1 oxygen, next turn if this one is over.
     if (s.ending) s.bonus += kills; else s.oxygen += kills;
-    if (has(s, 'exhale')) {
+    if (kills && has(s, 'airline') && !s.ending) { draw(s, kills); fire('airline', `Draw ${kills}`); }
+    if (kills && has(s, 'exhale')) {
+      fire('exhale', `−${20 * kills} panic`);
       s.panic = Math.max(0, s.panic - 20 * kills); s.health = Math.min(RULES.health, s.health + 3 * kills);
     }
     if (s.threats[s.target].hp <= 0) s.target = Math.max(0, s.threats.findIndex(t => t.hp > 0));
@@ -327,6 +368,7 @@ const Engine = (() => {
     if (!s.edge) s.status = 'lost';
     else if (has(s, 'tags')) {
       const alive = living(s).length;
+      fire('tags', '35 damage each');
       for (const t of living(s)) hit(s, t, 35, 'Dog Tags');
       settle(s, alive);
     }
@@ -335,8 +377,9 @@ const Engine = (() => {
   }
   function recorder(s) {
     const steps = [];
+    fired = [];
     s.played ||= []; // runs saved before this pile existed
-    return [steps, (text, kind, by, hit) => steps.push({ text, kind, state: copy(s), by, hit })];
+    return [steps, (text, kind, by, hit) => { steps.push({ text, kind, state: copy(s), by, hit, fired }); fired = []; }];
   }
 
   const canPlay = (s, i) => s.status === 'play' && !!s.hand[i] && CARDS[s.hand[i]].cost <= s.oxygen;
@@ -372,12 +415,12 @@ const Engine = (() => {
 
   // Once a turn, if nobody has been lost and all three crew have acted.
   const teamReady = s => s.status === 'play' && !s.teamed && s.crew.length === RULES.crewSize && s.crew.every(c => s.acted.includes(c));
-  function finisher(s, log) {
-    const damage = RULES.team * s.chain, alive = living(s).length;
+  function finisher(s, log, part = 1) {
+    const damage = Math.ceil(RULES.team * s.chain * part), alive = living(s).length;
     s.teamed = true; s.stats.team = (s.stats.team || 0) + 1;
     for (const t of living(s)) hit(s, t, damage, 'All together');
     settle(s, alive);
-    log(`All together hits for ${damage} each.`, 'team', undefined, { base: RULES.team, times: s.chain, damage });
+    log(`All together hits for ${damage} each.`, 'team', undefined, part < 1 ? { base: damage, times: 1, damage } : { base: RULES.team, times: s.chain, damage });
   }
 
   function play(prev, i) {
@@ -387,14 +430,23 @@ const Engine = (() => {
     s.oxygen -= c.cost;
     if (!CREW[c.crew].immune) s.edge = c.crew; // the Android never takes the strain
     if (setPanic(s, w.panic, log)) return steps; // the card is lost with its owner
-    if (has(s, 'wind') && !s.winded && before < 90 && s.panic >= 90) { s.winded = true; s.oxygen++; }
+    if (has(s, 'wind') && !s.winded && before < 90 && s.panic >= 90) { s.winded = true; s.oxygen++; fire('wind', '+1 oxygen'); }
+    if (has(s, 'redline') && s.panic >= RULES.limit) fire('redline', 'Holding');
+    if (has(s, 'skin') && c.block && s.panic >= 65) fire('skin', '+3 block');
     if (c.debt) s.debt += c.debt;
     if (c.device) { s.devices.push(id); s.spent.push(id); } else (c.once ? s.spent : s.played).push(id); // played cards can't come back this turn
     let said = c.device ? `${c.name} is running.` : `${c.name}.`;
     if (c.damage) {
       const alive = living(s).length;
       const targets = c.all ? living(s) : [s.threats[s.target]];
+      if (has(s, 'ice') && s.panic < RULES.calm && w.damage > c.damage) fire('ice', '×4');
+      let over = c.all ? 0 : w.damage - targets[0].hp;
       for (const t of targets) hit(s, t, w.damage, c.name);
+      while (has(s, 'spill') && over > 0 && living(s).length) {
+        const next = living(s)[0], had = next.hp;
+        fire('spill', `${over} more`);
+        hit(s, next, over, 'Spillover'); over -= had;
+      }
       settle(s, alive);
       said = `${c.name} hits for ${w.damage}${c.all ? ' each' : ''}.`;
     }
@@ -406,8 +458,17 @@ const Engine = (() => {
     s.stats.chain = Math.max(s.stats.chain || 0, s.chain);
     if (!s.acted.includes(c.crew)) s.acted.push(c.crew);
     // The parts of the hit, so the page can count it up.
-    log(said, c.damage ? 'hit' : 'card', undefined, c.damage ? { base: c.damage, times: w.damage / c.damage, damage: w.damage } : undefined);
-    if (teamReady(s)) finisher(s, log);
+    log(said, c.damage ? 'hit' : 'card', undefined, c.damage ? { base: c.damage, times: w.damage / c.damage, damage: w.damage, at: c.all ? undefined : prev.target } : undefined);
+    if (has(s, 'fuse') && s.status === 'play' && s.chain % 3 === 0) {
+      const alive = living(s).length;
+      for (const t of living(s)) hit(s, t, 4, 'Short Fuse');
+      settle(s, alive); fire('fuse', '4 damage each');
+      log('Short Fuse hits for 4 each.', 'relic', undefined, { base: 4, times: 1, damage: 4 });
+    }
+    if (teamReady(s)) {
+      finisher(s, log);
+      if (has(s, 'chorus') && s.status === 'play') { fire('chorus', 'Once more'); finisher(s, log, .4); }
+    }
     return steps;
   }
 
@@ -420,7 +481,7 @@ const Engine = (() => {
     s.ending = true;
     if (s.panic >= 90) s.stats.turnsHigh++;
     const close = closeCall(s), broken = s.stats.breaks.length;
-    if (s.panic < RULES.calm) { s.stats.turnsLow++; if (has(s, 'quiet')) s.bonus++; }
+    if (s.panic < RULES.calm) { s.stats.turnsLow++; if (has(s, 'quiet')) { s.bonus++; fire('quiet', '+1 oxygen next turn'); } }
     s.discard.push(...s.hand, ...s.played); s.hand = []; s.played = [];
     if (s.devices.length) {
       runDevices(s);
@@ -446,7 +507,7 @@ const Engine = (() => {
         if (s.status !== 'play') return steps;
       }
     }
-    if (close && s.stats.breaks.length === broken) { s.called = true; s.bonus++; log('Close call. One extra oxygen.', 'close'); }
+    if (close && s.stats.breaks.length === broken) { s.called = true; s.bonus++; s.stats.close = (s.stats.close || 0) + 1; log('Close call. One extra oxygen.', 'close'); }
     startTurn(s);
     log('Your turn.', 'turn');
     return steps;
@@ -463,6 +524,6 @@ const Engine = (() => {
     };
   }
 
-  return { RULES, LEVELS, CREW, CARDS, RELICS, THREATS, ROOMS, RESTS, SIGNALS, mult, limit, worth, deviceWorth, move, living, humans, newRun, room, exits, enter, offers, take, canPlay, play, endTurn, forecast, copy };
+  return { RULES, LEVELS, CREW, CARDS, RELICS, UNLOCKS, THREATS, ROOMS, RESTS, SIGNALS, mult, limit, worth, deviceWorth, move, living, humans, newRun, room, exits, enter, offers, take, canPlay, play, endTurn, forecast, copy };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
