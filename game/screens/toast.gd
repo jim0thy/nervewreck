@@ -7,8 +7,10 @@ var _queue: Array = []
 var _now := {}
 
 
-func fit(above: float, _below: float) -> void:
-	_above = above
+func fit(safe: Rect2) -> void:
+	_above = safe.position.y
+	offset_left = safe.position.x
+	offset_right = safe.end.x - get_parent_area_size().x
 	if visible: # the screen changed while it was showing
 		await get_tree().process_frame
 		_place()
@@ -41,8 +43,8 @@ func add(icon: String, title: String, words: String) -> void:
 func _draw() -> void:
 	if _now.is_empty():
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), Look.PANEL)
-	draw_rect(Rect2(0, size.y - 4, size.x, 4), Look.GOLD)
+	draw_rect(Rect2(-Look.BLEED, 0, size.x + Look.BLEED * 2, size.y), Look.PANEL)
+	draw_rect(Rect2(-Look.BLEED, size.y - 4, size.x + Look.BLEED * 2, 4), Look.GOLD)
 	var x := 16.0
 	if _now.icon:
 		draw_texture_rect(Look.card_picture(_now.icon), Rect2(12, 13, 40, 32), false)

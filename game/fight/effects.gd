@@ -149,9 +149,9 @@ func banner(at_y: float, title: String, words: String) -> void:
 	bar.position = Vector2(0, at_y - global_position.y - 96)
 	bar.pivot_offset = bar.size / 2
 	bar.draw.connect(func() -> void:
-		bar.draw_rect(Rect2(Vector2.ZERO, bar.size), Color(Look.INK, 0.85))
+		bar.draw_rect(Rect2(-Look.BLEED, 0, bar.size.x + Look.BLEED * 2, 96), Color(Look.INK, 0.85))
 		for y: float in [0, 92]:
-			bar.draw_rect(Rect2(0, y, bar.size.x, 4), Look.GREEN)
+			bar.draw_rect(Rect2(-Look.BLEED, y, bar.size.x + Look.BLEED * 2, 4), Look.GREEN)
 		Look.text(bar, Vector2(bar.size.x / 2, 35), title, 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 3)
 		Look.text(bar, Vector2(bar.size.x / 2, 71), words, 26, Look.MINT))
 	add_child(bar)

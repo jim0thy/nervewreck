@@ -9,6 +9,7 @@ signal tapped
 
 var bare := false ## on the first screen: bigger, and without labels
 var id := ""
+var biggest := 2.0 ## the most screen units a drawn pixel may take
 var body := Control.new()
 var _t := {}
 var _after := 0
@@ -91,10 +92,10 @@ func flare() -> void:
 ## behind its labels a little, but the Captain's cap has to stay in view.
 func pixel() -> float:
 	if bare:
-		return 3.0
+		return biggest + 1
 	var tall := Look.picture(id + "-cold").get_height()
-	for k: float in [2.0, 1.5]:
-		if tall * k <= size.y - HEAD + (36 if tall < 130 else 14) and (size.x > 135 or k < 2):
+	for k: float in [3.0, 2.5, 2.0, 1.5]:
+		if k <= biggest and tall * k <= size.y - HEAD + (36 if tall < 130 else 14) and (size.x > 135 or k < 2):
 			return k
 	return 1.0
 

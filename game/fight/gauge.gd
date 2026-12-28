@@ -5,6 +5,7 @@ var state := {}
 var view := {} # the state the picked card would lead to
 var breaks := false
 var flat := false
+var bleed := Vector2.ZERO ## how far the panel runs on to the left and right
 var _shown := 0.0
 var _since_beat := 1.0
 var _points: Array[float] = []
@@ -68,7 +69,7 @@ func _draw_back() -> void:
 	if state.is_empty():
 		return
 	var lit := 0.0 if Look.still else _burst
-	_back.draw_rect(Rect2(Vector2.ZERO, size), Look.PANEL.lerp(Look.MOOD[Rules.curve(state.panic)][0], lit * 0.6))
+	_back.draw_rect(Rect2(-bleed.x, 0, size.x + bleed.x + bleed.y, size.y), Look.PANEL.lerp(Look.MOOD[Rules.curve(state.panic)][0], lit * 0.6))
 	if _points.size() > 1:
 		var line := PackedVector2Array()
 		for i in _points.size():
@@ -82,8 +83,8 @@ func _draw() -> void:
 	var mood := Rules.curve(state.panic)
 	var hot: Color = Look.MOOD[mood][0]
 	var lit := 0.0 if Look.still else _burst
-	draw_rect(Rect2(0, 0, size.x, 4), hot)
-	draw_rect(Rect2(0, size.y - 4, size.x, 4), Look.INK)
+	draw_rect(Rect2(-bleed.x, 0, bleed.x + size.x * 2 + Look.BLEED, 4), hot)
+	draw_rect(Rect2(-bleed.x, size.y - 4, size.x + bleed.x + bleed.y, 4), Look.INK)
 
 	var bump: float = 1.0 if Look.still else 1 + (0.02 + state.panic * 0.0016) * maxf(0, 1 - _since_beat / 0.24) + 0.7 * sin(minf(1, _burst * 1.3) * PI)
 	draw_set_transform(Vector2(52, 36), -0.12 * lit, Vector2(bump, bump))

@@ -7,8 +7,9 @@ signal menu_pressed
 const DECK := preload("res://art/deck.png")
 const PLAN := Vector2(390, 560)
 
-var _above := 0.0 # covered by the phone
-var _below := 0.0
+var _safe := Rect2(0, 0, 390, 844) # the part of the screen that nothing covers
+var _shape := Look.PHONE
+var _zoom := 1.0
 var _s := {}
 var _exits: Array = []
 var _picked: Array = []
@@ -28,23 +29,24 @@ func _ready() -> void:
 	resized.connect(_layout)
 
 
-func fit(above: float, below: float) -> void:
-	_above = above
-	_below = below
+func fit(safe: Rect2) -> void:
+	_safe = safe
+	_shape = Look.shape(safe)
+	_zoom = 1.5 if _shape == Look.WIDE else 1.0
 	_layout()
 
 
 func _layout() -> void:
 	_menu.size = Vector2(60, 44)
-	_menu.position = Vector2(size.x - 74, _above + 4)
-	_go.size = Vector2(size.x - 28, 52)
-	_go.position = Vector2(14, _foot() - 64)
+	_menu.position = Vector2(_safe.end.x - 74, _safe.position.y + 4)
+	_go.size = Vector2(_safe.size.x - 28 if _shape == Look.PHONE else 290.0, 52)
+	_go.position = Vector2(_safe.end.x - 14 - _go.size.x, _foot() - 64)
 	queue_redraw()
 
 
 ## Where the words and the button are measured from.
 func _foot() -> float:
-	return size.y - maxf(0, _below - 12)
+	return size.y - maxf(0, size.y - _safe.end.y - 12)
 
 
 func open(s: Dictionary) -> void:
@@ -62,13 +64,17 @@ func open(s: Dictionary) -> void:
 func spot(row: int, lane: int) -> Vector2:
 	var rows: int = _s.map.size()
 	var plan := _plan()
-	return plan.position + plan.size * Vector2(0.5 if _s.map[row].size() == 1 else [0.19, 0.5, 0.81][lane], (rows - row - 0.5) / rows)
+	var across: float = 0.5 if _s.map[row].size() == 1 else [0.19, 0.5, 0.81][lane]
+	var along := (row + 0.5) / rows
+	return plan.position + plan.size * (Vector2(along, across) if _shape == Look.WIDE else Vector2(across, 1 - along))
 
 
+## Where the ship is. On a wide screen it lies on its side, with the bridge to the right.
 func _plan() -> Rect2:
-	var top := _above + 48
-	var bottom := size.y - _below - 142
-	return Rect2(Vector2((size.x - PLAN.x) / 2, (top + bottom - PLAN.y) / 2).round(), PLAN)
+	var top := _safe.position.y + 48
+	var bottom := _safe.end.y - (142 if _shape == Look.PHONE else 84)
+	var plan := Vector2(PLAN.y, PLAN.x) * _zoom if _shape == Look.WIDE else PLAN
+	return Rect2(Vector2(_safe.position.x + (_safe.size.x - plan.x) / 2, (top + bottom - plan.y) / 2).round(), plan)
 
 
 func _process(_delta: float) -> void:
@@ -84,12 +90,21 @@ func _hop() -> bool:
 func _draw() -> void:
 	if _s.is_empty():
 		return
-	var y := _above + 27
-	var name_w := Look.text(self, Vector2(14, y), Data.LEVELS[_s.level - 1].name, 30, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	if _shape != Look.PHONE:
+		_draw_space()
+	var left := _safe.position.x
+	var y := _safe.position.y + 27
+	var name_w := Look.text(self, Vector2(left + 14, y), Data.LEVELS[_s.level - 1].name, 30, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
 	var health := "Health %d" % _s.health
-	Look.text(self, Vector2(24 + name_w, y), health, 24, Look.MINT, HORIZONTAL_ALIGNMENT_LEFT)
-	Look.text(self, Vector2(24 + name_w + Look.measure(health, 24), y), ", panic starts at %d" % (_s.next if _s.next >= 0 else _s.base), 19, Look.SOFT, HORIZONTAL_ALIGNMENT_LEFT)
-	draw_texture_rect(DECK, _plan(), false)
+	Look.text(self, Vector2(left + 24 + name_w, y), health, 24, Look.MINT, HORIZONTAL_ALIGNMENT_LEFT)
+	Look.text(self, Vector2(left + 24 + name_w + Look.measure(health, 24), y), ", panic starts at %d" % (_s.next if _s.next >= 0 else _s.base), 19, Look.SOFT, HORIZONTAL_ALIGNMENT_LEFT)
+	var plan := _plan()
+	if _shape == Look.WIDE:
+		draw_set_transform(Vector2(plan.end.x, plan.position.y), PI / 2)
+		draw_texture_rect(DECK, Rect2(Vector2.ZERO, PLAN * _zoom), false)
+		draw_set_transform(Vector2.ZERO)
+	else:
+		draw_texture_rect(DECK, plan, false)
 	var here: int = _s.at[0] if _s.at else -1
 	for pass_nr in 3: # faint ways first, then the ones you can take, then the ones you took
 		for row: int in _s.map.size():
@@ -102,8 +117,18 @@ func _draw() -> void:
 	for row: int in _s.map.size():
 		for lane: int in _s.map[row].size():
 			_draw_room(row, lane, here)
-	Look.text(self, Vector2(16, _foot() - 124), _title, 30, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-	Look.text(self, Vector2(16, _foot() - 96), _words, 19, Look.SOFT, HORIZONTAL_ALIGNMENT_LEFT)
+	Look.text(self, Vector2(left + 16, _foot() - (124 if _shape == Look.PHONE else 52)), _title, 30, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	Look.text(self, Vector2(left + 16, _foot() - (96 if _shape == Look.PHONE else 24)), _words, 19, Look.SOFT, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+## Still stars around the ship, always in the same places.
+func _draw_space() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Look.INK)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 7
+	for i in 160:
+		var big := 4.0 if i % 9 == 0 else 2.0
+		draw_rect(Rect2((Vector2(dice.randf(), dice.randf()) * size).snapped(Vector2(2, 2)), Vector2(big, big)), Color(Look.STEEL, dice.randf_range(0.15, 0.7)))
 
 
 func _draw_way(a: Vector2, b: Vector2, kind: int) -> void:
@@ -125,17 +150,19 @@ func _draw_room(row: int, lane: int, here: int) -> void:
 	var can := [row, lane] in _exits
 	var chosen := _picked == [row, lane]
 	var hop := can and not chosen and _hop()
-	var box := Rect2(spot(row, lane).round() - Vector2(26, 29 if hop else 26), Vector2(52, 52))
+	var box := Rect2(-26, -29 if hop else -26, 52, 52)
 	var fade := 0.4 if not went and not can and row <= here + 1 else 1.0
 	var shades := [Look.RAISE, Look.LINE, Look.DARK]
 	if went:
 		shades = [Look.STEEL, Look.NONE, Look.NONE]
 	elif can:
 		shades = [Look.RED, Look.WARN, Look.BLOOD] if type in ["nest", "bridge"] else [Look.ORANGE, Look.GOLD, Look.BROWN]
+	draw_set_transform(spot(row, lane).round(), 0, Vector2(_zoom, _zoom))
 	Look.box(self, box, Color(shades[0], fade), Color(shades[1], minf(fade, shades[1].a)), Color(shades[2], minf(fade, shades[2].a)), 3, 5)
 	if chosen:
 		Look.outline(self, box, Color.WHITE, shades[0], 4)
 	draw_texture_rect(Look.picture("map-" + type), Rect2(box.position + Vector2(13, 11), Vector2(26, 26)), false, Look.INK if went else Color(1, 1, 1, fade * (1.0 if can else 0.75)))
+	draw_set_transform(Vector2.ZERO)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -143,7 +170,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	for row: int in _s.map.size():
 		for lane: int in _s.map[row].size():
-			if Rect2(spot(row, lane) - Vector2(29, 29), Vector2(58, 58)).has_point(event.position):
+			if Rect2(spot(row, lane), Vector2.ZERO).grow(29 * _zoom).has_point(event.position):
 				_pick(row, lane)
 
 

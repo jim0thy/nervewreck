@@ -1,7 +1,6 @@
 extends Control
 ## The whole game: which screen a run is on, records, unlocks and saving.
 
-const WIDEST := 480.0 ## the game never gets wider than this
 const SAVE := "user://run.dat"
 const SAVED := ["runs", "playtime", "level", "best", "open"] ## kept between runs
 
@@ -77,17 +76,12 @@ func _fit_phone() -> void:
 	fit(_safe_area())
 
 
-## Puts the game in a column in the middle of the safe area. Only the backdrop runs under the rest.
+## Pictures and panels run to every edge. Words, cards and buttons stay inside the safe area.
 func fit(safe: Rect2) -> void:
 	_safe = safe
-	var side := maxf(0, (safe.size.x - WIDEST) / 2)
-	var column := safe.grow_individual(-side, 0, -side, 0)
-	for part: Control in [fight, map, toast]:
-		part.offset_left = column.position.x
-		part.offset_right = column.end.x - size.x
-	sheet.column = column
-	for part: Control in [fight, map, toast, sheet]:
-		part.fit(column.position.y, size.y - column.end.y)
+	for part: Control in [fight, map, sheet, toast]:
+		part.fit(safe)
+	$Swirl.visible = Look.shape(safe) == Look.PHONE # bigger screens show the ship instead
 	$Crt.material.set_shader_parameter("height", size.y)
 
 

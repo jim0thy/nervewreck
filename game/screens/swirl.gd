@@ -14,6 +14,8 @@ var _wait := 0.0
 
 
 func _process(delta: float) -> void:
+	if not visible:
+		return
 	if not Look.still:
 		_time += delta
 	_wait -= delta

@@ -44,8 +44,17 @@ const MOOD := {
 	3: [Color("ff8f52"), Color("95491a")], 5: [HOT, EMBER],
 }
 
+## The shapes of screen the game lays itself out for: a phone, a small tablet or an opened
+## foldable held upright, and the same on its side.
+enum { PHONE, TALL, WIDE }
+const BLEED := 400.0 ## how far strips run on past the safe area, to reach the edge of the screen
+
 static var still := false ## the phone asks for less movement
 static var _pictures := {}
+
+
+static func shape(safe: Rect2) -> int:
+	return PHONE if safe.size.x <= 480 else TALL if safe.size.x < 800 else WIDE
 
 
 static func picture(id: String) -> Texture2D:

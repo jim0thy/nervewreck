@@ -2,6 +2,7 @@ extends Part
 ## Health. Always mint, so it never reads as panic. The pale stripes are what the
 ## threats are about to take, or what a healing card would give back.
 
+var bleed := Vector2.ZERO ## how far the panel runs on to the left and right
 var _now := 40
 var _solid := 40.0
 var _striped := 40.0
@@ -48,9 +49,10 @@ func _pulsing() -> bool:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Look.PANEL.lerp(Look.TEXT, snappedf(_hurt, 0.2)))
-	draw_rect(Rect2(0, size.y - 4, size.x, 4), Look.INK)
-	var y := 21.0
+	var top := 0.0 if bleed.x else 4.0 # beside the gauge, whose bright edge runs on above it
+	draw_rect(Rect2(-bleed.x, top, size.x + bleed.x + bleed.y, size.y - top), Look.PANEL.lerp(Look.TEXT, snappedf(_hurt, 0.2)))
+	draw_rect(Rect2(-bleed.x, size.y - 4, size.x + bleed.x + bleed.y, 4), Look.INK)
+	var y := size.y / 2 - 1
 	var low := _pulsing()
 	var cross := Rect2(14, y - 13 - (2 if low else 0), 27, 27)
 	for shade: Array in [[Vector2(2, 2), Look.INK], [Vector2.ZERO, Look.GREEN]]:

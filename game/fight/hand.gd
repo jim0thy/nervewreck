@@ -10,6 +10,7 @@ const TAP := 14.0
 
 var enabled := true
 var pick := -1
+var widest := 82.0 ## the most a card may take
 var _cards: Array[Card] = []
 var _drag := -1
 var _again := false
@@ -60,7 +61,7 @@ func settle() -> void:
 		return
 	var n := _cards.size()
 	var room := size.x - 16
-	var wide := clampf(room / n - 4, 66, 82)
+	var wide := clampf(room / n - 4, 66, widest)
 	var step := minf(wide + 4, (room - wide) / maxf(1, n - 1))
 	var left := (size.x - step * (n - 1) - wide) / 2
 	for i in n:

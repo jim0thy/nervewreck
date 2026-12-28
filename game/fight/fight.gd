@@ -20,22 +20,28 @@ var _pulse := 0.0
 var _jolt := 0.0
 var _jolt_power := 0.0
 var _intro := false
+var _shape := Look.PHONE
 
 @onready var column: Control = $Column
 @onready var scene: Control = $Column/Scene
-@onready var stage: Control = $Column/Scene/Stage
+@onready var stage: Control = $Stage
 @onready var row: HBoxContainer = $Column/Scene/Threats
 @onready var tunnel: ColorRect = $Column/Scene/Tunnel
 @onready var crew: Control = $Column/Scene/Crew
 @onready var intel: Control = $Column/Scene/Intel
 @onready var relics: HBoxContainer = $Column/Scene/Head/Relics
-@onready var gauge: Control = $Column/Gauge
-@onready var vitals: Control = $Column/Vitals
-@onready var top: Label = $Column/Info/Lines/Top
-@onready var sub: Label = $Column/Info/Lines/Sub
-@onready var hand: Control = $Column/Table/Hand
-@onready var fire: Control = $Column/Table/Fire
-@onready var air: Control = $Column/Footer/Row/Air
+@onready var gauge: Control = $Column/Below/Parts/Bars/Gauge
+@onready var vitals: Control = $Column/Below/Parts/Bars/Vitals
+@onready var top: Label = $Column/Below/Parts/Desk/Info/Lines/Top
+@onready var sub: Label = $Column/Below/Parts/Desk/Info/Lines/Sub
+@onready var hand: Control = $Column/Below/Parts/Desk/Table/Hand
+@onready var fire: Control = $Column/Below/Parts/Desk/Table/Fire
+@onready var air: Control = $Column/Below/Parts/Desk/Footer/Row/Air
+@onready var bars: BoxContainer = $Column/Below/Parts/Bars
+@onready var desk: BoxContainer = $Column/Below/Parts/Desk
+@onready var info: Control = $Column/Below/Parts/Desk/Info
+@onready var table: Control = $Column/Below/Parts/Desk/Table
+@onready var footer: MarginContainer = $Column/Below/Parts/Desk/Footer
 @onready var effects: Control = $Effects
 @onready var playback: Node = $Playback
 var end := Look.button("End turn", "end")
@@ -50,21 +56,63 @@ func _ready() -> void:
 	end.pressed.connect(func() -> void:
 		if can_act():
 			_run(Rules.end_turn(state)))
-	$Column/Footer/Row.add_child(end)
+	footer.get_node("Row").add_child(end)
 	$Column/Scene/Head/Menu.pressed.connect(func() -> void:
 		if not playback.busy:
 			menu_pressed.emit())
 	resized.connect(_layout)
+	table.resized.connect(_fill_table)
+	scene.resized.connect(_place_stage)
 	resized.connect(intel.close) # its lines are as wide as the screen was
 
 
-## above and below are the parts of the screen that the phone covers.
-func fit(above: float, below: float) -> void:
+## Lays the fight out for a screen. safe is the part of it that nothing covers.
+func fit(safe: Rect2) -> void:
+	_shape = Look.shape(safe)
+	var wide := _shape == Look.WIDE
+	var above := safe.position.y
+	var left := safe.position.x
+	var right := safe.end.x - size.x
+	for part: Control in [$Column/Scene/Head, crew, intel, effects]:
+		part.offset_left = left
+		part.offset_right = right
+	row.offset_left = left + 6
+	row.offset_right = right - 6
 	$Column/Scene/Head.offset_top = above
 	$Column/Scene/Head.offset_bottom = above + 48
 	row.offset_top = above + SCENE_HEAD
-	$Column/Footer.add_theme_constant_override("margin_bottom", int(maxf(12, below)))
+	$Column/Below.add_theme_constant_override("margin_left", int(left))
+	$Column/Below.add_theme_constant_override("margin_right", int(-right))
+
+	# On a wide screen: panic beside health, then the words, the cards and the button side by side.
+	bars.vertical = not wide
+	desk.vertical = not wide
+	footer.get_node("Row").vertical = wide
+	gauge.bleed = Vector2(Look.BLEED, 0 if wide else Look.BLEED)
+	vitals.bleed = Vector2(0 if wide else Look.BLEED, Look.BLEED)
+	for bar: Control in [gauge, vitals]:
+		bar.size_flags_horizontal = SIZE_EXPAND_FILL
+	info.custom_minimum_size.x = 360 if wide else 0
+	footer.custom_minimum_size.x = 240 if wide else 0
+	table.size_flags_horizontal = SIZE_EXPAND_FILL
+	air.custom_minimum_size.y = 60 if wide else 0
+	end.custom_minimum_size.y = 80 if wide else 52
+	hand.widest = 82.0 if _shape == Look.PHONE else 100.0
+	crew.zoom = 1.5 if wide else 1.0
+	var zoom := 1.3 if wide else 1.0
+	table.custom_minimum_size.y = 174 * zoom
+	fire.scale = Vector2(zoom, zoom)
+	hand.scale = fire.scale
+	_fill_table()
+	var below := int(maxf(12, size.y - safe.end.y))
+	$Column/Below.add_theme_constant_override("margin_bottom", below if wide else 0)
+	footer.add_theme_constant_override("margin_bottom", 0 if wide else below)
 	_layout()
+
+
+func _fill_table() -> void:
+	hand.size = table.size / hand.scale
+	fire.size.x = hand.size.x
 
 
 ## The first screen shows only the corridor and what is waiting in it.
@@ -80,10 +128,28 @@ func set_intro(on: bool) -> void:
 
 
 func _layout() -> void:
-	column.offset_bottom = -size.y * 0.34 if _intro else 0.0
 	row.offset_bottom = -90.0 if _intro else -44 + minf(24, row.offset_top - SCENE_HEAD)
+	var room := size.x + row.offset_right - row.offset_left
+	var wide := _shape == Look.WIDE
 	for t in threats:
-		t.custom_minimum_size.x = 250.0 if threats.size() == 1 else minf(158, (size.x - 12) / threats.size())
+		t.biggest = 3.0 if wide else 2.0
+		t.custom_minimum_size.x = (420.0 if wide else 250.0) if threats.size() == 1 else minf([158, 190, 330][_shape], room / threats.size())
+	_place_column()
+	_place_stage()
+
+
+## Follows the shaking stage. On the first screen it leaves room for the words.
+func _place_column() -> void:
+	column.offset_left = stage.position.x
+	column.offset_right = stage.position.x
+	column.offset_top = stage.position.y
+	column.offset_bottom = stage.position.y - (size.y * 0.34 if _intro else 0.0)
+
+
+## The corridor sits behind the threats, or behind everything on a bigger screen.
+func _place_stage() -> void:
+	stage.size = scene.size if _shape == Look.PHONE else size
+	stage.floor_at = scene.size.y
 
 
 func can_act() -> bool:
@@ -206,7 +272,8 @@ func _process(delta: float) -> void:
 	if _jolt > 0 and not Look.still:
 		var at := clampf(1 - _jolt / (0.16 + (_jolt_power - 4) / 50), 0, 1) * 5
 		x = lerpf(JOLT[int(at)], JOLT[mini(5, int(at) + 1)], fmod(at, 1)) * _jolt_power
-	column.position = Vector2(x, x / 3)
+	stage.position = Vector2(x, x / 3)
+	_place_column()
 
 
 ## power runs from 0 to 1.
