@@ -7,6 +7,8 @@ const RULES := {
 	"patch": 8, # health for taking no card after a fight
 	"team": 3, # when all three crew act in one turn, every threat takes this for each card played so far
 	"rare": 0.125, # how often a found card is its rare version
+	"hazard": 0.65, # how often a corridor has a hazard
+	"guard": 1.35, # how much tougher a nest's guardian is
 	"runner": 0.22, # how often a fight has a Runner in it, if there is space
 	"deeper": 1.3, # how much tougher the threat behind one more door is
 	"lastOxygen": 2, # extra oxygen for the last breath
@@ -103,6 +105,14 @@ const RELICS := {
 	"ice": {"extra": false, "name": "Ice Water", "text": "Below 40 panic your multiplier is 4."},
 	"battery": {"extra": false, "name": "Spare Battery", "text": "Every fight starts with a Drone running. It deals 3 damage every turn."},
 	"quiet": {"extra": false, "name": "Quiet Boots", "text": "End your turn below 40 panic and you start the next with 1 more oxygen."},
+	"magnet": {"extra": false, "name": "Magnet", "text": "Every fight you win pays 3 more scrap."},
+	"miser": {"extra": false, "name": "Miser", "text": "Your cards deal 1 more damage for every 12 scrap you hold, up to 3. The multiplier applies."},
+	"trophy": {"extra": false, "name": "Trophy Rack", "text": "Every 10 kills in this run, your cards deal 1 more damage for good. The multiplier applies."},
+	"wedge": {"extra": false, "name": "Wedge", "text": "Breaking a charging attack gives you 1 oxygen and draws a card."},
+	"primer": {"extra": false, "name": "Primer", "text": "The first card you play in every fight costs no oxygen."},
+	"lamp": {"extra": false, "name": "Head Lamp", "text": "Draw 2 more cards on the first turn of every fight."},
+	"plating": {"extra": false, "name": "Door Plate", "text": "Every fight starts with 8 block."},
+	"flask": {"extra": false, "name": "Hip Flask", "text": "A close call also heals 6."},
 	"spill": {"extra": true, "name": "Spillover", "text": "Damage beyond a kill carries on into the next threat."},
 	"fuse": {"extra": true, "name": "Short Fuse", "text": "Every third card in a turn deals 4 damage to every threat."},
 	"chorus": {"extra": true, "name": "Chorus", "text": "All together strikes a second time for almost half the damage."},
@@ -131,9 +141,12 @@ const MOVE := {
 	"choke": 0, # you start your next turn with less oxygen
 	"charge": 0, # dealing this much while it is the next move stops it, and the threat loses its turn
 	"flee": false, # it leaves, and takes its prize with it
+	"hatch": false, # it turns into a Hatchling
+	"lay": false, # adds an Egg, if there is space
 }
 
-## Moves repeat in order.
+## Moves repeat in order. A boss has a rule of its own, and at half health takes its second
+## form: it loses a turn, calls whoever is in second.calls, and uses the second list of moves.
 const _THREATS := {
 	"crawler": {"name": "Crawler", "hp": 40, "moves": [
 		{"name": "Claw", "damage": 7},
@@ -155,22 +168,41 @@ const _THREATS := {
 		{"name": "Spores", "panic": 7, "heal": 5},
 		{"name": "Burst", "damage": 10, "grow": 1, "choke": 1, "charge": 18},
 		{"name": "Strangle", "damage": 3, "grow": 1, "choke": 1}]},
-	"captain": {"name": "Captain", "hp": 152, "moves": [
+	"captain": {"name": "Captain", "hp": 165, "rule": "Each turn, one crew member’s cards cost 1 more", "moves": [
 		{"name": "Roll call", "damage": 11, "grow": 1},
 		{"name": "Stare", "damage": 3, "fear": true, "panic": 8},
 		{"name": "Reel in", "damage": 8, "hits": 3, "charge": 34},
-		{"name": "Order", "damage": 6, "panic": 12},
-		{"name": "Close ranks", "shell": 20, "panic": 5}]},
-	"matron": {"name": "Matron", "hp": 128, "moves": [
+		{"name": "Close ranks", "damage": 4, "shell": 18, "panic": 5}],
+		"second": {"title": "His coat opens", "calls": [], "moves": [
+			{"name": "Undertow", "damage": 6, "hits": 2},
+			{"name": "Drown", "damage": 7, "panic": 16, "choke": 1},
+			{"name": "The deep", "damage": 24, "charge": 38},
+			{"name": "Drag under", "damage": 4, "fear": true}]}},
+	"matron": {"name": "Matron", "hp": 128, "rule": "Her eggs hatch after two turns", "moves": [
 		{"name": "Rake", "damage": 6, "hits": 2},
-		{"name": "Hiss", "damage": 5, "panic": 10},
-		{"name": "Crush", "damage": 23, "charge": 30},
-		{"name": "Harden", "damage": 4, "shell": 16}]},
-	"choir": {"name": "Choir", "hp": 140, "moves": [
-		{"name": "Hum", "damage": 7, "panic": 7},
-		{"name": "Discord", "damage": 4, "hits": 3},
-		{"name": "Crescendo", "damage": 10, "panic": 24, "charge": 32},
-		{"name": "Refrain", "damage": 5, "heal": 12, "choke": 1}]},
+		{"name": "Brood", "damage": 4, "lay": true},
+		{"name": "Crush", "damage": 21, "charge": 30},
+		{"name": "Harden", "damage": 4, "shell": 14}],
+		"second": {"title": "Her shell splits", "calls": [], "moves": [
+			{"name": "Frenzy", "damage": 5, "hits": 3},
+			{"name": "Screech", "damage": 6, "panic": 15, "lay": true},
+			{"name": "Gore", "damage": 26, "charge": 32}]}},
+	"choir": {"name": "Choir", "hp": 122, "rule": "Each card you play makes its hits 1 stronger", "listens": true, "moves": [
+		{"name": "Hum", "damage": 6, "panic": 7},
+		{"name": "Discord", "damage": 4, "hits": 2},
+		{"name": "Crescendo", "damage": 11, "panic": 22, "charge": 32},
+		{"name": "Refrain", "damage": 4, "heal": 12, "choke": 1}],
+		"second": {"title": "The voices split", "calls": ["screamer", "screamer"], "moves": [
+			{"name": "Discord", "damage": 5, "hits": 2},
+			{"name": "Requiem", "damage": 18, "charge": 30},
+			{"name": "Hum", "damage": 6, "panic": 9}]}},
+	# Kill it before it hatches.
+	"egg": {"name": "Egg", "hp": 15, "moves": [
+		{"name": "Hatches in 2"},
+		{"name": "Hatches next", "hatch": true}]},
+	"hatchling": {"name": "Hatchling", "hp": 24, "moves": [
+		{"name": "Nip", "damage": 5},
+		{"name": "Swarm", "damage": 3, "hits": 2, "grow": 1}]},
 	# Never attacks. Caught in time, it leaves better prizes behind.
 	"runner": {"name": "Runner", "hp": 26, "moves": [
 		{"name": "Escapes in 3"},
@@ -189,9 +221,9 @@ const ROOMS := {
 }
 ## The ship is three decks. tough and power scale the threats' health and damage on each.
 const DECKS := [
-	{"name": "Cargo deck", "boss": "matron", "tough": 1.0, "power": 1.0, "packs": {"first": "early", "rest": "late"}},
-	{"name": "Crew deck", "boss": "choir", "tough": 1.3, "power": 1.15, "packs": {"first": "late", "rest": "late"}},
-	{"name": "Command deck", "boss": "captain", "tough": 1.6, "power": 1.3, "packs": {"first": "late", "rest": "deep"}},
+	{"name": "Cargo deck", "boss": "matron", "tough": 1.25, "power": 0.66, "packs": {"first": "early", "rest": "late"}},
+	{"name": "Crew deck", "boss": "choir", "tough": 1.85, "power": 0.7, "packs": {"first": "late", "rest": "late"}},
+	{"name": "Command deck", "boss": "captain", "tough": 2.6, "power": 0.73, "packs": {"first": "late", "rest": "deep"}},
 ]
 ## One deck, from the room you enter by up to the bridge. Each row is shuffled across three
 ## lanes. tough and power scale the threats again by row.
@@ -204,46 +236,56 @@ const ROWS := [
 	{"rooms": ["airlock", "signal", "shop"], "tough": 1.1, "power": 1.1},
 	{"rooms": ["fight", "nest", "fight"], "tough": 1.2, "power": 1.15},
 	{"rooms": ["airlock", "airlock", "airlock"], "tough": 1.2, "power": 1.15}, # every route can rest before the boss
-	{"rooms": ["bridge"], "tough": 1.1, "power": 1.1},
+	{"rooms": ["bridge"], "tough": 1.6, "power": 1.05},
 ]
 const PACKS := {
 	"early": [["crawler", "screamer"], ["stalker"], ["bloom", "screamer"], ["crawler", "crawler"]],
 	"late": [["stalker", "screamer"], ["stalker", "bloom"], ["crawler", "bloom"], ["crawler", "screamer", "crawler"]],
 	"deep": [["stalker", "stalker"], ["stalker", "bloom", "screamer"], ["crawler", "bloom", "crawler"], ["screamer", "stalker", "screamer"]],
-	"nest": [["stalker", "screamer", "crawler"], ["stalker", "bloom", "crawler"], ["bloom", "screamer", "bloom"]],
+	"nest": [["egg", "stalker", "egg"], ["egg", "bloom", "egg"], ["egg", "screamer", "egg"], ["egg", "crawler", "egg"]],
 }
+## What some corridors do to a fight. Shown on the map before you go in, and it pays more scrap.
+const HAZARDS := {
+	"steam": {"name": "Steam leak", "text": "+8 panic every turn"},
+	"cold": {"name": "Cold store", "text": "−12 panic every turn"},
+	"thin": {"name": "Thin air", "text": "1 less oxygen a turn, but a kill gives 2"},
+	"fuel": {"name": "Fuel leak", "text": "Hits of 20 or more burn the others for 6"},
+	"breach": {"name": "Hull breach", "text": "From turn 4, you lose 4 health a turn"},
+}
+const NEST_RULE := "The eggs hatch after two turns"
 ## What can be waiting behind one more door.
 const BEYOND := ["stalker", "bloom", "crawler"]
 
 ## Scrap is earned by fighting, and by fighting boldly, and spent at a Trader.
 const SCRAP := {
-	"fight": 4, "nest": 6, "bridge": 12, "door": 4, "runner": 4,
+	"fight": 3, "nest": 5, "bridge": 10, "door": 3, "runner": 4, "magnet": 3, "hazard": 2,
 	"close": 2, "break": 1, "overkill": 1,
 	"over": 10, # damage beyond a kill that counts as overkill
 	"per": 5, "most": 3, "vault": 6, # savings: 1 more for each 5 you hold, up to 3, or 6 with a Strongbox
 }
 const PRICES := {
-	"card": 5, "rare": 9, "relic": 14, "weld": 8, "upgrade": 16, "heal": 5, "remove": 5,
+	"card": 6, "rare": 10, "relic": 16, "weld": 9, "upgrade": 20, "heal": 6, "remove": 6,
+	"deck": 0.25, # how much more everything costs on each deck after the first
 	"reroll": 2, # and 1 more each time
 	"nerve": 4, # panic for each scrap you are short
 	"bandage": 14, # health the Trader's bandages give
 }
-## Lasting changes, one of each. icon borrows a card's picture for now.
+## Lasting changes, one of each.
 const UPGRADES := {
-	"tank": {"name": "Spare Tank", "icon": "airline", "text": "Every fight starts with 1 more oxygen."},
-	"vest": {"name": "Hard Suit", "icon": "bulwark", "text": "Your health can reach 10 more, and you recover 10 now."},
-	"hand": {"name": "Deep Pockets", "icon": "scan", "text": "Draw 1 more card every turn."},
-	"drill": {"name": "Weak Points", "icon": "breach", "text": "Charging attacks take a quarter less damage to break."},
-	"vault": {"name": "Strongbox", "icon": "battery", "text": "Savings pay up to 6 scrap after a fight, instead of 3."},
-	"deal": {"name": "Old Friends", "icon": "tags", "text": "Everything a Trader sells costs a quarter less."},
+	"tank": {"name": "Spare Tank", "text": "Every fight starts with 1 more oxygen."},
+	"vest": {"name": "Hard Suit", "text": "Your health can reach 10 more, and you recover 10 now."},
+	"hand": {"name": "Deep Pockets", "text": "Draw 1 more card every turn."},
+	"drill": {"name": "Weak Points", "text": "Charging attacks take a quarter less damage to break."},
+	"vault": {"name": "Strongbox", "text": "Savings pay up to 6 scrap after a fight, instead of 3."},
+	"deal": {"name": "Old Friends", "text": "Everything a Trader sells costs a quarter less."},
 }
 
 ## Higher levels hit harder and frighten more. Health moves less, so fights don't get longer.
 const LEVELS := [
-	{"name": "Static", "damage": 1.26, "panic": 0, "hp": 1.2, "text": "For a first run."},
-	{"name": "Mayday", "damage": 1.35, "panic": 1, "hp": 1.25, "text": "They hit harder and frighten more."},
-	{"name": "Last Words", "damage": 1.51, "panic": 2, "hp": 1.32, "text": "A mistake costs you someone."},
-	{"name": "Dead Air", "damage": 1.72, "panic": 4, "hp": 1.38, "text": "Nobody should come back from this."},
+	{"name": "Static", "damage": 1.0, "panic": 0, "hp": 1.2, "text": "For a first run."},
+	{"name": "Mayday", "damage": 1.12, "panic": 1, "hp": 1.25, "text": "They hit harder and frighten more."},
+	{"name": "Last Words", "damage": 1.32, "panic": 2, "hp": 1.32, "text": "A mistake costs you someone."},
+	{"name": "Dead Air", "damage": 1.55, "panic": 4, "hp": 1.38, "text": "Nobody should come back from this."},
 ]
 
 ## What a rest or a signal's choice does. base is the panic every fight starts at, next the panic
@@ -273,7 +315,7 @@ const _SIGNALS := {
 
 # The same tables with every gap filled in, so nothing has to ask whether a number is there.
 static var CARDS := _all_cards()
-static var THREATS := _fill_lists(_THREATS, "moves", MOVE)
+static var THREATS := _all_threats()
 static var RESTS := _fill_all(_RESTS, DEED)
 static var SIGNALS := _fill_lists(_SIGNALS, "choices", DEED)
 
@@ -288,6 +330,20 @@ static func _all_cards() -> Dictionary:
 		if not cards[id].from and not cards[id].token:
 			cards[id + "+"] = _rare(cards[id])
 	return cards
+
+
+static func _all_threats() -> Dictionary:
+	var full := _fill_lists(_THREATS, "moves", MOVE)
+	for id: String in full:
+		full[id] = full[id].merged({"rule": "", "listens": false, "second": {}})
+	var bosses := full.keys().filter(func(id: String) -> bool: return full[id].second != {})
+	var seconds := {}
+	for id: String in bosses:
+		seconds[id] = full[id].second
+	seconds = _fill_lists(seconds, "moves", MOVE)
+	for id: String in bosses:
+		full[id].second = seconds[id]
+	return full
 
 
 ## Stronger in what the card already does.

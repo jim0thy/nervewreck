@@ -142,7 +142,7 @@ func say(at: Vector2, title: String, words: String) -> Control:
 	return box
 
 
-func banner(at_y: float, title: String, words: String) -> void:
+func banner(at_y: float, title: String, words: String, edge := Look.GREEN) -> void:
 	var bar := Control.new()
 	bar.mouse_filter = MOUSE_FILTER_IGNORE
 	bar.size = Vector2(size.x, 96)
@@ -151,9 +151,9 @@ func banner(at_y: float, title: String, words: String) -> void:
 	bar.draw.connect(func() -> void:
 		bar.draw_rect(Rect2(-Look.BLEED, 0, bar.size.x + Look.BLEED * 2, 96), Color(Look.INK, 0.85))
 		for y: float in [0, 92]:
-			bar.draw_rect(Rect2(-Look.BLEED, y, bar.size.x + Look.BLEED * 2, 4), Look.GREEN)
+			bar.draw_rect(Rect2(-Look.BLEED, y, bar.size.x + Look.BLEED * 2, 4), edge)
 		Look.text(bar, Vector2(bar.size.x / 2, 35), title, 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 3)
-		Look.text(bar, Vector2(bar.size.x / 2, 71), words, 26, Look.MINT))
+		Look.text(bar, Vector2(bar.size.x / 2, 71), words, mini(26, int(26 * (bar.size.x - 20) / Look.measure(words, 26))), Look.MINT if edge == Look.GREEN else Look.CREAM))
 	add_child(bar)
 	bar.scale.y = 0
 	var t := bar.create_tween()

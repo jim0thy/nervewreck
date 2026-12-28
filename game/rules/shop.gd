@@ -32,8 +32,9 @@ static func reroll_price(s: Dictionary) -> int:
 	return Data.PRICES.reroll + s.shop.rolls
 
 
+## Traders ask more on each deck.
 static func _asking(s: Dictionary, n: int) -> int:
-	return ceili(n * 0.75) if "deal" in s.upgrades else n
+	return ceili(n * (1 + Data.PRICES.deck * (s.floor - 1)) * (0.75 if "deal" in s.upgrades else 1.0))
 
 
 ## The panic your next fight would start with if you took this now.
@@ -49,7 +50,7 @@ static func refusal(s: Dictionary, item: Dictionary) -> String:
 		return "You are at full health"
 	if item.kind == "remove" and s.cards.size() <= Data.RULES.hand:
 		return "You need every card you have"
-	if item.kind == "weld" and not item in Rules.welds(s).map(func(o: Dictionary) -> Dictionary: return o.merged({"sold": false})):
+	if item.kind == "weld" and not Rules.can_weld(s, item.id):
 		return "You no longer have both parts"
 	if next_panic(s, item) > 95:
 		return "You are too frightened to owe that much"
@@ -73,11 +74,7 @@ static func buy(prev: Dictionary, i: int, card := "") -> Dictionary:
 		"weld": Rules.weld(s, item.id)
 		"heal": Rules.heal(s, Data.PRICES.bandage)
 		"remove": s.cards.erase(card)
-		"upgrade":
-			s.upgrades.append(item.id)
-			if item.id == "vest":
-				s.max += 10
-				Rules.heal(s, 10)
+		"upgrade": Rules.gain(s, item.id)
 	return s
 
 

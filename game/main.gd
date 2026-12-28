@@ -2,7 +2,8 @@ extends Control
 ## The whole game: which screen a run is on, records, unlocks and saving.
 
 const SAVE := "user://run.dat"
-const SAVED := ["runs", "playtime", "level", "best", "open"] ## kept between runs
+const VERSION := 2 ## of a saved run
+const SAVED := ["runs", "playtime", "level", "best", "open", "carry"] ## kept between runs
 
 var state: Dictionary:
 	get: return fight.true_state()
@@ -12,6 +13,7 @@ var playtime := 0.0
 var level := 1
 var best := {"hit": 0, "name": "", "chain": 0}
 var open: Array = [] ## the prizes earned so far, which stay earned between runs
+var carry := "" ## what the last run left for the next one
 var fresh: Array = [] ## earned in this run
 var _told := false # one notice for a new record is enough
 var _last_touch := 0.0
@@ -38,9 +40,14 @@ func _ready() -> void:
 	map.menu_pressed.connect(panels.menu)
 	map.entered.connect(func(lane: int) -> void:
 		var s := Rules.enter(state, lane)
-		Sounds.play("signal" if s.status == "signal" else "door")
+		Sounds.play("signal" if s.status == "signal" else "scrap" if s.status == "shop" else "door")
 		Sounds.buzz(60, 0.4)
-		show_run(s))
+		show_run(s)
+		if s.status == "play":
+			await get_tree().process_frame # the fight lays itself out first
+			fight.announce()
+			if Rules.room(s).type == "bridge":
+				Sounds.play(s.threats[0].id))
 	get_viewport().size_changed.connect(_fit_phone)
 	resized.connect(_fit_phone)
 	_fit_phone()
@@ -49,9 +56,10 @@ func _ready() -> void:
 	var saved := _load()
 	if saved:
 		for key: String in SAVED:
-			set(key, saved[key])
+			set(key, saved.get(key, get(key)))
 		Sounds.muted = saved.muted
 		Sounds.vibrate = saved.vibrate
+	if saved.get("v") == VERSION: # a run from an older version can't go on, but its records stay
 		started = true
 		show_run(saved.state)
 	else:
@@ -98,7 +106,9 @@ func begin(crew: Array) -> void:
 	fresh = []
 	_told = false
 	started = true
-	show_run(Rules.new_run(randi(), crew, level, open))
+	var s := Rules.new_run(randi(), crew, level, open, carry)
+	carry = ""
+	show_run(s)
 
 
 ## Moves to a new state of the run, and the screen it is waiting on.
@@ -116,6 +126,7 @@ func _go() -> void:
 		"map": map.open(state)
 		"play": pass
 		"won", "lost": panels.finish()
+		"shop": panels.trader()
 		_: panels.choose()
 
 
@@ -164,7 +175,7 @@ func _process(_delta: float) -> void:
 func save() -> void:
 	if not started:
 		return
-	var data := {"v": 1, "state": state, "muted": Sounds.muted, "vibrate": Sounds.vibrate}
+	var data := {"v": VERSION, "state": state, "muted": Sounds.muted, "vibrate": Sounds.vibrate}
 	for key: String in SAVED:
 		data[key] = get(key)
 	var file := FileAccess.open(SAVE, FileAccess.WRITE)
@@ -176,4 +187,4 @@ func _load() -> Dictionary:
 	if not FileAccess.file_exists(SAVE):
 		return {}
 	var data: Variant = FileAccess.open(SAVE, FileAccess.READ).get_var()
-	return data if data is Dictionary and data.get("v") == 1 else {}
+	return data if data is Dictionary else {}

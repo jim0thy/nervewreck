@@ -9,6 +9,9 @@ const SCENE_HEAD := 40.0 ## the strip with the relics and the menu button
 ## By multiplier: how red the corridor and the crew are lit, and how strongly the cards burn.
 const RED := {1: 0.0, 2: 0.12, 3: 0.5, 5: 0.95}
 const ALARM := {1: 0.0, 2: 0.0, 3: 0.5, 5: 1.0}
+const RULE_H := 24.0 ## the strip that says what is special about this room
+## The corridor's light in each kind of room, over its usual colours.
+const TINTS := {"steam": Color(1.3, 0.95, 0.7), "cold": Color(0.65, 0.95, 1.5), "thin": Color(0.8, 1.15, 0.8), "fuel": Color(1.35, 1.15, 0.5), "breach": Color(0.95, 0.7, 1.45), "nest": Color(0.6, 1.35, 0.75), "bridge": Color(1.35, 0.7, 0.75)}
 const FIRE := {1: 0.0, 2: 0.0, 3: 0.55, 5: 1.0}
 const JOLT := [0.0, -1.0, 0.8, -0.5, 0.25, 0.0]
 
@@ -21,6 +24,9 @@ var _jolt := 0.0
 var _jolt_power := 0.0
 var _intro := false
 var _shape := Look.PHONE
+var _above := 0.0
+var _rule := {}
+var _strip := Control.new()
 
 @onready var column: Control = $Column
 @onready var scene: Control = $Column/Scene
@@ -49,6 +55,10 @@ var end := Look.button("End turn", "end")
 
 func _ready() -> void:
 	fire.hand = hand
+	_strip.mouse_filter = MOUSE_FILTER_IGNORE
+	_strip.set_anchors_preset(PRESET_TOP_WIDE)
+	_strip.draw.connect(_draw_rule)
+	scene.add_child(_strip)
 	hand.picked.connect(_pick)
 	hand.aimed.connect(_aim)
 	hand.played.connect(func(i: int) -> void: _run(Rules.play(state, i)))
@@ -80,7 +90,9 @@ func fit(safe: Rect2) -> void:
 	row.offset_right = right - 6
 	$Column/Scene/Head.offset_top = above
 	$Column/Scene/Head.offset_bottom = above + 48
-	row.offset_top = above + SCENE_HEAD
+	_above = above
+	_strip.offset_left = left
+	_strip.offset_right = right
 	$Column/Below.add_theme_constant_override("margin_left", int(left))
 	$Column/Below.add_theme_constant_override("margin_right", int(-right))
 
@@ -128,7 +140,11 @@ func set_intro(on: bool) -> void:
 
 
 func _layout() -> void:
-	row.offset_bottom = -90.0 if _intro else -44 + minf(24, row.offset_top - SCENE_HEAD)
+	row.offset_top = _above + SCENE_HEAD + (RULE_H if _rule else 0.0)
+	_strip.offset_top = _above + SCENE_HEAD
+	_strip.offset_bottom = _strip.offset_top + RULE_H
+	_strip.visible = not _rule.is_empty() and not _intro
+	row.offset_bottom = -90.0 if _intro else -44 + minf(24, _above)
 	var room := size.x + row.offset_right - row.offset_left
 	var wide := _shape == Look.WIDE
 	for t in threats:
@@ -186,6 +202,13 @@ func render(thrown_to := Vector2.INF) -> void:
 	if drawn != _drawn:
 		_drawn = drawn
 		_place_threats()
+	var rule := Rules.house_rule(state)
+	if rule != _rule:
+		_rule = rule
+		var kind: String = Rules.hazard(state)
+		stage.tint = TINTS.get(kind if kind else Rules.room(state).type if state.at else "", Color.WHITE)
+		_layout()
+		_strip.queue_redraw()
 	if relics.get_children().map(func(x: Node) -> String: return x.name) != state.relics:
 		_place_relics()
 	hand.show_cards(state.hand, range(state.hand.size()).map(func(i: int) -> Dictionary: return Words.effect(state, i)), thrown_to)
@@ -204,6 +227,22 @@ func _place_threats() -> void:
 	_layout()
 
 
+func _draw_rule() -> void:
+	if _rule.is_empty():
+		return
+	var words: String = _rule.name + ": "
+	var x := (_strip.size.x - Look.measure(words + _rule.text, 19)) / 2
+	_strip.draw_rect(Rect2(-Look.BLEED, 0, _strip.size.x + Look.BLEED * 2, RULE_H - 2), Color(Look.INK, 0.75))
+	x += Look.text(_strip, Vector2(x, 11), words, 19, Look.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	Look.text(_strip, Vector2(x, 11), _rule.text, 19, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+## Walking in: what is special about this room, in big letters.
+func announce() -> void:
+	if _rule:
+		effects.banner(gauge.global_position.y - 60, _rule.name, _rule.text, Look.RED if Rules.room(state).type == "bridge" else Look.ORANGE)
+
+
 func _place_relics() -> void:
 	for old in relics.get_children():
 		relics.remove_child(old)
@@ -214,6 +253,8 @@ func _place_relics() -> void:
 		icon.texture = Look.card_picture(id)
 		icon.mouse_filter = MOUSE_FILTER_IGNORE
 		relics.add_child(icon)
+	# They overlap once there are too many for the strip.
+	relics.add_theme_constant_override("separation", mini(-6, int(260.0 / maxi(1, state.relics.size() - 1)) - 40))
 
 
 ## Everything that also changes while a card is only being looked at.
@@ -228,10 +269,12 @@ func view(warning := "") -> void:
 	air.show_state(state, then, busy)
 	var times := Rules.mult(then)
 	for i in threats.size():
-		threats[i].show_state(state.threats[i], then.threats[i].hp, i == state.target, times)
+		var ahead_of: Dictionary = then.threats[i] if then.threats[i].id == state.threats[i].id else {"hp": 0, "charge": 0} # something else has taken its place
+		threats[i].show_state(state.threats[i], ahead_of, i == state.target, times)
 	var actor: String = Data.CARDS[state.hand[hand.pick]].crew if picked else state.edge
 	crew.show_state(state, state.edge if actor == "" or Data.CREW[actor].immune else actor)
 	hand.modulate = Color(0.6, 0.6, 0.6) if busy else Color.WHITE
+	end.modulate = Color(1.0, 0.35, 0.3) if state.last else Color.WHITE # the last breath
 	end.modulate.a = 0.45 if busy else 1.0
 	if busy:
 		_say(playback.said)
@@ -257,7 +300,8 @@ func _process(delta: float) -> void:
 		return
 	# The mood of the room follows panic alone, whatever relics do to the multiplier.
 	var mood := Rules.curve(state.panic)
-	stage.red = move_toward(stage.red, RED[mood], delta * 1.6)
+	stage.red = move_toward(stage.red, 1.0 if state.last else RED[mood], delta * 1.6)
+	stage.drained = state.last and state.status == "play"
 	crew.alarm = move_toward(crew.alarm, ALARM[mood], delta * 1.6)
 	for t in threats:
 		t.set_alarm(crew.alarm)

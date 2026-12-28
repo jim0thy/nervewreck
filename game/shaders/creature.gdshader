@@ -4,6 +4,7 @@ uniform sampler2D alarm : filter_nearest;
 uniform float alarmed : hint_range(0, 1) = 0.0;
 uniform bool shell = false;
 uniform bool white = false;
+uniform bool stunned = false;
 
 void fragment() {
 	// The shadow on the floor is a plain box, not part of the picture.
@@ -12,6 +13,7 @@ void fragment() {
 	if (picture) {
 		vec4 cold = texture(TEXTURE, UV);
 		c = mix(cold, texture(alarm, UV), alarmed);
+		if (stunned) c.rgb = mix(vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), c.rgb, 0.2) * 0.75;
 		if (white) c.rgb = vec3(1.0);
 		if (shell && cold.a < 0.5) {
 			float near = 0.0;

@@ -55,13 +55,34 @@ static func living(s: Dictionary) -> Array:
 	return s.threats.filter(func(t: Dictionary) -> bool: return t.hp > 0)
 
 
+static func moves(t: Dictionary) -> Array:
+	return Data.THREATS[t.id].second.moves if t.phase == 2 else Data.THREATS[t.id].moves
+
+
+## What is special about this fight: { name, text }, or empty in a plain corridor.
+static func house_rule(s: Dictionary) -> Dictionary:
+	if not s.at:
+		return {}
+	var here := room(s)
+	match here.type:
+		"nest": return {"name": "Nest", "text": Data.NEST_RULE}
+		"bridge":
+			var boss: Dictionary = Data.THREATS[here.threats[0]]
+			return {"name": "Orders", "text": "The %s’s cards cost 1 more this turn" % s.barred} if s.barred else {"name": "The " + boss.name, "text": boss.rule}
+	return Data.HAZARDS[here.hazard] if here.get("hazard") else {}
+
+
+static func hazard(s: Dictionary) -> String:
+	return room(s).get("hazard", "") if s.at else ""
+
+
 ## A threat's attack, ahead turns from now.
 static func move(t: Dictionary, ahead := 0) -> Dictionary:
-	var all: Array = Data.THREATS[t.id].moves
+	var all: Array = moves(t)
 	var step: int = t.step + ahead
 	var m: Dictionary = all[step % all.size()].duplicate()
 	if m.damage:
-		m.damage = roundi(m.damage * t.power) + m.grow * step
+		m.damage = roundi(m.damage * t.power) + m.grow * step + (t.heard if ahead == 0 else 0)
 	if m.panic:
 		m.panic += t.fright
 	m.shell = roundi(m.shell * t.power)
@@ -82,7 +103,18 @@ static func exits(s: Dictionary) -> Array:
 
 
 static func can_play(s: Dictionary, i: int) -> bool:
-	return s.status == "play" and i >= 0 and i < s.hand.size() and Data.CARDS[s.hand[i]].cost <= s.oxygen
+	return s.status == "play" and i >= 0 and i < s.hand.size() and cost(s, s.hand[i]) <= s.oxygen
+
+
+static func cost(s: Dictionary, id: String) -> int:
+	return 0 if s.turn == 1 and s.chain == 0 and has(s, "primer") else Data.CARDS[id].cost + (1 if s.barred == Data.CARDS[id].crew else 0)
+
+
+## Damage a card does before the multiplier, with what your relics add.
+static func base_damage(s: Dictionary, c: Dictionary) -> int:
+	if not c.damage:
+		return 0
+	return c.damage + (mini(3, s.scrap / 12) if has(s, "miser") else 0) + (s.kills / 10 if has(s, "trophy") else 0)
 
 
 ## What a card is worth right now: panic lands first, then the multiplier applies.
@@ -92,7 +124,7 @@ static func worth(s: Dictionary, id: String) -> Dictionary:
 	var calm := 2 if c.calm and panic < Data.RULES.calm else 1
 	return {
 		"panic": panic, "breaks": panic >= limit(s) and not Data.CREW[c.crew].immune,
-		"damage": c.damage * (calm if c.calm or c.flat else mult_at(s, panic)),
+		"damage": base_damage(s, c) * (calm if c.calm or c.flat else mult_at(s, panic)),
 		"block": c.block * calm + (3 if c.block and panic >= 65 and has(s, "skin") else 0),
 	}
 
@@ -146,7 +178,7 @@ static func forecast(s: Dictionary) -> Dictionary:
 
 # The run
 
-static func new_run(rng_seed: int, crew: Array, level := 1, extra: Array = []) -> Dictionary:
+static func new_run(rng_seed: int, crew: Array, level := 1, extra: Array = [], carried := "") -> Dictionary:
 	var s := {
 		"level": level, "extra": extra.duplicate(), "seed": rng_seed & 0xFFFFFFFF, "crew": crew.duplicate(), "started": crew.duplicate(),
 		"cards": Data.CARDS.keys().filter(func(id: String) -> bool: return Data.CARDS[id].core and Data.CARDS[id].crew in crew),
@@ -154,12 +186,25 @@ static func new_run(rng_seed: int, crew: Array, level := 1, extra: Array = []) -
 		"threats": [], "hand": [], "deck": [], "discard": [], "played": [], "devices": [], "spent": [], "panic": Data.RULES.startPanic,
 		"oxygen": 0, "block": 0, "debt": 0, "bonus": 0, "winded": false, "called": false, "ending": false, "teamed": false,
 		"pushed": false, "caught": false, "saved": false, "last": false,
-		"target": 0, "turn": 0, "turns": 0, "fights": 0, "chain": 0, "acted": [], "felled": 0,
+		"target": 0, "turn": 0, "turns": 0, "fights": 0, "chain": 0, "acted": [], "felled": 0, "kills": 0, "barred": "", "carried": carried,
 		"stats": {"peak": 0, "best": 0, "bestName": "", "turnsHigh": 0, "turnsLow": 0, "breaks": [], "multi": 0, "team": 0, "chain": 0, "close": 0, "broken": 0},
 	}
 	s.edge = humans(s)[0]
+	if carried:
+		gain(s, carried)
 	s.map = _build_map(s)
 	return s
+
+
+## What you can take into your next run: what you held at the end of this one, except the
+## thing you brought in, so no two runs start the same. There are always at least three.
+static func keepsakes(s: Dictionary) -> Array:
+	var held: Array = (s.relics + s.upgrades).filter(func(id: String) -> bool: return id != s.carried)
+	held.reverse() # the newest first
+	for id: String in shuffle(copy(s), Data.RELICS.keys().filter(func(x: String) -> bool: return not Data.RELICS[x].extra)):
+		if held.size() < 3 and id != s.carried and not id in held:
+			held.append(id)
+	return held.slice(0, 6)
 
 
 static func enter(prev: Dictionary, lane: int) -> Dictionary:
@@ -203,7 +248,7 @@ static func offers(prev: Dictionary) -> Array:
 				return found_cards(s, true).slice(0, 2) + relics.slice(0, 1) + [{"kind": "patch"}]
 			return found_cards(s) + [{"kind": "patch"}]
 		"salvage":
-			return (welds(s).slice(0, 2) + relics).slice(0, 3)
+			return (welds(s).slice(0, 2) + relics + found_cards(s, true)).slice(0, 3)
 		"airlock":
 			return Data.RESTS.keys().map(func(id: String) -> Dictionary: return {"kind": "rest", "id": id})
 		"signal":
@@ -239,6 +284,14 @@ static func take(prev: Dictionary, offer: Dictionary) -> Dictionary:
 
 
 # Shared with Turn. From here on, functions change the run they are given.
+
+## A relic or an upgrade, for good.
+static func gain(s: Dictionary, id: String) -> void:
+	(s.upgrades if Data.UPGRADES.has(id) else s.relics).append(id)
+	if id == "vest":
+		s.max += 10
+		heal(s, 10)
+
 
 static func heal(s: Dictionary, n: int) -> void:
 	s.health = mini(s.max, s.health + n)
@@ -288,8 +341,12 @@ static func new_relics(s: Dictionary) -> Array:
 
 ## Every weld you hold both parts for.
 static func welds(s: Dictionary) -> Array:
-	return _offer(s, "weld", Data.CARDS, func(_id: String, c: Dictionary) -> bool:
-		return c.from and c.from.all(func(part: String) -> bool: return part in s.cards))
+	return _offer(s, "weld", Data.CARDS, func(id: String, _c: Dictionary) -> bool: return can_weld(s, id))
+
+
+static func can_weld(s: Dictionary, id: String) -> bool:
+	var parts: Array = Data.CARDS[id].from
+	return parts and parts.all(func(part: String) -> bool: return part in s.cards)
 
 
 static func weld(s: Dictionary, id: String) -> void:
@@ -320,6 +377,7 @@ static func _build_map(s: Dictionary) -> Array:
 	var deal := func(kind: String) -> Array: # the pack goes to the back of its queue
 		packs[kind].append(packs[kind].pop_front())
 		return packs[kind][-1]
+	var hazards := shuffle(s, Data.HAZARDS.keys())
 	var deck: Dictionary = Data.DECKS[s.floor - 1]
 	var map := []
 	for row: int in Data.ROWS.size():
@@ -328,7 +386,11 @@ static func _build_map(s: Dictionary) -> Array:
 		for lane: int in types.size():
 			var here := {"type": types[lane], "to": []}
 			match types[lane]:
-				"fight": here.threats = deal.call(deck.packs.first if row < 3 else deck.packs.rest)
+				"fight":
+					here.threats = deal.call(deck.packs.first if row < 3 else deck.packs.rest)
+					if (row or s.floor > 1) and chance(s, Data.RULES.hazard):
+						hazards.append(hazards.pop_front())
+						here.hazard = hazards[-1]
 				"nest": here.threats = deal.call("nest")
 				"bridge": here.threats = [deck.boss]
 				"signal": here.signal = signals.pop_front()

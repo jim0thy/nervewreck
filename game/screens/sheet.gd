@@ -66,6 +66,18 @@ func open(title: String, parts: Array, actions: Array, intro := false) -> void:
 	show()
 
 
+## A line under the last button, for a choice that needs weighing up. It also makes the button stand out.
+func explain(words: String) -> void:
+	var buttons: GridContainer = _list.get_child(-1)
+	var last: Button = buttons.get_child(-1)
+	last.add_theme_color_override("font_color", Look.GOLD)
+	last.add_theme_color_override("font_hover_color", Look.GOLD)
+	last.add_theme_font_size_override("font_size", 27)
+	var line := Look.prose(words)
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_list.add_child(line)
+
+
 func _process(_delta: float) -> void:
 	_wait -= 1
 	if _wait < 0:

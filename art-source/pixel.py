@@ -49,6 +49,18 @@ EYES = {
 HEADS = {'stalker': (.045, 1.36, .3, 1.36), 'captain': (0, 1.355, .2, 1.2)}
 # Symbols for what an attack does, each in its own colour.
 MARKS = {
+    'egg': ('#93e6c4', """
+....###....
+...#####...
+..#######..
+..##.####..
+.##.######.
+.#########.
+.#########.
+.#########.
+..#######..
+...#####...
+..........."""),
     'hit': ('#ff8f52', """
 ..#...#...#
 ..#...#...#
@@ -177,6 +189,20 @@ ICONS = {
 ##....#....##
 .##...#...##.
 .###..#..###.
+..#########..
+....#####....""",
+    'shop': """
+....#####....
+..#########..
+.###########.
+.####...####.
+####.....####
+###.......###
+###.......###
+###.......###
+####.....####
+.####...####.
+.###########.
 ..#########..
 ....#####....""",
     'signal': """
@@ -319,13 +345,55 @@ def pose(im, t):
     return Image.fromarray(a[np.clip(sy, 0, h - 1).astype(int), np.clip(sx, 0, w - 1).astype(int)])
 
 
-def gild(im):
-    """The Runner is a Crawler with every warm colour moved onto the gold ramp, so it glows in either light."""
+# Stand-ins until these have models of their own: another creature in different colours.
+STAND_INS = {
+    'runner': ('crawler', (17, 18, 19, 20, 21, 22, 23)), 'matron': ('crawler', (24, 24, 25, 25, 26, 27, 28)),
+    'choir': ('screamer', (29, 30, 30, 31, 32, 33, 34)), 'hatchling': ('crawler', (12, 13, 14, 14, 15, 16, 16)),
+}
+CARD_STAND_INS = {
+    'magnet': 'battery', 'miser': 'tags', 'trophy': 'chorus', 'wedge': 'butt', 'primer': 'burst', 'lamp': 'flare',
+    'plating': 'plate', 'flask': 'dress', 'tank': 'airline', 'vest': 'bulwark', 'hand': 'scan', 'drill': 'breach',
+    'vault': 'shield', 'deal': 'quiet', 'bandage': 'dress', 'remove': 'wire',
+}
+
+
+def recolour(im, ramp):
+    """Every bright pixel moves onto the ramp, so it keeps its colour in either light."""
     a = np.array(im.convert('RGBA'))
-    gold = np.array([PALETTE[i] for i in (17, 18, 19, 20, 21, 22, 23)])
+    colours = np.array([PALETTE[i] for i in ramp])
     body = (a[..., 3] > 0) & (a[..., :3].max(-1) > 70)
     level = a[..., :3].max(-1)[body].astype(float)
-    a[body, :3] = gold[np.clip((level - 70) / 186 * 7.4, 0, 6).astype(int)]
+    a[body, :3] = colours[np.clip((level - 70) / 186 * 7.4, 0, 6).astype(int)]
+    return Image.fromarray(a)
+
+
+def egg(alarm):
+    """Four frames of an egg with something turning over inside it."""
+    w, h = 112, 80
+    a = np.zeros((h, w * 4, 4), np.uint8)
+    y, x = np.mgrid[0:h, 0:w]
+    ramp = np.array([(*PALETTE[i], 255) for i in ((9, 10, 11, 12, 13, 14, 15) if alarm else (24, 24, 25, 25, 26, 27, 28))])
+    for f in range(4):
+        r = ((x - 56) / (24 + (y - 40) * .16)) ** 2 + ((y - 46) / 32) ** 2
+        lit = 5 - r * 3.4 - (x - 56) / 22 - (y - 40) / 30 + (((x * 7 + y * 13) % 5) - 2) * .22
+        heart = (x - 56 - 5 * np.sin(f * np.pi / 2)) ** 2 + (y - 50 - 3 * np.cos(f * np.pi / 2)) ** 2
+        lit = np.where(heart < 90, 0, np.where(heart < 130, 6, lit))
+        a[:, f * w:(f + 1) * w][r < 1] = ramp[np.clip(lit, 0, 6).astype(int)][r < 1]
+    return Image.fromarray(a)
+
+
+def nine_rows(im):
+    """The ship was drawn for seven rows of rooms. This clears its floor and lays out nine."""
+    a = np.array(im.convert('RGBA'))
+    dark, floor, seam, edge = [(*PALETTE[i], 255) for i in (0, 1, 2, 3)]
+    a[22:270, 14:181] = floor
+    a[22:270:16, 14:181] = a[22:270, 14:181:24] = dark
+    for row in range(9):
+        y = 280 - round((row + .5) / 9 * 280)
+        for x in ([97] if row == 8 else [37, 97, 158]):
+            a[y - 13:y + 13, x - 13:x + 13] = seam
+            a[y - 13, x - 13:x + 13] = edge
+            a[y + 12, x - 13:x + 13] = dark
     return Image.fromarray(a)
 
 
@@ -341,7 +409,7 @@ def main():
             c, _ = shrink(im, (300, 306), 1.1, 1.2, 1.2)
             save(Image.fromarray(snap(c, .07)), name)
         elif name == 'deck':
-            save(sprite(im, (195, 280), light=.95, colour=.45), name)
+            save(nine_rows(sprite(im, (195, 280), light=.95, colour=.45)), name)
         elif kind == 'glow':
             continue
         elif kind == 'front':
@@ -365,9 +433,15 @@ def main():
         a = np.zeros((len(rows), len(rows[0]), 4), np.uint8)
         a[np.array(rows)] = 255
         save(Image.fromarray(a), 'map-' + name)
+    for name, (model, ramp) in STAND_INS.items():
+        for light in ('cold', 'alarm'):
+            if os.path.exists(f'{out}/{model}-{light}.png'):
+                save(recolour(Image.open(f'{out}/{model}-{light}.png'), ramp), f'{name}-{light}')
     for light in ('cold', 'alarm'):
-        if os.path.exists(f'{out}/crawler-{light}.png'):
-            save(gild(Image.open(f'{out}/crawler-{light}.png')), 'runner-' + light)
+        save(egg(light == 'alarm'), 'egg-' + light)
+    for name, model in CARD_STAND_INS.items():
+        if os.path.exists(f'{out}/card-{model}.png'):
+            save(recolour(Image.open(f'{out}/card-{model}.png'), (18, 19, 20, 21, 22, 22, 23)), 'card-' + name)
     for name, (colour, art) in MARKS.items():
         rows = np.array([[c == '#' for c in row] for row in art.split()])
         a = np.zeros((*rows.shape, 4), np.uint8)

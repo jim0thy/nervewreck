@@ -1,5 +1,5 @@
 extends Part
-## The way up through the deck. Tap a room to see what is in it, then enter it.
+## The way up through one deck. Tap a room to see what is in it, then enter it.
 
 signal entered(lane: int)
 signal menu_pressed
@@ -53,8 +53,8 @@ func open(s: Dictionary) -> void:
 	_s = s
 	_exits = Rules.exits(s)
 	_picked = []
-	_title = "Where next?" if s.at else "Pick a way in"
-	_words = "%s. %d cards." % [", ".join(s.crew), s.cards.size()]
+	_title = "Where next?" if s.at else "%s, %d of %d" % [Data.DECKS[s.floor - 1].name, s.floor, Data.DECKS.size()]
+	_words = "%s. %d cards." % [", ".join(s.crew), s.cards.size()] if s.at else "Pick a way in. The %s waits on the bridge." % Data.THREATS[Data.DECKS[s.floor - 1].boss].name
 	_go.disabled = true
 	_go.text = "Choose a room"
 	queue_redraw()
@@ -71,9 +71,11 @@ func spot(row: int, lane: int) -> Vector2:
 
 ## Where the ship is. On a wide screen it lies on its side, with the bridge to the right.
 func _plan() -> Rect2:
-	var top := _safe.position.y + 48
-	var bottom := _safe.end.y - (142 if _shape == Look.PHONE else 84)
-	var plan := Vector2(PLAN.y, PLAN.x) * _zoom if _shape == Look.WIDE else PLAN
+	var top := _safe.position.y + 64
+	var bottom := _safe.end.y - (164 if _shape == Look.PHONE else 84)
+	if _shape == Look.PHONE:
+		_zoom = minf(1, (bottom - top) / PLAN.y)
+	var plan := Vector2(PLAN.y, PLAN.x) * _zoom if _shape == Look.WIDE else Vector2(PLAN.x, PLAN.y * _zoom)
 	return Rect2(Vector2(_safe.position.x + (_safe.size.x - plan.x) / 2, (top + bottom - plan.y) / 2).round(), plan)
 
 
@@ -94,10 +96,12 @@ func _draw() -> void:
 		_draw_space()
 	var left := _safe.position.x
 	var y := _safe.position.y + 27
-	var name_w := Look.text(self, Vector2(left + 14, y), Data.LEVELS[_s.level - 1].name, 30, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-	var health := "Health %d" % _s.health
-	Look.text(self, Vector2(left + 24 + name_w, y), health, 24, Look.MINT, HORIZONTAL_ALIGNMENT_LEFT)
-	Look.text(self, Vector2(left + 24 + name_w + Look.measure(health, 24), y), ", panic starts at %d" % (_s.next if _s.next >= 0 else _s.base), 19, Look.SOFT, HORIZONTAL_ALIGNMENT_LEFT)
+	var x := left + 14
+	x += 10 + Look.text(self, Vector2(x, y - 4), Data.DECKS[_s.floor - 1].name, 30, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	Look.text(self, Vector2(x, y - 3), "%d of %d, %s" % [_s.floor, Data.DECKS.size(), Data.LEVELS[_s.level - 1].name], 19, Look.SOFT, HORIZONTAL_ALIGNMENT_LEFT)
+	x = left + 14
+	for part: Array in [["Health %d" % _s.health, 24, Look.MINT], ["%d scrap" % _s.scrap, 24, Look.GOLD], ["Panic starts at %d" % (_s.next if _s.next >= 0 else _s.base), 19, Look.SOFT]]:
+		x += 14 + Look.text(self, Vector2(x, y + 22), part[0], part[1], part[2], HORIZONTAL_ALIGNMENT_LEFT)
 	var plan := _plan()
 	if _shape == Look.WIDE:
 		draw_set_transform(Vector2(plan.end.x, plan.position.y), PI / 2)
@@ -117,8 +121,11 @@ func _draw() -> void:
 	for row: int in _s.map.size():
 		for lane: int in _s.map[row].size():
 			_draw_room(row, lane, here)
-	Look.text(self, Vector2(left + 16, _foot() - (124 if _shape == Look.PHONE else 52)), _title, 30, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-	Look.text(self, Vector2(left + 16, _foot() - (96 if _shape == Look.PHONE else 24)), _words, 19, Look.SOFT, HORIZONTAL_ALIGNMENT_LEFT)
+	var lines := Look.wrap(_words, 19, _safe.size.x - 32 if _shape == Look.PHONE else _safe.size.x - 330)
+	var bottom := _foot() - (82 if _shape == Look.PHONE else 20)
+	Look.text(self, Vector2(left + 16, bottom - 6 - lines.size() * 20), _title, 30, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	for i in lines.size():
+		Look.text(self, Vector2(left + 16, bottom + (i + 1 - lines.size()) * 20), lines[i], 19, Look.SOFT, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 ## Still stars around the ship, always in the same places.
@@ -162,6 +169,9 @@ func _draw_room(row: int, lane: int, here: int) -> void:
 	if chosen:
 		Look.outline(self, box, Color.WHITE, shades[0], 4)
 	draw_texture_rect(Look.picture("map-" + type), Rect2(box.position + Vector2(13, 11), Vector2(26, 26)), false, Look.INK if went else Color(1, 1, 1, fade * (1.0 if can else 0.75)))
+	if _s.map[row][lane].get("hazard"): # a warning light
+		Look.outline(self, Rect2(box.end.x - 13, box.position.y - 5, 18, 18), Color(Look.INK, fade), Color(Look.WARN, fade), 3)
+		Look.text(self, Vector2(box.end.x - 4, box.position.y + 4), "!", 17, Color(Look.INK, fade), HORIZONTAL_ALIGNMENT_CENTER, 0)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -181,7 +191,10 @@ func _pick(row: int, lane: int) -> void:
 	queue_redraw()
 	_title = info.name
 	_words = ", ".join(room.threats.map(func(id: String) -> String: return Data.THREATS[id].name)) + ". " if room.has("threats") else ""
-	_words += "Something is transmitting." if room.type == "signal" else "Leads to %s." % info.prize
+	if room.get("hazard"):
+		_title = Data.HAZARDS[room.hazard].name
+		_words = "%s. %s" % [Data.HAZARDS[room.hazard].text, _words]
+	_words += "Something is transmitting." if room.type == "signal" else "Spend your scrap." if room.type == "shop" else "Leads to %s." % info.prize
 	_go.disabled = not _picked in _exits
 	_go.text = "Enter the %s" % ("corridor" if room.type == "fight" else info.name.to_lower()) if not _go.disabled \
 		else "Already cleared" if row < _s.path.size() and _s.path[row] == lane else "No way there from here"

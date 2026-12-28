@@ -82,6 +82,28 @@ func _init() -> void:
 	# The bass line under the heartbeat, played at different pitches.
 	save("bass", [tone("triangle", 55, 55, 0.6, 0.2)])
 	save("blip", [tone("square", 110, 110, 0.09, 0.05)])
+
+	# The Matron creaks and hisses, the Choir is three voices not quite in tune, the Runner skitters.
+	save("matron", [tone("saw", 52, 30, 0.9, 0.3, 0.0, 0.1), {"from": 4200, "to": 1200, "time": 0.8, "level": 0.3, "band": true, "q": 3, "attack": 0.15}] \
+		+ range(4).map(func(i: int) -> Dictionary: return {"from": 2400, "to": 900, "time": 0.06, "level": 0.35, "delay": i * 0.09, "band": true, "q": 6}))
+	save("choir", [196, 233, 277, 294].map(func(f: int) -> Dictionary: return tone("triangle", f, f * 1.06, 1.0, 0.13, 0.0, 0.25)) \
+		+ [{"from": 600, "to": 2400, "time": 0.9, "level": 0.2, "band": true, "q": 4, "attack": 0.3}])
+	save("egg", [tone("sine", 90, 60, 0.3, 0.4), {"from": 900, "to": 300, "time": 0.25, "level": 0.25, "band": true}])
+	save("hatchling", range(5).map(func(i: int) -> Dictionary: return tone("square", 900 + i * 90, 1500, 0.05, 0.07, i * 0.06)))
+	save("hatch", [{"from": 5000, "to": 500, "time": 0.3, "level": 0.5, "high": true}] + range(6).map(func(i: int) -> Dictionary: return tone("square", 700, 1400 + i * 80, 0.05, 0.07, 0.15 + i * 0.05)))
+	save("form", [tone("saw", 49, 98, 1.3, 0.35, 0.1, 0.5), {"from": 300, "to": 5000, "time": 1.0, "level": 0.45, "band": true, "attack": 0.6}, tone("sine", 80, 28, 0.8, 0.9, 0.9)])
+	save("runner", range(9).map(func(i: int) -> Dictionary:
+		return {"from": 4600, "to": 2600, "time": 0.03, "level": 0.3, "delay": i * 0.04, "band": true, "q": 6}))
+
+	# A charging attack, breaking it, the last breath, catching the Runner or losing it, and scrap.
+	save("charge", range(3).map(func(i: int) -> Dictionary: return tone("saw", 98, 117, 0.16, 0.14, i * 0.2)) \
+		+ [{"from": 200, "to": 1800, "time": 0.6, "level": 0.25, "band": true, "attack": 0.4}])
+	save("broke", [{"from": 7000, "to": 400, "time": 0.4, "level": 0.6, "high": true}, tone("sine", 150, 30, 0.6, 0.9)] \
+		+ tune("square", [523, 659, 784, 1047], [0.05, 0.11, 0.17, 0.25], 0.22, 0.08))
+	save("last", [tone("sine", 55, 41, 1.6, 0.8, 0.25), {"from": 500, "to": 2600, "time": 0.9, "level": 0.3, "band": true, "attack": 0.7}, tone("sine", 1760, 1760, 1.2, 0.05, 0.3)])
+	save("caught", tune("triangle", [392, 523, 659, 784, 1047], [0.0, 0.07, 0.14, 0.21, 0.3], 0.6, 0.18))
+	save("fled", [tone("square", 440, 110, 0.4, 0.08), {"from": 2600, "to": 300, "time": 0.4, "level": 0.3, "band": true}])
+	save("scrap", [tone("square", 988, 988, 0.05, 0.06), tone("square", 1319, 1319, 0.16, 0.06, 0.05), {"from": 5000, "to": 2500, "time": 0.05, "level": 0.2, "high": true}])
 	quit()
 
 

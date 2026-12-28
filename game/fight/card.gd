@@ -51,4 +51,4 @@ func _draw_front() -> void:
 	_front.draw_set_transform(Vector2.ZERO)
 	Look.text(_front, Vector2(middle, size.y - 17), face.small, 17, Look.CREW[c.crew][2])
 	Look.box(_front, Rect2(-3, -5, 26, 26), Look.AIR, Look.AIR_LIGHT, Look.AIR_DARK, 3, 3)
-	Look.text(_front, Vector2(10, 8), str(c.cost), 24)
+	Look.text(_front, Vector2(10, 8), str(face.cost), 24, Look.WARN if face.cost > c.cost else Look.TEXT)

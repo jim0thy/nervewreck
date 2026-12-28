@@ -4,6 +4,7 @@ extends Part
 
 var bleed := Vector2.ZERO ## how far the panel runs on to the left and right
 var _now := 40
+var _max := 40
 var _solid := 40.0
 var _striped := 40.0
 var _solid_to := 40.0
@@ -21,16 +22,18 @@ func show_state(s: Dictionary, view: Dictionary, looking: bool, cast: Dictionary
 	var safe: int = maxi(0, view.health - loss)
 	queue_redraw()
 	_now = s.health
+	_max = s.max
 	_striped_to = maxi(view.health, s.health) if looking else s.health
 	_solid_to = mini(safe, s.health) if looking else s.health
-	_dying = cast.get("dead", false)
+	var last: bool = cast.get("last", false)
+	_dying = cast.get("dead", false) or last
 	_notes.clear()
 	if healed: _notes.append("+%d now" % healed)
-	if _dying: _notes.append("Kills you")
+	if _dying: _notes.append("Leaves 1" if last else "Kills you")
 	elif loss: _notes.append("−%d next" % loss)
 	if not healed and s.block: _notes.append("Block %d" % s.block)
 	# Keep the word off the stripes.
-	_word = "left" if safe >= Data.RULES.health * 0.35 else "right" if s.health <= Data.RULES.health * 0.64 else "none"
+	_word = "left" if safe >= _max * 0.35 else "right" if s.health <= _max * 0.64 else "none"
 
 
 func hurt() -> void:
@@ -45,7 +48,7 @@ func _process(delta: float) -> void:
 
 
 func _pulsing() -> bool:
-	return (_dying or _now <= Data.RULES.health * 0.3) and not Look.still and Look.blink(800, 400)
+	return (_dying or _now <= _max * 0.3) and not Look.still and Look.blink(800, 400)
 
 
 func _draw() -> void:
@@ -63,7 +66,7 @@ func _draw() -> void:
 	var bar := Rect2(100, y - 15, size.x - 190, 30)
 	Look.box(self, bar, Look.INK)
 	var inside := bar.grow(-3)
-	var wide: float = inside.size.x / Data.RULES.health
+	var wide: float = inside.size.x / _max
 	draw_rect(Rect2(inside.position, Vector2(_striped * wide, inside.size.y)), Look.TEAL)
 	for x in range(0, int(_striped * wide), 8):
 		draw_rect(Rect2(inside.position + Vector2(x, 0), Vector2(minf(4, _striped * wide - x), inside.size.y)), Look.MINT)
@@ -78,7 +81,7 @@ func _draw() -> void:
 
 	for i in _notes.size():
 		var at := Vector2(bar.end.x + 10, y + (i - (_notes.size() - 1) / 2.0) * 17)
-		if _notes[i] == "Kills you":
+		if _dying and i == _notes.find_custom(func(n: String) -> bool: return n in ["Kills you", "Leaves 1"]):
 			Look.box(self, Rect2(at.x - 5, at.y - 10, Look.measure(_notes[i], 20) + 10, 21), Look.TEXT)
 			Look.text(self, at, _notes[i], 20, Look.INK, HORIZONTAL_ALIGNMENT_LEFT, 0)
 		else:

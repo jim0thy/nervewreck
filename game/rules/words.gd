@@ -5,8 +5,16 @@ const ABOUT := """**Panic multiplies your damage**, up to ×5 at 90. A card's pa
 **At {limit} someone breaks.** It is whoever acted last, and all their cards are gone for the rest of the run. The Android can’t break.
 **Close call:** once a fight, end a turn at 90 or more and get through it unbroken for +1 oxygen.
 **All together:** when all three crew act in one turn, every threat takes 3 damage for each card played so far. Lose someone and you lose this too.
+**Break the attack:** a threat’s strongest attack charges for a turn. Deal the damage shown before you end the turn and it is stopped.
+**Last breath:** once a run, a hit that would kill you leaves you on 1 health with one turn to win the fight.
+**The Runner** never attacks, but it escapes in three turns with rare prizes.
+**Hazards:** some corridors change the fight. The map shows which before you go in.
+**Nests** have eggs that hatch after two turns.
+**Bosses** each have a rule of their own, and at half health they change form.
+**Scrap** is your pay for a fight. Close calls, broken attacks and big overkills pay extra. Spend it at a Trader.
 A kill gives back 1 oxygen. Tap a threat to see every attack it has.
-Hold a card to see what it does. Swipe it up to play it, or tap it twice. Pick your way up through the ship to the bridge."""
+Hold a card to see what it does. Swipe it up to play it, or tap it twice. The ship has three decks, and something waits at the top of each.
+When a run ends, you choose one thing you were carrying and start the next one with it."""
 
 
 static func signed(n: int) -> String:
@@ -14,19 +22,34 @@ static func signed(n: int) -> String:
 
 
 static func prize(id: String) -> Dictionary:
-	return Data.CARDS[id] if Data.CARDS.has(id) else Data.RELICS[id]
+	return Data.CARDS[id] if Data.CARDS.has(id) else Data.UPGRADES[id] if Data.UPGRADES.has(id) else Data.RELICS[id]
+
+
+## "a, b and c"
+static func listed(all: Array) -> String:
+	return ", ".join(all) if all.size() < 2 else "%s and %s" % [", ".join(all.slice(0, -1)), all[-1]]
+
+
+## What the last fight paid.
+static func pay(s: Dictionary) -> String:
+	var names := {"fight": "the fight", "nest": "the nest", "bridge": "the bridge", "door": "the second fight", "runner": "the Runner", "close": "a close call",
+		"break": "breaking attacks", "overkill": "overkill", "magnet": "your Magnet", "hazard": "the hazard", "savings": "savings"}
+	var total := 0
+	for what: String in s.pot:
+		total += s.pot[what]
+	return "**+%d scrap:** %s. You have %d." % [total, listed(s.pot.keys().map(func(what: String) -> String: return "%d for %s" % [s.pot[what], names[what]])), s.scrap]
 
 
 ## What a card or relic does, in full.
 static func about(id: String) -> String:
-	return sentence(Data.CARDS[id]) if Data.CARDS.has(id) else Data.RELICS[id].text
+	return sentence(Data.CARDS[id]) if Data.CARDS.has(id) else prize(id).text
 
 
 ## What a card would do now: big and small go on the card, long is the sentence.
 static func effect(s: Dictionary, i: int) -> Dictionary:
 	var id: String = s.hand[i]
 	var c: Dictionary = Data.CARDS[id]
-	var face := {"big": "", "small": _kind(c), "long": "", "fatal": false, "playable": Rules.can_play(s, i)}
+	var face := {"big": "", "small": _kind(c), "long": "", "fatal": false, "cost": Rules.cost(s, id), "playable": Rules.can_play(s, i)}
 	if s.status != "play":
 		return face # the room is over
 	var w := Rules.worth(s, id)
@@ -74,6 +97,12 @@ static func outlook(s: Dictionary, cast: Dictionary) -> Dictionary:
 		bad = true
 	elif cast and cast.clears:
 		words = "End turn and your devices clear the room"
+	elif s.last:
+		words = "Last breath: win this turn"
+		bad = true
+	elif cast and cast.last:
+		words = "Threats next: %d damage, last breath" % cast.damage
+		bad = true
 	elif cast:
 		words = "Threats next: " + ("%d damage" % cast.damage if cast.damage else "no damage")
 		bad = cast.dead or cast.breaks
@@ -96,6 +125,7 @@ static func marks(m: Dictionary, times: int) -> Array:
 	if m.shell: list.append(["shell", str(m.shell)])
 	if m.choke: list.append(["choke", "−%d" % m.choke])
 	if m.heal: list.append(["heal", str(m.heal)])
+	if m.lay: list.append(["egg", ""])
 	return list
 
 
@@ -108,7 +138,9 @@ static func attack(m: Dictionary, times: int) -> String:
 	if m.shell: list.append("shell soaks up %d" % m.shell)
 	if m.choke: list.append("you lose %d oxygen next turn" % m.choke)
 	if m.heal: list.append("heals %d" % m.heal)
-	return ", ".join(list)
+	if m.lay: list.append("lays an egg")
+	if m.charge: list.append("stopped by %d damage" % m.charge)
+	return ", ".join(list) if list else "gone, and its prizes with it" if m.flee else "a Hatchling comes out" if m.hatch else "no attack yet"
 
 
 ## A card's full rules, away from a fight.
@@ -149,6 +181,10 @@ static func dress(s: Dictionary, offer: Dictionary) -> Dictionary:
 			if offer.has("relic"):
 				var relic: String = Data.RELICS[offer.relic].name
 				look.merge({"icon": offer.relic, "tag": relic, "why": "%s You gain %s: %s" % [c.text, relic, about(offer.relic)]}, true)
+		"upgrade":
+			look.merge({"name": Data.UPGRADES[offer.id].name, "tag": "Upgrade", "why": Data.UPGRADES[offer.id].text + " Lasts the whole run."}, true)
+		"heal":
+			look.merge({"icon": "bandage", "name": "Bandages", "why": "Recover %d health." % Data.PRICES.bandage}, true)
 		"weld":
 			var c: Dictionary = Data.CARDS[offer.id]
 			var parts: Array = c.from.map(func(id: String) -> String: return Data.CARDS[id].name)

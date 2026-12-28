@@ -1,6 +1,6 @@
 class_name Threat
-extends Control
-## One creature: its body, its next attack, its name and its health.
+extends Part
+## One creature: its body, its next attack, what it takes to break it, its name and its health.
 
 const HEAD := 79.0 ## the space its labels take
 const SHADER := preload("res://shaders/creature.gdshader")
@@ -12,7 +12,7 @@ var id := ""
 var biggest := 2.0 ## the most screen units a drawn pixel may take
 var body := Control.new()
 var _t := {}
-var _after := 0
+var _after := {} # this threat once the picked card is played
 var _aimed := false
 var _move := {}
 var _marks: Array = []
@@ -21,6 +21,8 @@ var _pace := 1.1
 var _wide := 112
 var _skin := ShaderMaterial.new()
 var _frozen := false
+var _leaving := false
+var _bar := layer(_draw_charge)
 var _pose := [] # what the body last drew
 
 
@@ -38,16 +40,19 @@ func _init(threat: String, index: int) -> void:
 	add_child(body)
 
 
-func show_state(t: Dictionary, after: int, aimed: bool, times: int) -> void:
+func show_state(t: Dictionary, after: Dictionary, aimed: bool, times: int) -> void:
 	_t = t
 	_after = after
 	_aimed = aimed
 	_move = Rules.move(t)
-	_marks = Words.marks(_move, times)
+	_marks = [] if t.stunned else Words.marks(_move, times)
 	_frozen = false
 	_skin.set_shader_parameter("white", false)
 	_skin.set_shader_parameter("shell", t.shell > 0 and t.hp > 0)
-	body.visible = alive()
+	body.self_modulate = Color(1.5, 0.75, 0.7) if t.phase == 2 else Color.WHITE
+	_skin.set_shader_parameter("stunned", t.stunned)
+	body.visible = alive() or _leaving
+	_bar.queue_redraw()
 	queue_redraw()
 
 
@@ -83,6 +88,20 @@ func flinch() -> void:
 		t.tween_property(body, "position", home + d, 0.087)
 
 
+## The Runner gets away.
+func leave() -> void:
+	if Look.still:
+		return
+	_leaving = true
+	var t := body.create_tween()
+	t.tween_property(body, "position:x", -14.0, 0.1)
+	t.tween_property(body, "position:x", 300.0, 0.32).set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(body, "modulate:a", 0.0, 0.32)
+	t.tween_callback(func() -> void:
+		_leaving = false
+		body.hide())
+
+
 func flare() -> void:
 	body.modulate = Color(3, 3, 3)
 	body.create_tween().tween_property(body, "modulate", Color.WHITE, 0.5)
@@ -111,6 +130,25 @@ func _process(delta: float) -> void:
 	if pose != _pose:
 		_pose = pose
 		body.queue_redraw()
+	refresh([_charging() and Look.blink(700, 350)], _bar)
+
+
+func _charging() -> bool:
+	return alive() and _t.charge > 0 and not bare
+
+
+## How much damage still stops the attack. A picked card shows what it would leave.
+func _draw_charge() -> void:
+	if not _charging():
+		return
+	var tight := size.y < 300
+	var box := Rect2(roundf(size.x / 2 - 58), size.y - (68 if tight else 92), 116, 26)
+	var left: int = _after.charge if _after.hp > 0 else 0
+	Look.box(_bar, box.grow(3), Look.HOT if Look.blink(700, 350) and not Look.still else Look.GOLD)
+	Look.box(_bar, box, Look.DARK)
+	_bar.draw_rect(Rect2(box.position + Vector2(3, 3), Vector2(110.0 * left / _move.charge, 20)), Look.ORANGE)
+	var words := "Kills it" if _after.hp <= 0 else "Breaks it" if left == 0 else "%d → %d" % [_t.charge, left] if left < _t.charge else "%d to break" % left
+	Look.text(_bar, box.get_center(), words, 22, Color.WHITE)
 
 
 func _frame() -> int:
@@ -134,7 +172,9 @@ func _draw() -> void:
 	if not alive() or bare:
 		return
 	var middle := size.x / 2
-	Look.text(self, Vector2(middle, 9), _move.name, 21, Look.SOFT)
+	Look.text(self, Vector2(middle, 9), "Stunned" if _t.stunned else _move.name, 21, Look.GOLD if _t.stunned or _t.charge > 0 or id == "runner" else Look.SOFT)
+	if _t.stunned:
+		Look.text(self, Vector2(middle, 28), "No attack", 24, Look.TEXT)
 	var wide := -6.0
 	for m: Array in _marks:
 		wide += 22 + (3 + Look.measure(m[1], 24) if m[1] else 0.0) + 6
@@ -148,7 +188,7 @@ func _draw() -> void:
 			x += 3 + Look.text(self, Vector2(x + 3, 28), m[1], 24, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
 		x += 6
 
-	var hp := "%d → %d" % [_t.hp, _after] if _after < _t.hp else str(_t.hp)
+	var hp := "%d → %d" % [_t.hp, _after.hp] if _after.hp < _t.hp else str(_t.hp)
 	var tag := "%s %s" % [Data.THREATS[id].name, hp]
 	var shell := str(_t.shell) if _t.shell else ""
 	var shell_w := 22 + Look.measure(shell, 20) if shell else 0.0
@@ -168,7 +208,9 @@ func _draw() -> void:
 		Look.text(self, box.position + Vector2(31 + text_w, 13), shell, 20, ink, HORIZONTAL_ALIGNMENT_LEFT, 0)
 	draw_rect(Rect2(middle - 42, 71, 84, 8), Look.INK)
 	draw_rect(Rect2(middle - 40, 73, 80.0 * _t.hp / _t.max, 4), Look.HOT)
-	draw_rect(Rect2(middle - 40, 73, 80.0 * _after / _t.max, 4), Look.TEXT)
+	draw_rect(Rect2(middle - 40, 73, 80.0 * _after.hp / _t.max, 4), Look.TEXT)
+	if Data.THREATS[id].second and _t.phase == 1: # where it changes form
+		draw_rect(Rect2(middle - 2, 69, 4, 12), Look.GOLD)
 
 
 func _gui_input(event: InputEvent) -> void:
