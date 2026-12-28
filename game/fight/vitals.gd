@@ -1,5 +1,5 @@
 extends Part
-## Health. Always mint, so it never reads as panic. The pale stripes are what the
+## Health. Always green, so it never reads as panic. The stripes are what the
 ## threats are about to take, or what a healing card would give back.
 
 var bleed := Vector2.ZERO ## how far the panel runs on to the left and right
@@ -49,37 +49,31 @@ func _pulsing() -> bool:
 
 
 func _draw() -> void:
-	var top := 0.0 if bleed.x else 4.0 # beside the gauge, whose bright edge runs on above it
-	draw_rect(Rect2(-bleed.x, top, size.x + bleed.x + bleed.y, size.y - top), Look.PANEL.lerp(Look.TEXT, snappedf(_hurt, 0.2)))
-	draw_rect(Rect2(-bleed.x, size.y - 4, size.x + bleed.x + bleed.y, 4), Look.INK)
-	var y := size.y / 2 - 1
-	var low := _pulsing()
-	var cross := Rect2(14, y - 13 - (2 if low else 0), 27, 27)
-	for shade: Array in [[Vector2(2, 2), Look.INK], [Vector2.ZERO, Look.GREEN]]:
-		draw_rect(Rect2(cross.position + shade[0] + Vector2(9, 0), Vector2(9, 27)), shade[1])
-		draw_rect(Rect2(cross.position + shade[0] + Vector2(0, 9), Vector2(27, 9)), shade[1])
-	Look.text(self, Vector2(47, y - (2 if low else 0)), str(_now), 42, Color.WHITE if low else Look.MINT, HORIZONTAL_ALIGNMENT_LEFT)
+	draw_rect(Rect2(-bleed.x, 0, size.x + bleed.x + bleed.y, size.y + 1), Look.INK.lerp(Look.TEXT, snappedf(_hurt, 0.2)))
+	var y := size.y / 2 - 2
+	var up := 2.0 if _pulsing() else 0.0
+	for part: Rect2 in [Rect2(23, y - 16 - up, 11, 32), Rect2(12.5, y - 5.5 - up, 32, 11)]:
+		draw_rect(part, Look.GREEN)
+	Look.text(self, Vector2(51, y - up), str(_now), 40, Color.WHITE if up else Look.MINT, HORIZONTAL_ALIGNMENT_LEFT, 0)
 
-	var bar := Rect2(100, y - 15, size.x - 190, 30)
-	Look.box(self, bar, Look.INK)
-	var inside := bar.grow(-3)
-	var wide: float = inside.size.x / Data.RULES.health
-	draw_rect(Rect2(inside.position, Vector2(_striped * wide, inside.size.y)), Look.TEAL)
-	for x in range(0, int(_striped * wide), 8):
-		draw_rect(Rect2(inside.position + Vector2(x, 0), Vector2(minf(4, _striped * wide - x), inside.size.y)), Look.MINT)
-	var solid := Rect2(inside.position, Vector2(_solid * wide, inside.size.y))
-	draw_rect(solid, Color("2f9480"))
-	draw_rect(Rect2(solid.position, Vector2(solid.size.x, 5)), Color("6fd6b4"))
-	draw_rect(Rect2(solid.position + Vector2(0, solid.size.y - 5), Vector2(solid.size.x, 5)), Color("14473d"))
+	var bar := Rect2(104, y - 17, size.x - 200, 34)
+	draw_rect(bar, Look.RAISE)
+	var wide: float = bar.size.x / Data.RULES.health
+	draw_rect(Rect2(bar.position, Vector2(_striped * wide, bar.size.y)), Look.TEAL)
+	var end := bar.position.x + _striped * wide
+	for x in range(-24, int(_striped * wide), 13): # slanted stripes, kept inside the bar
+		var stripe := PackedVector2Array([Vector2(x + 10, 0), Vector2(x + 17, 0), Vector2(x + 7, bar.size.y), Vector2(x, bar.size.y)])
+		for piece in Geometry2D.intersect_polygons(Transform2D(0, bar.position) * stripe, PackedVector2Array([bar.position, Vector2(end, bar.position.y), Vector2(end, bar.end.y), Vector2(bar.position.x, bar.end.y)])):
+			draw_colored_polygon(piece, Look.GREEN)
+	draw_rect(Rect2(bar.position, Vector2(_solid * wide, bar.size.y)), Look.GREEN)
 	if _word == "left":
-		Look.text(self, Vector2(bar.position.x + 10, y), "Health", 21, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+		Look.text(self, Vector2(bar.position.x + 10, y), "Health", 23, Look.INK, HORIZONTAL_ALIGNMENT_LEFT, 0, true)
 	elif _word == "right":
-		Look.text(self, Vector2(bar.end.x - 10, y), "Health", 21, Look.TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+		Look.text(self, Vector2(bar.end.x - 10, y), "Health", 23, Look.STEEL, HORIZONTAL_ALIGNMENT_RIGHT, 0, true)
 
+	var tall := 34.0 if _notes.size() == 1 else 19.0
 	for i in _notes.size():
-		var at := Vector2(bar.end.x + 10, y + (i - (_notes.size() - 1) / 2.0) * 17)
-		if _notes[i] == "Kills you":
-			Look.box(self, Rect2(at.x - 5, at.y - 10, Look.measure(_notes[i], 20) + 10, 21), Look.TEXT)
-			Look.text(self, at, _notes[i], 20, Look.INK, HORIZONTAL_ALIGNMENT_LEFT, 0)
-		else:
-			Look.text(self, at, _notes[i], 20, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+		var kills := _notes[i] == "Kills you"
+		var note := Rect2(bar.end.x + 8, y + (i - _notes.size() / 2.0) * (tall if i == 0 else tall + 1), 80, tall - 1)
+		Look.draw_shape(self, Look.cut(note), Look.GOLD if kills else Look.RAISE)
+		Look.text(self, note.get_center(), _notes[i], 21 if _notes.size() == 1 else 17, Look.INK if kills else Look.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0, true)

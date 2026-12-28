@@ -58,7 +58,7 @@ func _check_rules() -> void:
 	for id: String in Data.CARDS.keys() + Data.RELICS.keys() + Data.RESTS.keys():
 		same(ResourceLoader.exists("res://art/card-%s.png" % id.trim_suffix("+")), true, "picture of " + id)
 	for id: String in Data.THREATS:
-		same(ResourceLoader.exists("res://art/%s-cold.png" % id) and ResourceLoader.exists("res://art/%s-alarm.png" % id), true, "picture of " + id)
+		same(ResourceLoader.exists("res://art/%s.png" % id), true, "picture of " + id)
 		same(ResourceLoader.exists("res://sounds/%s.wav" % id), true, "sound of " + id)
 
 

@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c3tlf41cqgv5a"
+uid="uid://dwnsvjs5fkp02"
 path="res://.godot/imported/mark-heal.png-444954a3e8cc69b6a6f1bf98ea44c129.ctex"
 metadata={
 "vram_texture": false
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

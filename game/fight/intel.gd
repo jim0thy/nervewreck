@@ -23,7 +23,7 @@ func open(index: int, t: Dictionary, times: int) -> void:
 		when.custom_minimum_size.x = 44
 		when.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		when.size_flags_vertical = SIZE_SHRINK_BEGIN
-		var words := Look.prose("[color=%s]%s:[/color] %s" % ["#ffde7a" if i == 0 else "#e4f6ee", m.name, Words.attack(m, times)])
+		var words := Look.prose("[color=%s]%s:[/color] %s" % ["#ffd02e" if i == 0 else "#fffaf0", m.name, Words.attack(m, times)])
 		words.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.add_child(when)
 		row.add_child(words)
@@ -46,5 +46,4 @@ func _fit(box: Control) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(-Look.BLEED, 0, size.x + Look.BLEED * 2, size.y), Color(Look.DARK, 0.95))
-	draw_rect(Rect2(-Look.BLEED, 0, size.x + Look.BLEED * 2, 4), Look.LINE)
+	Look.draw_shape(self, PackedVector2Array([Vector2(-Look.BLEED, 8), Vector2(size.x + Look.BLEED, -4), Vector2(size.x + Look.BLEED, size.y + 9), Vector2(-Look.BLEED, size.y + 9)]), Look.INK, Look.GOLD, 3)

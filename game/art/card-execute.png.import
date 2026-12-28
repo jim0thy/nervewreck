@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c5opaimwfds6h"
+uid="uid://kl8prbirs1ia"
 path="res://.godot/imported/card-execute.png-674009d82e63a957b8f8bff3b4405720.ctex"
 metadata={
 "vram_texture": false
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

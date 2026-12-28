@@ -3,7 +3,7 @@ extends Part
 ## Places are given in screen coordinates.
 
 var _bits: Array = [] # [place, speed, colour, life, full life]
-var _shards: Array = [] # [texture, source, place, speed]
+var _shards: Array = [] # [texture, corners, place, speed, spin, corners in the texture]
 var _shard_time := 0.0
 var _slash := 0.0
 var _slash_flip := false
@@ -32,20 +32,23 @@ func _draw() -> void:
 	if _slash > 0:
 		var b := _slash_box
 		var down := minf(1, (1 - _slash) / 0.4)
-		for cut: Array in [[0.22, 0.02, Look.WARN], [0.24, 0.02, Color.WHITE], [0.44, 0.02, Look.WARN], [0.46, 0.03, Color.WHITE], [0.68, 0.02, Look.WARN], [0.7, 0.02, Color.WHITE]]:
-			var x0: float = 1 - cut[0] if _slash_flip else cut[0]
-			var lean := 0.2 if _slash_flip else -0.2
-			var a := b.position + Vector2(b.size.x * x0 - lean * 0.5 * b.size.y, 0)
+		var lean := 0.2 if _slash_flip else -0.2
+		for at: float in [0.24, 0.47, 0.7]: # three claw marks, thick in the middle
+			var a := b.position + Vector2(b.size.x * (1 - at if _slash_flip else at) - lean * 0.5 * b.size.y, 0)
 			var far := a + Vector2(lean * b.size.y * down, b.size.y * down)
-			draw_line(a, far, Color(cut[2], minf(1, _slash * 1.8)), cut[1] * b.size.x)
+			var middle := a.lerp(far, 0.45)
+			for part: Array in [[Look.INK, 0.042], [Look.TEXT, 0.024]]:
+				var side := Vector2(part[1] * b.size.x, 0)
+				draw_colored_polygon(PackedVector2Array([a, middle + side, far, middle - side]), Color(part[0], minf(1, _slash * 1.8)))
 	for bit: Array in _bits:
-		var s: float = 8 * maxf(0.3, bit[3] / bit[4])
-		draw_rect(Rect2(bit[0] - Vector2(s, s) / 2, Vector2(s, s)), bit[2])
+		var long: float = 13 * maxf(0.3, bit[3] / bit[4])
+		var way: Vector2 = bit[1].normalized() * long
+		draw_colored_polygon(PackedVector2Array([bit[0] + way, bit[0] + way.orthogonal() * 0.35, bit[0] - way * 0.6, bit[0] - way.orthogonal() * 0.35]), bit[2])
 	for shard: Array in _shards:
 		var t := _shard_time
-		var keep := maxf(1, ceilf(6 * (1 - t / 0.9)))
-		var at: Vector2 = shard[2] + shard[3] * t + Vector2(0, 520 * t * t)
-		draw_texture_rect_region(shard[0], Rect2(at, Vector2(keep, keep) * 2), Rect2(shard[1], Vector2(keep, keep)))
+		var keep := maxf(0.05, 1 - t / 0.9)
+		draw_set_transform(-global_position + shard[2] + shard[3] * t + Vector2(0, 520 * t * t), shard[4] * t, Vector2(keep, keep))
+		draw_colored_polygon(shard[1], Color.WHITE, shard[5], shard[0])
 
 
 func flash(box: Rect2, colour: Color, level: float) -> void:
@@ -68,20 +71,27 @@ func sparks(at: Vector2, colour: Color, count: int, far: float) -> void:
 		_bits.append([at, Vector2.from_angle(randf() * TAU) * randf_range(50, 50 + far) / life, colour if i % 3 else Color.WHITE, life, life])
 
 
-## A dead creature flies apart in blocks of its own pixels.
-func shatter(threat: Threat, alarmed: bool) -> void:
+## A dead creature flies apart like cut paper.
+func shatter(threat: Threat) -> void:
 	if Look.still:
 		return
-	var picture := Look.picture(threat.id + ("-alarm" if alarmed else "-cold"))
-	var w := picture.get_width() / 4
-	var h := picture.get_height()
-	var k := threat.pixel() / 2
-	var corner := threat.global_position + Vector2(threat.size.x / 2 - w * k, threat.size.y - h * 2 * k)
+	var fig := threat.figure()
+	fig.position += threat.global_position
+	var seen := fig.intersection(threat.get_global_rect())
+	var side := maxf(24, seen.size.x / 6)
 	_shard_time = 0
-	for y in range(0, h, 6):
-		for x in range(0, w, 6):
-			var out := Vector2((x - w / 2.0) / w * 340 + randf_range(-90, 90), (y - h / 2.0) / h * 180 - 120 - randf() * 180)
-			_shards.append([picture, Vector2(x, y), corner + Vector2(x, y) * 2 * k, out])
+	for y in ceili(seen.size.y / side):
+		for x in ceili(seen.size.x / side):
+			var corner := seen.position + Vector2(x, y) * side
+			for half: Array in [[Vector2.ZERO, Vector2(1, 0), Vector2(0, 1)], [Vector2(1, 0), Vector2.ONE, Vector2(0, 1)]]:
+				var middle: Vector2 = corner + (half[0] + half[1] + half[2]) / 3 * side
+				var points := PackedVector2Array()
+				var from := PackedVector2Array()
+				for p: Vector2 in half:
+					points.append(corner + p * side - middle)
+					from.append((corner + p * side - fig.position) / fig.size)
+				var out := (middle - seen.get_center()) / seen.size * Vector2(340, 180) + Vector2(randf_range(-90, 90), -120 - randf() * 180)
+				_shards.append([threat.picture(), points, middle, out, randf_range(-9, 9), from])
 
 
 ## A number or word that jumps out, then floats up and away.
@@ -99,15 +109,16 @@ func pop(at: Vector2, words: String, font_size: int, colour := Look.CREAM, hold 
 ## Words centred on a place, kept inside the screen.
 func write(at: Vector2, words: String, font_size: int, colour: Color) -> Label:
 	var label := Look.label(words, font_size, colour)
+	label.add_theme_font_override("font", Look.LOUD)
 	label.add_theme_constant_override("shadow_offset_x", 3)
 	label.add_theme_constant_override("shadow_offset_y", 3)
-	label.add_theme_constant_override("outline_size", 6)
+	label.add_theme_constant_override("outline_size", 10)
 	label.add_theme_color_override("font_outline_color", Look.INK)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(label)
-	label.size = Vector2(maxf(Look.measure(words, font_size), 200), font_size * 1.1)
+	label.size = Vector2(maxf(Look.measure(words, font_size, true), 200), font_size * 1.1)
 	label.pivot_offset = label.size / 2
-	var half := Look.measure(words, font_size) / 2 + 6
+	var half := Look.measure(words, font_size, true) / 2 + 6
 	var x := at.x - global_position.x
 	label.position = Vector2(clampf(x, half, maxf(half, size.x - half)), at.y - global_position.y) - label.size / 2
 	return label
@@ -129,9 +140,9 @@ func say(at: Vector2, title: String, words: String) -> Control:
 	box.size = Vector2(maxf(Look.measure(title, 20), Look.measure(words, 20)) + 20, 46)
 	box.position = Vector2(maxf(4, at.x), at.y) - global_position
 	box.draw.connect(func() -> void:
-		Look.box(box, Rect2(Vector2.ZERO, box.size), Look.INK)
-		Look.text(box, Vector2(10, 13), title, 20, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 0)
-		Look.text(box, Vector2(10, 32), words, 20, Look.GOLD, HORIZONTAL_ALIGNMENT_LEFT, 0))
+		Look.draw_shape(box, Look.cut(Rect2(Vector2.ZERO, box.size)), Look.TEXT, Look.INK, 3, 2)
+		Look.text(box, Vector2(10, 13), title, 20, Look.INK, HORIZONTAL_ALIGNMENT_LEFT, 0)
+		Look.text(box, Vector2(10, 32), words, 20, Look.RED, HORIZONTAL_ALIGNMENT_LEFT, 0))
 	add_child(box)
 	box.scale = Vector2(1.3, 1.3)
 	var t := box.create_tween()
@@ -149,9 +160,7 @@ func banner(at_y: float, title: String, words: String) -> void:
 	bar.position = Vector2(0, at_y - global_position.y - 96)
 	bar.pivot_offset = bar.size / 2
 	bar.draw.connect(func() -> void:
-		bar.draw_rect(Rect2(-Look.BLEED, 0, bar.size.x + Look.BLEED * 2, 96), Color(Look.INK, 0.85))
-		for y: float in [0, 92]:
-			bar.draw_rect(Rect2(-Look.BLEED, y, bar.size.x + Look.BLEED * 2, 4), Look.GREEN)
+		Look.draw_shape(bar, PackedVector2Array([Vector2(-Look.BLEED, 14), Vector2(bar.size.x + Look.BLEED, 0), Vector2(bar.size.x + Look.BLEED, 84), Vector2(-Look.BLEED, 96)]), Look.INK, Look.GREEN, 4)
 		Look.text(bar, Vector2(bar.size.x / 2, 35), title, 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 3)
 		Look.text(bar, Vector2(bar.size.x / 2, 71), words, 26, Look.MINT))
 	add_child(bar)

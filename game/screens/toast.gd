@@ -43,11 +43,10 @@ func add(icon: String, title: String, words: String) -> void:
 func _draw() -> void:
 	if _now.is_empty():
 		return
-	draw_rect(Rect2(-Look.BLEED, 0, size.x + Look.BLEED * 2, size.y), Look.PANEL)
-	draw_rect(Rect2(-Look.BLEED, size.y - 4, size.x + Look.BLEED * 2, 4), Look.GOLD)
+	Look.draw_shape(self, PackedVector2Array([Vector2(-Look.BLEED, 0), Vector2(size.x + Look.BLEED, 0), Vector2(size.x + Look.BLEED, size.y - 7), Vector2(-Look.BLEED, size.y - 1)]), Look.INK, Look.GOLD, 4)
 	var x := 16.0
 	if _now.icon:
-		draw_texture_rect(Look.card_picture(_now.icon), Rect2(12, 13, 40, 32), false)
-		x = 62
-	Look.text(self, Vector2(x, 20), _now.title, 26, Look.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
-	Look.text(self, Vector2(x, 43), _now.words, 19, Look.SOFT, HORIZONTAL_ALIGNMENT_LEFT)
+		draw_texture_rect(Look.card_picture(_now.icon), Rect2(10, 10, 48, 38.4), false)
+		x = 66
+	Look.text(self, Vector2(x, 19), _now.title, 26, Look.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	Look.text(self, Vector2(x, 42), _now.words, 19, Look.SOFT, HORIZONTAL_ALIGNMENT_LEFT)

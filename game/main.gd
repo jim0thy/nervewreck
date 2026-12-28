@@ -81,8 +81,6 @@ func fit(safe: Rect2) -> void:
 	_safe = safe
 	for part: Control in [fight, map, sheet, toast]:
 		part.fit(safe)
-	$Swirl.visible = Look.shape(safe) == Look.PHONE # bigger screens show the ship instead
-	$Crt.material.set_shader_parameter("height", size.y)
 
 
 func _input(event: InputEvent) -> void:

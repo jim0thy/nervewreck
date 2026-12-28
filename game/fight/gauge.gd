@@ -41,7 +41,7 @@ func work() -> void:
 
 ## Where the multiplier is on the screen.
 func middle() -> Vector2:
-	return global_position + Vector2(52, 36)
+	return global_position + Vector2(50, 36)
 
 
 func _process(delta: float) -> void:
@@ -69,12 +69,12 @@ func _draw_back() -> void:
 	if state.is_empty():
 		return
 	var lit := 0.0 if Look.still else _burst
-	_back.draw_rect(Rect2(-bleed.x, 0, size.x + bleed.x + bleed.y, size.y), Look.PANEL.lerp(Look.MOOD[Rules.curve(state.panic)][0], lit * 0.6))
+	_back.draw_rect(Rect2(-bleed.x, 0, size.x + bleed.x + bleed.y, size.y), Look.INK.lerp(Look.MOOD[Rules.curve(state.panic)][0], lit * 0.6))
 	if _points.size() > 1:
 		var line := PackedVector2Array()
 		for i in _points.size():
-			line.append(Vector2(size.x - (_points.size() - i) * 6, size.y * 0.55 - _points[i] * size.y * 0.5).snapped(Vector2(2, 2)))
-		_back.draw_polyline(line, Color(1, 1, 1, 0.28), 2)
+			line.append(Vector2(size.x - (_points.size() - i) * 6, size.y * 0.55 - _points[i] * size.y * 0.5))
+		_back.draw_polyline(line, Color(Look.MOOD[Rules.curve(state.panic)][0], 0.5), 2, true)
 
 
 func _draw() -> void:
@@ -83,13 +83,10 @@ func _draw() -> void:
 	var mood := Rules.curve(state.panic)
 	var hot: Color = Look.MOOD[mood][0]
 	var lit := 0.0 if Look.still else _burst
-	draw_rect(Rect2(-bleed.x, 0, bleed.x + size.x * 2 + Look.BLEED, 4), hot)
-	draw_rect(Rect2(-bleed.x, size.y - 4, size.x + bleed.x + bleed.y, 4), Look.INK)
-
 	var bump: float = 1.0 if Look.still else 1 + (0.02 + state.panic * 0.0016) * maxf(0, 1 - _since_beat / 0.24) + 0.7 * sin(minf(1, _burst * 1.3) * PI)
-	draw_set_transform(Vector2(52, 36), -0.12 * lit, Vector2(bump, bump))
-	Look.box(self, Rect2(-38, -28, 76, 56), Look.RED if mood == 5 else Look.MOOD[mood][1], hot, Color(Look.INK, 0.4), 4, 5)
-	Look.text(self, Vector2.ZERO, "×%d" % Rules.mult(state), 58, Look.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 3)
+	draw_set_transform(Vector2(50, 36), -0.12 * lit, Vector2(bump, bump))
+	Look.draw_shape(self, Look.cut(Rect2(-38, -26, 76, 52), 7), hot, Look.INK, 2)
+	Look.text(self, Vector2(0, 1), "×%d" % Rules.mult(state), 44, Look.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 2.5)
 	draw_set_transform(Vector2.ZERO)
 
 	var top := Rules.limit(state)
@@ -99,37 +96,34 @@ func _draw() -> void:
 		words += " → %d" % top
 	elif then != state.panic:
 		words += " → %d (×%d)" % [then, Rules.mult(view)]
-	Look.text(self, Vector2(102, 20), words, 22, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-	_draw_devices()
+	Look.text(self, Vector2(100, 18), words, 23, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, 0, true)
+	_draw_devices(108 + Look.measure(words, 23, true))
 
-	var bar := Rect2(102, 33, size.x - 116, 18)
+	var bar := Rect2(100, 32, size.x - 114, 20)
 	var k := bar.size.x / top
-	Look.box(self, bar, Look.INK)
+	draw_rect(bar, Look.RAISE)
 	var solid := _shown if then == state.panic else minf(_shown, then)
 	if then != state.panic:
-		draw_rect(Rect2(bar.position.x + 2, bar.position.y + 2, maxf(0, maxf(_shown, then) * k - 4), 14), Color(1, 1, 1, 0.38))
-	var fill := Rect2(bar.position.x + 2, bar.position.y + 2, maxf(0, solid * k - 4), 14)
-	draw_rect(fill, hot)
-	draw_rect(Rect2(fill.position, Vector2(fill.size.x, 4)), hot.lightened(0.45))
-	draw_rect(Rect2(fill.position + Vector2(0, 10), Vector2(fill.size.x, 4)), hot.darkened(0.25))
+		draw_rect(Rect2(bar.position, Vector2(maxf(0, maxf(_shown, then) * k), bar.size.y)), hot.lerp(Look.TEXT, 0.6))
+	draw_rect(Rect2(bar.position, Vector2(maxf(0, solid * k), bar.size.y)), hot)
 	for step: Array in Data.RULES.curve:
 		if step[0] > 0:
 			var x: float = bar.position.x + step[0] * k
-			draw_rect(Rect2(x, bar.position.y, 4, bar.size.y), Look.INK)
-			Look.text(self, Vector2(x, 60), "×%d" % Rules.mult_at(state, step[0]), 19)
+			draw_rect(Rect2(x - 2, bar.position.y, 4, bar.size.y), Look.INK)
+			Look.text(self, Vector2(x, 61), "×%d" % Rules.mult_at(state, step[0]), 18, Look.TEXT if state.panic >= step[0] else Look.STEEL, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
 
 
-func _draw_devices() -> void:
+func _draw_devices(from: float) -> void:
 	var x := size.x - 14
 	for i in range(state.devices.size() - 1, -1, -1):
 		var id: String = state.devices[i]
 		var d := Rules.device_worth(view, id, view.panic)
 		var words := str(d.damage) if d.damage else Words.signed(d.panic if d.panic else d.block)
-		var w := 30 + Look.measure(words, 20) + 6
-		if x - w < 200: # no room for more
-			Look.text(self, Vector2(x, 20), "+%d" % (i + 1), 20, Look.SOFT, HORIZONTAL_ALIGNMENT_RIGHT)
+		var w := 36 + Look.measure(words, 20, true) + 6
+		if x - w < from + (30 if i else 0): # no room for more
+			Look.text(self, Vector2(x, 17), "+%d" % (i + 1), 20, Look.SOFT, HORIZONTAL_ALIGNMENT_RIGHT, 0, true)
 			return
-		Look.box(self, Rect2(x - w, 7, w, 25), Look.BROWN.lerp(Color.WHITE, _acted))
-		draw_texture_rect(Look.card_picture(id), Rect2(x - w - 5, 4, 40, 32), false)
-		Look.text(self, Vector2(x - w + 30, 20), words, 20, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-		x -= w + 3
+		Look.draw_shape(self, Look.cut(Rect2(x - w, 5, w, 24)), Look.CREW.Engineer[0].lerp(Color.WHITE, _acted))
+		draw_texture_rect(Look.card_picture(id), Rect2(x - w - 1, 4, 32.5, 26), false)
+		Look.text(self, Vector2(x - w + 34, 17), words, 20, Look.INK, HORIZONTAL_ALIGNMENT_LEFT, 0, true)
+		x -= w + 4

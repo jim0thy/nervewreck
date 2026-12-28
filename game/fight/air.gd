@@ -28,25 +28,20 @@ func _draw() -> void:
 	var tanks := maxi(Data.RULES.oxygen, _s.oxygen)
 	var fade := 0.45 if _dim else 1.0
 	for i in tanks:
-		var tank := Rect2(i * 20, y - 14, 16, 28)
-		if i < _s.oxygen:
-			Look.box(self, tank, Color(Look.INK, fade))
-			draw_rect(Rect2(tank.position + Vector2(2, 2), Vector2(12, 24)), Color(Look.AIR, fade))
-			draw_rect(Rect2(tank.position + Vector2(2, 3), Vector2(3, 22)), Color(Color("c2f8ff"), fade))
-			draw_rect(Rect2(tank.position + Vector2(11, 3), Vector2(3, 22)), Color(Look.AIR_DARK, fade))
-		else:
-			Look.outline(self, tank, Color(Look.AIR_DARK, fade), Look.INK)
+		var full: bool = i < _s.oxygen
+		Look.rounded(self, Rect2(i * 20 + 1, y - 13, 17, 30), Color(Look.INK, fade), Look.NONE, 0, 5)
+		Look.rounded(self, Rect2(i * 20, y - 15, 17, 30), Color(Look.AIR_LIGHT if full else Look.RAISE, fade), Color(Look.INK, fade), 3, 5)
+		if full:
+			draw_rect(Rect2(i * 20 + 5, y - 10, 2.5, 18), Color(1, 1, 1, 0.8 * fade))
 	var words := "%d oxygen" % _s.oxygen if tanks < 4 else str(_s.oxygen)
-	Look.text(self, Vector2(tanks * 20 + 2, y), words, 21, Color(Look.TEXT, fade), HORIZONTAL_ALIGNMENT_LEFT)
+	Look.text(self, Vector2(tanks * 20 + 4, y), words, 20, Color(Look.TEXT, fade), HORIZONTAL_ALIGNMENT_LEFT)
 	for i: int in _s.started.size():
 		var who: String = _s.started[i]
 		var c: Array = Look.CREW[who]
 		var pip := Rect2(size.x - 48 + i * 16, y - 13, 13, 26)
 		if not who in _s.crew:
-			Look.outline(self, pip, Color(Look.DIM, 0.4), Look.INK)
-		elif who in _s.acted:
-			Look.box(self, pip, c[0].lightened(0.3) if _s.teamed else c[0], c[2])
-		elif who in _view.acted and Look.blink(500, 250):
-			Look.box(self, pip, c[0])
+			Look.draw_shape(self, Look.cut(pip), Color(Look.INK, 0.5), Look.INK, 2)
+		elif who in _s.acted or (who in _view.acted and Look.blink(500, 250)):
+			Look.draw_shape(self, Look.cut(pip), c[0].lightened(0.3) if _s.teamed else c[0], Look.INK, 2.6)
 		else:
-			Look.outline(self, pip, c[0], Look.INK)
+			Look.draw_shape(self, Look.cut(pip), Look.INK, c[0], 2)

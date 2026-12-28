@@ -6,8 +6,7 @@ signal over ## the room is finished
 signal menu_pressed
 
 const SCENE_HEAD := 40.0 ## the strip with the relics and the menu button
-## By multiplier: how red the corridor and the crew are lit, and how strongly the cards burn.
-const RED := {1: 0.0, 2: 0.12, 3: 0.5, 5: 0.95}
+## By multiplier: how red the panels are, and how strongly the cards burn.
 const ALARM := {1: 0.0, 2: 0.0, 3: 0.5, 5: 1.0}
 const FIRE := {1: 0.0, 2: 0.0, 3: 0.55, 5: 1.0}
 const JOLT := [0.0, -1.0, 0.8, -0.5, 0.25, 0.0]
@@ -21,12 +20,13 @@ var _jolt := 0.0
 var _jolt_power := 0.0
 var _intro := false
 var _shape := Look.PHONE
+var _safe := Rect2()
+var _reach := 1.0
 
 @onready var column: Control = $Column
 @onready var scene: Control = $Column/Scene
 @onready var stage: Control = $Stage
-@onready var row: HBoxContainer = $Column/Scene/Threats
-@onready var tunnel: ColorRect = $Column/Scene/Tunnel
+@onready var row: Control = $Column/Scene/Threats
 @onready var crew: Control = $Column/Scene/Crew
 @onready var intel: Control = $Column/Scene/Intel
 @onready var relics: HBoxContainer = $Column/Scene/Head/Relics
@@ -62,25 +62,30 @@ func _ready() -> void:
 			menu_pressed.emit())
 	resized.connect(_layout)
 	table.resized.connect(_fill_table)
-	scene.resized.connect(_place_stage)
+	scene.resized.connect(_layout)
+	var menu: Button = $Column/Scene/Head/Menu
+	for look: String in ["normal", "hover", "pressed"]: # the paper is pale, so it needs a plate
+		var style := Cut.new()
+		style.fill = Look.INK
+		style.shadow = 0
+		menu.add_theme_stylebox_override(look, style)
+	menu.add_theme_font_override("font", Look.LOUD)
 	resized.connect(intel.close) # its lines are as wide as the screen was
 
 
 ## Lays the fight out for a screen. safe is the part of it that nothing covers.
 func fit(safe: Rect2) -> void:
 	_shape = Look.shape(safe)
+	_safe = safe
 	var wide := _shape == Look.WIDE
 	var above := safe.position.y
 	var left := safe.position.x
 	var right := safe.end.x - size.x
-	for part: Control in [$Column/Scene/Head, crew, intel, effects]:
+	for part: Control in [$Column/Scene/Head, intel, effects]:
 		part.offset_left = left
 		part.offset_right = right
-	row.offset_left = left + 6
-	row.offset_right = right - 6
 	$Column/Scene/Head.offset_top = above
 	$Column/Scene/Head.offset_bottom = above + 48
-	row.offset_top = above + SCENE_HEAD
 	$Column/Below.add_theme_constant_override("margin_left", int(left))
 	$Column/Below.add_theme_constant_override("margin_right", int(-right))
 
@@ -92,13 +97,14 @@ func fit(safe: Rect2) -> void:
 	vitals.bleed = Vector2(0 if wide else Look.BLEED, Look.BLEED)
 	for bar: Control in [gauge, vitals]:
 		bar.size_flags_horizontal = SIZE_EXPAND_FILL
-	info.custom_minimum_size.x = 360 if wide else 0
-	footer.custom_minimum_size.x = 240 if wide else 0
+	info.custom_minimum_size.x = 232 if wide else 0
+	for line: Label in [top, sub]:
+		line.custom_minimum_size.x = 200 if wide else 300
+	footer.custom_minimum_size.x = 214 if wide else 0
 	table.size_flags_horizontal = SIZE_EXPAND_FILL
 	air.custom_minimum_size.y = 60 if wide else 0
 	end.custom_minimum_size.y = 80 if wide else 52
 	hand.widest = 82.0 if _shape == Look.PHONE else 100.0
-	crew.zoom = 1.5 if wide else 1.0
 	var zoom := 1.3 if wide else 1.0
 	table.custom_minimum_size.y = 174 * zoom
 	fire.scale = Vector2(zoom, zoom)
@@ -127,15 +133,30 @@ func set_intro(on: bool) -> void:
 	_layout()
 
 
+## Lays the panels out in the scene: the threats in a strip, and the crew in one under it,
+## or beside it on a wide screen.
 func _layout() -> void:
-	row.offset_bottom = -90.0 if _intro else -44 + minf(24, row.offset_top - SCENE_HEAD)
-	var room := size.x + row.offset_right - row.offset_left
-	var wide := _shape == Look.WIDE
-	for t in threats:
-		t.biggest = 3.0 if wide else 2.0
-		t.custom_minimum_size.x = (420.0 if wide else 250.0) if threats.size() == 1 else minf([158, 190, 330][_shape], room / threats.size())
 	_place_column()
-	_place_stage()
+	stage.size = scene.size
+	var area := Rect2(_safe.position.x + 8, 0, minf(_safe.size.x, size.x) - 16, scene.size.y - 8)
+	var top := _safe.position.y + (12.0 if _intro else SCENE_HEAD + 14)
+	area.position.y = top
+	area.size.y -= top
+	if area.size.x < 50 or area.size.y < 50:
+		return
+	var foes := area
+	crew.visible = not _intro
+	if not _intro and _shape == Look.WIDE:
+		foes.size.x -= 170 + Page.GAP * 2
+		crew.lay(Rect2(foes.end.x + Page.GAP * 2, area.position.y, 170, area.size.y), true)
+	elif not _intro:
+		var tall := clampf(area.size.y * 0.21, 44, 130)
+		foes.size.y -= tall + Page.GAP
+		crew.lay(Rect2(area.position.x, foes.end.y + Page.GAP, area.size.x, tall), false)
+	if threats:
+		var panels := Page.strip(foes, threats.map(func(t: Threat) -> float: return Page.weight(t.id)), stage.setting == "nest")
+		for i in threats.size():
+			threats[i].lay(panels[i], foes)
 
 
 ## Follows the shaking stage. On the first screen it leaves room for the words.
@@ -143,13 +164,7 @@ func _place_column() -> void:
 	column.offset_left = stage.position.x
 	column.offset_right = stage.position.x
 	column.offset_top = stage.position.y
-	column.offset_bottom = stage.position.y - (size.y * 0.34 if _intro else 0.0)
-
-
-## The corridor sits behind the threats, or behind everything on a bigger screen.
-func _place_stage() -> void:
-	stage.size = scene.size if _shape == Look.PHONE else size
-	stage.floor_at = scene.size.y
+	column.offset_bottom = stage.position.y - (size.y * [0.68, 0.5, 0.46][_shape] if _intro else 0.0)
 
 
 func can_act() -> bool:
@@ -196,9 +211,13 @@ func _place_threats() -> void:
 	for t in threats:
 		t.queue_free()
 	threats.clear()
+	stage.setting = Page.setting(state)
 	for i: int in state.threats.size():
 		var t := Threat.new(state.threats[i].id, i)
 		t.tapped.connect(_tap_threat.bind(i))
+		t.setting = stage.setting
+		t.hazard = Rules.room(state).get("hazard", "")
+		t.bare = _intro
 		row.add_child(t)
 		threats.append(t)
 	_layout()
@@ -212,6 +231,8 @@ func _place_relics() -> void:
 		var icon := TextureRect.new()
 		icon.name = id
 		icon.texture = Look.card_picture(id)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.custom_minimum_size = Vector2(42.5, 34)
 		icon.mouse_filter = MOUSE_FILTER_IGNORE
 		relics.add_child(icon)
 
@@ -257,14 +278,11 @@ func _process(delta: float) -> void:
 		return
 	# The mood of the room follows panic alone, whatever relics do to the multiplier.
 	var mood := Rules.curve(state.panic)
-	stage.red = move_toward(stage.red, RED[mood], delta * 1.6)
 	crew.alarm = move_toward(crew.alarm, ALARM[mood], delta * 1.6)
-	for t in threats:
-		t.set_alarm(crew.alarm)
 	_pulse = move_toward(_pulse, 0, delta * 3)
-	stage.pulse = _pulse if state.panic >= 65 else 0.0
-	var reach: float = tunnel.material.get_shader_parameter("reach")
-	tunnel.material.set_shader_parameter("reach", lerpf(reach, 1.25 - state.panic * 0.0042, 1 - exp(-delta * 4)))
+	_reach = lerpf(_reach, 1.1 - state.panic * 0.0035, 1 - exp(-delta * 4))
+	for t in threats:
+		t.set_mood(crew.alarm, _reach - (_pulse * 0.08 if state.panic >= 65 else 0.0))
 	hand.enabled = can_act()
 	fire.want = FIRE[mood] if state.status == "play" and state.hand else 0.0
 	_jolt = move_toward(_jolt, 0, delta)

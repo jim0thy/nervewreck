@@ -242,7 +242,7 @@ func _show_wounds(step: Dictionary, before: Dictionary) -> int:
 		Sounds.play("die")
 		Sounds.play("shatter")
 		Sounds.buzz(220, 0.9)
-		effects.shatter(threat, Rules.curve(now.panic) == 5)
+		effects.shatter(threat)
 		if full > lost + soaked:
 			effects.pop(at + Vector2(0, 58), "Overkill +%d" % (full - lost - soaked), 27, Look.WARN)
 	return biggest

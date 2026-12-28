@@ -61,40 +61,39 @@ func _draw() -> void:
 	var box := Rect2(Vector2.ZERO, area)
 	draw_set_transform(Vector2.ZERO, 0, Vector2(zoom, zoom))
 	if down:
-		Look.box(self, box, Look.TEXT)
-		Look.box(self, box.grow(-3), Look.PANEL)
-		for y in range(0, int(area.y) - 14, 8):
-			for x in range(0 if y % 16 else 8, int(area.x) - 14, 16):
-				draw_rect(Rect2(7 + x, 7 + y, 8, 8).intersection(box.grow(-7)), Look.RAISE)
+		Look.rounded(self, box, Look.TEXT, Look.INK, 2, 7)
+		draw_rect(box.grow(-6), Look.EMBER)
+		draw_texture_rect(Look.picture("rays"), Rect2(box.get_center() - Vector2(size.x, size.x) / 2, Vector2(size.x, size.x)).intersection(box.grow(-6)), false)
+		draw_rect(box.grow(-6), Look.INK, false, 2.6, true)
+		Look.inked(self, box.get_center(), "?", 60, Look.GOLD, 8)
 		return
 	var middle := area.x / 2
 	if look.has("role"):
-		Look.card(self, box, look.crew, 117, Look.TEXT if on else Look.LINE)
-		draw_texture_rect(Look.picture(look.crew + "-front"), Rect2(middle - 64, 1, 128, 120), false)
-		Look.text(self, Vector2(middle, 136), look.name, 30)
-		_lines(look.role, 18, 155, 16, Look.CREW[look.crew][2])
+		Look.card(self, box, look.crew, 114, Look.GOLD if on else Look.TEXT, 2.0 if on else 0.0)
+		draw_texture_rect_region(Look.picture(look.crew), Rect2(middle - 62, 9, 124, 102), Rect2(0, 0, 448, 368))
+		Look.text(self, Vector2(middle, 130), look.name, 28, Look.INK)
+		_lines(look.role, 15, 151, 14, Look.INK)
 		return
 	if on:
 		draw_set_transform(Vector2(0, -8), -0.026, Vector2(zoom, zoom))
-	Look.card(self, box, look.crew, 82, Look.GOLD if on or look.rare else Look.TEXT, 3.0 if on else 0.0, look.rare)
-	draw_texture_rect(Look.card_picture(look.icon), Rect2(middle - 40, 12, 80, 64), false)
-	var lines := Look.wrap(look.name, 25, area.x - 10)
+	Look.card(self, box, look.crew, 84, Look.GOLD if on or look.rare else Look.TEXT, 3.0 if on else 0.0, look.rare)
+	draw_texture_rect(Look.card_picture(look.icon), Rect2(middle - 42, 11, 84, 67), false)
+	var lines := Look.wrap(look.name, 24, area.x - 10)
 	for i in lines.size():
-		Look.text(self, Vector2(middle, 106 + (i - (lines.size() - 1) / 2.0) * 21), lines[i], 25)
-	var edge: Color = Look.CREW[look.crew][2]
+		Look.text(self, Vector2(middle, 107 + (i - (lines.size() - 1) / 2.0) * 23), lines[i], 24, Look.INK)
 	if look.from:
-		draw_texture_rect(Look.card_picture(look.from[0]), Rect2(middle - 46, 126, 40, 32), false)
-		draw_texture_rect(Look.card_picture(look.from[1]), Rect2(middle + 6, 126, 40, 32), false)
-		Look.text(self, Vector2(middle, 143), "+", 20, edge)
+		draw_texture_rect(Look.card_picture(look.from[0]), Rect2(middle - 46, 131, 40, 32), false)
+		draw_texture_rect(Look.card_picture(look.from[1]), Rect2(middle + 6, 131, 40, 32), false)
+		Look.text(self, Vector2(middle, 147), "+", 22, Look.INK, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
 	else:
-		Look.text(self, Vector2(middle, 144), look.tag, 20, edge)
+		_lines(look.tag, 18, 147, 16, Look.CREW[look.crew][1])
 	if glare > 0:
 		draw_rect(box.grow(-2), Color(1, 1, 1, glare))
 
 
 func _lines(words: String, font_size: int, y: float, gap: float, colour: Color) -> void:
 	for line in Look.wrap(words, font_size, size.x / zoom - 14):
-		Look.text(self, Vector2(size.x / zoom / 2, y), line, font_size, colour)
+		Look.text(self, Vector2(size.x / zoom / 2, y), line, font_size, colour, HORIZONTAL_ALIGNMENT_CENTER, 0)
 		y += gap
 
 

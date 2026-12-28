@@ -36,6 +36,8 @@ A piece of the screen that extends `Part` draws itself again only when something
 
 To change a number, change it in `rules/data.gd`. A new card, relic or rest also needs a picture, `art/card-<id>.png`.
 
+The look is an ink comic. Every picture is drawn in code: `python3 art-source/make.py`, from the top of the repository, writes them all into `art/`. Threats are in `threats.py`, crew in `crew.py`, cards and symbols in `cards.py`, and rooms and decks in `scenes.py`. `fight/page.gd` cuts a fight into slanted panels, and gives each kind of room its setting, paper and colours. Lettering is Bangers for names and numbers, and Barlow Condensed for sentences, both under the SIL Open Font Licence in `fonts/`.
+
 ## Checks
 
     godot --headless --path game -s tests/rules.gd

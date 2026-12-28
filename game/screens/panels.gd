@@ -37,7 +37,7 @@ func board() -> void:
 	grid.set_meta("wide", 4)
 	grid.add_theme_constant_override("h_separation", 9)
 	grid.add_theme_constant_override("v_separation", 9)
-	var levels := _row(6)
+	var levels := _row(3)
 	var about := Look.label("", 19, Look.SOFT)
 	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var refresh := func() -> void:
@@ -64,7 +64,7 @@ func board() -> void:
 		var b := Look.button(Data.LEVELS[i].name, "go")
 		b.custom_minimum_size.y = 44
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 21)
+		b.add_theme_font_size_override("font_size", 17)
 		b.pressed.connect(func() -> void:
 			main.level = i + 1
 			_tick()
@@ -79,9 +79,7 @@ func board() -> void:
 func _paint_level(b: Button, on: bool) -> void:
 	for look: String in ["normal", "hover", "pressed"]:
 		var style: Cut = b.get_theme_stylebox(look)
-		style.fill = Look.RED if on else Look.RAISE
-		style.top = Look.WARN if on else Look.NONE
-		style.bottom = Look.BLOOD if on else Look.DARK
+		style.fill = Look.RED if on else Look.DIM
 	b.queue_redraw()
 
 
@@ -193,6 +191,8 @@ func _line(id: String, got: bool, title: String, words: String) -> Control:
 	var row := _row(12)
 	var icon := TextureRect.new()
 	icon.texture = Look.card_picture(id)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.custom_minimum_size = Vector2(50, 40)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not got:
@@ -206,7 +206,7 @@ func _line(id: String, got: bool, title: String, words: String) -> Control:
 
 
 func _headed(title: String, words: String, font_size: int) -> String:
-	return "[font_size=%d][color=#e4f6ee]%s[/color][/font_size]\n%s" % [font_size, title, words]
+	return "[font_size=%d][color=#fffaf0]%s[/color][/font_size]\n%s" % [font_size, title, words]
 
 
 ## The end of a run, won or lost.
