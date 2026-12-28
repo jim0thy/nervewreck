@@ -63,7 +63,7 @@ func _ready() -> void:
 		row.add_sibling(part)
 	hand.picked.connect(_pick)
 	hand.aimed.connect(_aim)
-	hand.played.connect(func(i: int) -> void: _run(Rules.play(state, i)))
+	hand.played.connect(func(i: int) -> void: _run(Rules.play(state, i), state.hand[i]))
 	end.custom_minimum_size.x = 160
 	end.pressed.connect(func() -> void:
 		if can_act():
@@ -205,10 +205,10 @@ func _let_go() -> void:
 	intel.close()
 
 
-func _run(steps: Array) -> void:
+func _run(steps: Array, card := "") -> void:
 	if steps:
 		_let_go()
-		playback.run(steps)
+		playback.run(steps, card)
 
 
 # What the player sees
@@ -433,7 +433,7 @@ func _tap_threat(i: int) -> void:
 		return
 	state.target = i
 	if _single():
-		_run(Rules.play(state, hand.pick))
+		_run(Rules.play(state, hand.pick), state.hand[hand.pick])
 		return
 	moved.emit()
 	view()

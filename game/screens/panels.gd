@@ -459,18 +459,18 @@ func menu() -> void:
 	_open("Paused", owned, buttons)
 
 
-## back is where its last button goes.
+## back opens the panel this one was opened from.
 func settings(back: Callable) -> void:
-	_open("Settings", [], [
-		["Turn sound on" if Sounds.muted else "Turn sound off", _switch.bind("muted", back)],
-		["Turn vibration off" if Sounds.vibrate else "Turn vibration on", _switch.bind("vibrate", back)],
-		["Back", back]])
-
-
-func _switch(setting: String, back: Callable) -> void:
-	Sounds.set(setting, not Sounds.get(setting))
-	main.save()
-	settings(back)
+	var switch := func(what: Node, setting: String) -> void:
+		what.set(setting, not what.get(setting))
+		main.save()
+		settings(back)
+	_open("Settings", [Look.prose("With the music off, the heartbeat still follows your panic.")], [
+		["Turn music on" if Music.muted else "Turn music off", switch.bind(Music, "muted")],
+		["Turn all sound on" if Sounds.muted else "Turn all sound off", switch.bind(Sounds, "muted")],
+		["Turn vibration off" if Sounds.vibrate else "Turn vibration on", switch.bind(Sounds, "vibrate")],
+		["Back", back],
+	])
 
 
 func shop() -> void:

@@ -9,7 +9,7 @@ const SHOTS := [
 	["crew", 3.2, "Three of you go in."],
 	["eyes", 3.8, "Something is still aboard."],
 ]
-const FEAR := {"ship": 10, "crew": 26, "eyes": 38, "": 18} ## how hard the heart beats in each. 40 would bring the music in
+const FEAR := {"ship": 10, "crew": 26, "eyes": 55, "": 18} ## how hard the heart beats in each
 const NIGHT := Color("1c3f4a")
 const ALARM := Color("a8283a")
 const CREAM := Color("fffaf0")

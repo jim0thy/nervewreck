@@ -12,6 +12,7 @@ boot_splash/show_image=false
 
 [autoload]
 
+Music="*res://music.gd"
 Sounds="*res://sounds.gd"
 GodotIapPlugin="*res://addons/godot-iap/godot_iap.gd"
 
