@@ -79,9 +79,16 @@
     const mood = RULES.curve.find(([at]) => s.panic >= at)[1];
     document.body.dataset.m = mood;
     document.body.classList.toggle('busy', busy);
-    $('health').textContent = `Health ${s.health}`;
-    $('healthbar').firstElementChild.style.width = 100 * s.health / RULES.health + '%';
-    $('block').textContent = s.block ? `Block ${s.block}` : '';
+    // Health: what is safe, then what the threats' next moves (or a healing card being looked at) would change.
+    const ahead = s.status === 'play' && !busy, cast = ahead && view.status === 'play' ? Engine.forecast(view) : null;
+    const loss = cast ? cast.damage : 0, healed = ahead ? Math.max(0, view.health - s.health) : 0, safe = Math.max(0, view.health - loss);
+    const [threatened, solid] = $('healthbar').children, wide = n => `calc((100% - 6px) * ${n / RULES.health})`;
+    $('health').textContent = s.health;
+    threatened.style.width = wide(ahead ? Math.max(view.health, s.health) : s.health);
+    solid.style.width = wide(ahead ? Math.min(safe, s.health) : s.health);
+    $('healthbar').className = safe < RULES.health * .35 ? 'right' : ''; // keep the word off the stripes
+    $('next').innerHTML = [healed ? `+${healed} now` : '', cast && cast.dead ? '<b>Kills you</b>' : loss ? `−${loss} next` : '', !healed && s.block ? `Block ${s.block}` : ''].filter(Boolean).map(t => `<span>${t}</span>`).join('');
+    $('vitals').className = cast && cast.dead ? 'dying' : s.health <= RULES.health * .3 ? 'low' : '';
     $('oxygen').innerHTML = Array.from({ length: RULES.oxygen }, (_, i) => `<i class="${i < s.oxygen ? 'full' : ''}"></i>`).join('') + ` ${s.oxygen} oxygen`;
     $('red').style.opacity = [0, 0, .12, .5, 0, .95][mood];
     if (!still) $('tunnel').style.transform = `scale(${1.25 - s.panic * 0.0042})`;
@@ -165,7 +172,7 @@
       const b = bodies[step.by], hurt = before.health - now.health;
       Sound.play(before.threats[step.by].id);
       if (!still) b.children[3].animate([{ scale: '1' }, { scale: step.kind === 'hurt' ? '1.45' : '1.12', offset: .35 }, { scale: '1' }], { duration: 520, easing: 'ease-out' });
-      if (hurt > 0) { flash(getComputedStyle(document.documentElement).getPropertyValue('--red'), .7); jolt(Math.min(1, hurt / 20)); pop($('healthbar'), '−' + hurt, 34); }
+      if (hurt > 0) { flash(getComputedStyle(document.documentElement).getPropertyValue('--red'), .7); jolt(Math.min(1, hurt / 20)); pop($('vitals'), '−' + hurt, 46); if (!still) $('vitals').animate([{ background: '#e4f6ee' }, { background: '#142029' }], { duration: 500, easing: 'steps(5)' }); }
     }
   }
 
@@ -324,7 +331,7 @@
     }));
     $('plan').innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>${rooms.join('')}`;
     $('where').textContent = LEVELS[(s.level || 1) - 1].name;
-    $('condition').textContent = `Health ${s.health}, panic starts at ${s.next ?? s.base}`;
+    $('condition').innerHTML = `<span class="well">Health ${s.health}</span>, panic starts at ${s.next ?? s.base}`;
     $('room').innerHTML = `<b>${s.at ? 'Where next?' : 'Pick a way in'}</b>${s.crew.join(', ')}. ${s.cards.length} cards.`;
     $('enter').disabled = true; $('enter').textContent = 'Choose a room';
   }
