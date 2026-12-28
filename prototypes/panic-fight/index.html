@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panic fight prototype</title>
+<meta name="claude:search" content="A playable prototype of a sci-fi horror card battler for a phone held in one hand. The player swipes cards up to fight dark creatures through four rooms of a ship, picks a relic or a welded card after each, while a panic meter multiplies damage and breaks a crew member at 100. The corridor turns from pale green fog to red, the heartbeat quickens and the dark closes in as panic climbs. Also: deck-builder, roguelike card game, Slay the Spire style combat test.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game">
+  <section id="scene" aria-label="Corridor">
+    <div id="corridor"></div>
+    <div id="red"></div>
+    <div id="threats"></div>
+    <div id="tunnel"></div>
+    <div id="crew"><div id="Marine"></div><div id="Medic"></div></div>
+    <div id="flash"></div>
+    <header><span id="healthbar"><i></i><b id="health"></b></span><span id="block"></span><span id="relics"></span><button id="menu">Menu</button></header>
+  </section>
+  <section id="gauge" aria-label="Panic">
+    <canvas id="trace" aria-hidden="true"></canvas>
+    <div id="mult"></div>
+    <div id="right"><div id="panic"></div><div id="bar"></div><div id="ticks"></div></div>
+  </section>
+  <div id="info" aria-live="polite"><b></b><span></span></div>
+  <section id="hand" aria-label="Hand"></section>
+  <footer><span id="oxygen"></span><button id="end">End turn</button></footer>
+</main>
+<div id="gone" hidden><p></p></div>
+<div id="sheet" hidden><div role="dialog" aria-modal="true"></div></div>
+<script src="engine.js"></script>
+<script src="art.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[sub_resource type="Shader" id="1"]
+code = "shader_type canvas_item;
+// A prize that isn't earned yet shows only its shape.
+void fragment() {
+	COLOR.rgb = vec3(0.35);
+}
+"
+
+[resource]
+shader = SubResource("1")

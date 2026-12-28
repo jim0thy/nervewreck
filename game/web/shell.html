@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nervewreck</title>
+<meta name="claude:search" content="Nervewreck, a sci-fi horror roguelike card game to play on a phone. Fear makes you stronger, until it breaks you. Pick three of four crew, fight up through the ship, weld cards, take relics and reach the Captain. Drawn like an ink comic, portrait, one-handed.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a10; color: #cfc8da; font: 18px/1.4 ui-monospace, Menlo, monospace; touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+canvas { display: block; width: 100%; height: 100%; outline: none; }
+#wait { position: fixed; inset: 0; display: grid; place-content: center; gap: 16px; padding: 24px; text-align: center; background: #0b0a10; }
+#wait b { font-size: 34px; color: #ffd02e; }
+#track { width: min(260px, 70vw); height: 16px; margin: auto; background: #2c2834; }
+#fill { width: 0; height: 100%; background: linear-gradient(90deg, #2fa3b0, #f0a828, #ff7a2a, #ff3b22) 0 0 / min(260px, 70vw) 100%; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="-1">This game needs a browser with canvas.</canvas>
+<div id="wait"><b>Nervewreck</b><div id="track"><div id="fill"></div></div><span id="say">Coming aboard</span></div>
+$GODOT_HEAD_INCLUDE
+<script src="$GODOT_URL"></script>
+<script src="pack.js"></script>
+<script>
+{
+  const config = $GODOT_CONFIG;
+  const wait = document.getElementById('wait'), fill = document.getElementById('fill'), say = document.getElementById('say');
+  const stop = why => { say.textContent = 'It could not start: ' + why; };
+  // The pictures, sounds and rules arrive as a script, because a page here can't serve Godot's own .pck files.
+  const real = window.fetch.bind(window);
+  window.fetch = (what, ...rest) => {
+    if (!String(what.url || what).split('?')[0].endsWith('.pck')) return real(what, ...rest);
+    return Promise.resolve(new Response(Uint8Array.from(atob(window.PACK), c => c.charCodeAt(0))));
+  };
+  const missing = Engine.getMissingFeatures({ threads: false });
+  if (missing.length) stop(missing.join(', '));
+  else new Engine(config).startGame({
+    onProgress(now, all) { fill.style.width = Math.min(100, all ? now / all * 100 : now / 34e4) + '%'; },
+  }).then(() => wait.remove(), error => stop(error.message || error));
+}
+</script>
+</body>
+</html>
