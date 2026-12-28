@@ -258,7 +258,8 @@ func _draw_caption() -> void:
 		var box := Rect2(_safe.position.x + 18 - (1 - in_) * 40, _safe.position.y + 30, Look.measure(words, big, true) + 34, 46)
 		Look.draw_shape(self, Look.cut(box, 6), Look.GOLD, Look.INK, 3.6, 4)
 		Look.text(self, box.get_center(), words, big, Look.INK, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
-	Look.text(self, Vector2(_safe.end.x - 18, size.y - maxf(26, size.y - _safe.end.y + 14)), "Tap to skip", 17, Look.TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+	# Under the caption, because the crew fill the foot of the screen.
+	Look.text(self, _safe.position + Vector2(24, 96), "Tap to skip", 17, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _draw_title() -> void:
