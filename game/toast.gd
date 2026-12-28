@@ -1,0 +1,41 @@
+extends Control
+## A strip over any screen: something earned, or a record beaten.
+
+var sounds: Node
+var place := Callable() ## gives the y of the strip's bottom edge, or 0 for the top of the screen
+var above := 0.0
+var _queue: Array = []
+var _now := {}
+
+
+func add(icon: String, title: String, words: String) -> void:
+	_queue.append({"icon": icon, "title": title, "words": words})
+	if _queue.size() > 1:
+		return
+	while _queue:
+		_now = _queue[0]
+		size.y = 62
+		var bottom: float = place.call()
+		position.y = bottom - size.y if bottom else above
+		show()
+		queue_redraw()
+		sounds.play("unlock")
+		sounds.buzz(80, 0.5)
+		scale.y = 1.0 if Look.still else 0.0
+		create_tween().tween_property(self, "scale:y", 1.0, 0.22)
+		await get_tree().create_timer(2.6).timeout
+		hide()
+		_queue.pop_front()
+
+
+func _draw() -> void:
+	if _now.is_empty():
+		return
+	draw_rect(Rect2(Vector2.ZERO, size), Look.PANEL)
+	draw_rect(Rect2(0, size.y - 4, size.x, 4), Look.GOLD)
+	var x := 16.0
+	if _now.icon:
+		draw_texture_rect(Look.card_picture(_now.icon), Rect2(12, 13, 40, 32), false)
+		x = 62
+	Look.text(self, Vector2(x, 20), _now.title, 26, Look.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	Look.text(self, Vector2(x, 43), _now.words, 19, Look.SOFT, HORIZONTAL_ALIGNMENT_LEFT)

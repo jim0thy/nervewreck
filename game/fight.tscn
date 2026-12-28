@@ -1,0 +1,201 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://fight.gd" id="fight"]
+[ext_resource type="Script" path="res://stage.gd" id="stage"]
+[ext_resource type="Script" path="res://crew.gd" id="crew"]
+[ext_resource type="Script" path="res://intel.gd" id="intel"]
+[ext_resource type="Script" path="res://gauge.gd" id="gauge"]
+[ext_resource type="Script" path="res://vitals.gd" id="vitals"]
+[ext_resource type="Script" path="res://hand.gd" id="hand"]
+[ext_resource type="Script" path="res://fire.gd" id="fire"]
+[ext_resource type="Script" path="res://air.gd" id="air"]
+[ext_resource type="Script" path="res://effects.gd" id="effects"]
+[ext_resource type="Shader" path="res://shaders/tunnel.gdshader" id="tunnel_shader"]
+
+[sub_resource type="ShaderMaterial" id="tunnel_mat"]
+shader = ExtResource("tunnel_shader")
+shader_parameter/reach = 1.1
+
+[node name="Fight" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("fight")
+
+[node name="Column" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/separation = 0
+mouse_filter = 2
+
+[node name="Scene" type="Control" parent="Column"]
+clip_contents = true
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Stage" type="Control" parent="Column/Scene"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("stage")
+
+[node name="Threats" type="HBoxContainer" parent="Column/Scene"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = 40.0
+offset_right = -6.0
+offset_bottom = -44.0
+mouse_filter = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="Tunnel" type="ColorRect" parent="Column/Scene"]
+material = SubResource("tunnel_mat")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Crew" type="Control" parent="Column/Scene"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("crew")
+
+[node name="Intel" type="Control" parent="Column/Scene"]
+visible = false
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -150.0
+mouse_filter = 2
+script = ExtResource("intel")
+
+[node name="Head" type="Control" parent="Column/Scene"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 48.0
+mouse_filter = 2
+
+[node name="Relics" type="HBoxContainer" parent="Column/Scene/Head"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 300.0
+offset_bottom = 40.0
+mouse_filter = 2
+theme_override_constants/separation = -6
+
+[node name="Menu" type="Button" parent="Column/Scene/Head"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -74.0
+offset_top = 2.0
+offset_right = -14.0
+offset_bottom = 46.0
+theme_override_font_sizes/font_size = 22
+text = "Menu"
+alignment = 2
+
+[node name="Gauge" type="Control" parent="Column"]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("gauge")
+
+[node name="Vitals" type="Control" parent="Column"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("vitals")
+
+[node name="Info" type="MarginContainer" parent="Column"]
+z_index = 1
+custom_minimum_size = Vector2(0, 58)
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 7
+theme_override_constants/margin_right = 16
+
+[node name="Lines" type="VBoxContainer" parent="Column/Info"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = -2
+
+[node name="Top" type="Label" parent="Column/Info/Lines"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 25
+autowrap_mode = 2
+
+[node name="Sub" type="Label" parent="Column/Info/Lines"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="Table" type="Control" parent="Column"]
+custom_minimum_size = Vector2(0, 174)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Fire" type="Control" parent="Column/Table"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = -20.0
+offset_bottom = 20.0
+mouse_filter = 2
+script = ExtResource("fire")
+
+[node name="Hand" type="Control" parent="Column/Table"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("hand")
+
+[node name="Footer" type="MarginContainer" parent="Column"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="Row" type="HBoxContainer" parent="Column/Footer"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Air" type="Control" parent="Column/Footer/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+script = ExtResource("air")
+
+[node name="Effects" type="Control" parent="."]
+z_index = 10
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("effects")

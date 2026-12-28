@@ -1,0 +1,20 @@
+{
+  "identifier" : "5C1D0A7E",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : false,
+      "internalID" : "6700000001",
+      "localizations" : [
+        { "description" : "Placeholder for the one-off unlock", "displayName" : "Full game", "locale" : "en_GB" }
+      ],
+      "productID" : "com.jim0thy.nervewreck.unlock",
+      "referenceName" : "Full game",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : { "_storefront" : "GBR", "_locale" : "en_GB" },
+  "subscriptionGroups" : [],
+  "version" : { "major" : 3, "minor" : 0 }
+}
