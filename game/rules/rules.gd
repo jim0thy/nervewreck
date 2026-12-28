@@ -126,7 +126,15 @@ static func cost(s: Dictionary, id: String) -> int:
 static func base_damage(s: Dictionary, c: Dictionary) -> int:
 	if not c.damage:
 		return 0
-	return c.damage + (mini(3, s.scrap / 12) if has(s, "miser") else 0) + (s.kills / 10 if has(s, "trophy") else 0)
+	var base: int = c.damage + (mini(3, s.scrap / 12) if has(s, "miser") else 0) + (s.kills / 10 if has(s, "trophy") else 0)
+	base += c.per.get("chain", 0) * s.chain + c.per.get("device", 0) * s.devices.size() + c.per.get("hurt", 0) * ((s.max - s.health) / 4)
+	return base * 2 if c.finish and s.threats and s.threats[s.target].hp * 2 <= s.threats[s.target].max else base
+
+
+## Whether a card is meant for one threat.
+static func aims(id: String) -> bool:
+	var c: Dictionary = Data.CARDS[id]
+	return (c.damage and not c.all) or c.mark or c.stun
 
 
 ## The cards played this turn that can be drawn again. Once a turn, when a crew member is lost
@@ -152,7 +160,7 @@ static func worth(s: Dictionary, id: String) -> Dictionary:
 	return {
 		"panic": panic, "breaks": panic >= limit(s) and not Data.CREW[c.crew].immune,
 		"damage": base_damage(s, c) * (calm if c.calm or c.flat else mult_at(s, panic)),
-		"block": c.block * calm + (3 if c.block and panic >= 65 and has(s, "skin") else 0),
+		"block": (c.block + (panic / 10 if c.numb else 0)) * calm + (3 if c.block and panic >= 65 and has(s, "skin") else 0),
 	}
 
 
@@ -160,7 +168,7 @@ static func worth(s: Dictionary, id: String) -> Dictionary:
 static func device_worth(s: Dictionary, id: String, panic: int) -> Dictionary:
 	var d: Dictionary = Data.CARDS[id].device
 	var times := mult_at(s, panic) if d.hot else 2 if d.calm and panic < Data.RULES.calm else 1
-	return {"damage": d.damage * times, "block": d.block, "panic": d.panic, "all": d.all}
+	return {"damage": d.damage * times, "block": d.block, "panic": d.panic, "all": d.all, "air": d.air}
 
 
 ## Whether an unlock's goal has been met in this run.

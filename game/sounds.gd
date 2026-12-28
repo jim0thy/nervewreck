@@ -9,6 +9,8 @@ const CARDS := {
 	"breach": "blast", "fireball": "blast", "mine": "blast", "butt": "punch", "servo": "punch", "rivet": "rivet", "steady": "rivet",
 	"rail": "rail", "execute": "rail", "sweep": "frost", "core": "frost", "coolant": "frost", "over": "turret", "drive": "turret",
 	"adren": "inject", "pulse": "inject", "defib": "defib", "dress": "bandage", "stabil": "bandage", "scan": "scan",
+	"firing": "rifle", "cornered": "shotgun", "finish": "rifle", "shock": "blast", "cry": "team", "grit": "punch", "weak": "scan", "scalpel": "rivet", "transfuse": "inject",
+	"numb": "inject", "arc": "turret", "overheat": "rail", "drillarm": "rivet", "protocol": "rail", "calc": "punch",
 }
 ## These are never quite the same twice. Anything with a tune in it stays in tune.
 const VARIED := ["shot0", "shot1", "shot2", "rifle", "shotgun", "flare", "blast", "punch", "rivet", "rail", "frost", "turret", "guard", "hurt", "pick",

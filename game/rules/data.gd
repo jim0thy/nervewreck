@@ -33,6 +33,15 @@ const CARD := {
 	"calm": false, # damage and block double below 40 panic, and the multiplier never applies
 	"flat": false, # the multiplier never applies
 	"fire": false, # every device acts at once
+	"air": 0, # oxygen, at once
+	"pain": 0, # health it costs you, which never kills you
+	"per": {}, # more damage: "chain" for each card already played this turn, "device" for each one running, "hurt" for every 4 health missing
+	"finish": false, # double damage against a threat at half health or less
+	"stagger": 1, # its damage counts this many times towards breaking an attack
+	"pierce": false, # goes through a shell
+	"numb": false, # blocks 1 more for every 10 panic
+	"mark": 0, # everything that hits this threat does this much more, until your next turn
+	"stun": false, # the threat loses its next turn
 	"once": false, # gone until the next fight, so nobody stalls to heal
 	"device": {}, # stays for the fight and acts every turn
 	"core": false, # in the deck from the start; the rest are found
@@ -44,6 +53,7 @@ const CARD := {
 }
 const DEVICE := {
 	"damage": 0, "block": 0, "panic": 0, "all": false, "calm": false,
+	"air": 0, # oxygen every turn
 	"hot": false, # the multiplier applies
 }
 
@@ -81,6 +91,31 @@ const _CARDS := {
 	"defib": {"crew": "Medic", "extra": true, "name": "Defib", "cost": 1, "heal": 5, "setPanic": 65, "once": true},
 	"mine": {"crew": "Engineer", "extra": true, "name": "Trip Mine", "cost": 1, "damage": 8, "calm": true},
 	"core": {"crew": "Android", "extra": true, "flat": true, "name": "Cold Core", "cost": 1, "damage": 10, "draw": 1},
+
+	"firing": {"crew": "Marine", "name": "Keep Firing", "cost": 1, "damage": 4, "per": {"chain": 2}, "panic": 7},
+	"cornered": {"crew": "Marine", "name": "Cornered", "cost": 1, "damage": 4, "per": {"hurt": 1}, "panic": 8},
+	"finish": {"crew": "Marine", "name": "Finish It", "cost": 1, "damage": 5, "finish": true, "panic": 10},
+	"shock": {"crew": "Marine", "name": "Shock Grenade", "cost": 1, "damage": 4, "stagger": 3, "panic": 8},
+	"cry": {"crew": "Marine", "name": "War Cry", "cost": 0, "air": 1, "panic": 15},
+	"grit": {"crew": "Marine", "name": "Grit Teeth", "cost": 0, "damage": 6, "pain": 3, "panic": 3},
+
+	"weak": {"crew": "Medic", "name": "Weak Spot", "cost": 1, "mark": 6},
+	"scalpel": {"crew": "Medic", "name": "Scalpel", "cost": 0, "damage": 3, "panic": 5},
+	"transfuse": {"crew": "Medic", "name": "Transfusion", "cost": 1, "damage": 6, "heal": 4, "once": true},
+	"mask": {"crew": "Medic", "name": "Oxygen Mask", "cost": 0, "air": 2, "once": true},
+	"numb": {"crew": "Medic", "name": "Go Numb", "cost": 1, "block": 4, "numb": true},
+
+	"arc": {"crew": "Engineer", "name": "Discharge", "cost": 1, "damage": 3, "per": {"device": 3}, "calm": true},
+	"tools": {"crew": "Engineer", "name": "Toolbox", "cost": 1, "draw": 3},
+	"decoy": {"crew": "Engineer", "name": "Decoy", "cost": 2, "stun": true, "once": true},
+	"barricade": {"crew": "Engineer", "name": "Barricade", "cost": 2, "block": 12, "calm": true},
+	"scrubber": {"crew": "Engineer", "name": "Air Scrubber", "cost": 3, "device": {"air": 1}},
+
+	"overheat": {"crew": "Android", "flat": true, "name": "Overheat", "cost": 1, "damage": 19, "debt": 1},
+	"drillarm": {"crew": "Android", "flat": true, "name": "Drill Arm", "cost": 1, "damage": 9, "pierce": true, "stagger": 2},
+	"protocol": {"crew": "Android", "flat": true, "name": "Kill Protocol", "cost": 2, "damage": 17, "finish": true},
+	"calc": {"crew": "Android", "flat": true, "name": "Calculate", "cost": 1, "damage": 6, "per": {"chain": 4}},
+	"reserve": {"crew": "Android", "flat": true, "name": "Reserve Power", "cost": 0, "air": 1, "draw": 1, "once": true},
 
 	"drone": {"crew": "Engineer", "token": true, "name": "Drone", "cost": 1, "device": {"damage": 3}}, # from the Spare Battery
 
@@ -224,9 +259,9 @@ const ROOMS := {
 }
 ## The ship is three decks. tough and power scale the threats' health and damage on each.
 const DECKS := [
-	{"name": "Cargo deck", "boss": "matron", "tough": 1.22, "power": 0.64, "packs": {"first": "early", "rest": "late"}},
-	{"name": "Crew deck", "boss": "choir", "tough": 1.74, "power": 0.66, "packs": {"first": "late", "rest": "late"}},
-	{"name": "Command deck", "boss": "captain", "tough": 2.42, "power": 0.69, "packs": {"first": "late", "rest": "deep"}},
+	{"name": "Cargo deck", "boss": "matron", "tough": 1.25, "power": 0.66, "packs": {"first": "early", "rest": "late"}},
+	{"name": "Crew deck", "boss": "choir", "tough": 1.8, "power": 0.69, "packs": {"first": "late", "rest": "late"}},
+	{"name": "Command deck", "boss": "captain", "tough": 2.52, "power": 0.71, "packs": {"first": "late", "rest": "deep"}},
 ]
 ## One deck, from the room you enter by up to the bridge. Each row is shuffled across three
 ## lanes. tough and power scale the threats again by row.
@@ -383,12 +418,16 @@ static func _rare(c: Dictionary) -> Dictionary:
 	r.block = ceili(c.block * 1.5)
 	r.heal += 4 if c.heal else 0
 	r.draw += 1 if c.draw else 0
+	r.mark = ceili(c.mark * 1.5)
+	r.air += 1 if c.air else 0
 	if c.panic < 0 and not c.block:
 		r.panic = roundi(c.panic * 1.3)
 	if c.device:
 		r.device.damage += 2 if c.device.damage else 0
 		r.device.block += 2 if c.device.block else 0
 		r.device.panic -= 5 if c.device.panic else 0
+	if c.stun or (c.device and c.device.air): # nothing to raise, so it is cheaper
+		r.cost -= 1
 	return r
 
 

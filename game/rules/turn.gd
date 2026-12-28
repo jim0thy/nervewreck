@@ -12,6 +12,8 @@ var s: Dictionary
 var steps: Array = []
 var _recording: bool
 var _kills := 0 # since the last _settle
+var _stagger := 1 # how the card being played breaks attacks and shells
+var _pierce := false
 var _card := "" # the one being played
 var _fired: Array = [] # relics that did something since the last step
 
@@ -63,7 +65,7 @@ static func _threat(run: Dictionary, id: String, extra := 1.0) -> Dictionary:
 	var hp := roundi(Data.THREATS[id].hp * tough)
 	return {"id": id, "hp": hp, "max": hp, "shell": 0, "power": row.power * deck.power * level.damage, "fright": level.panic, "holds": "",
 		"step": Data.THREATS.egg.moves.size() - 2 if id == "egg" else 0, "phase": 1, "heard": 0,
-		"charge": 0, "guard": tough * (0.75 if "drill" in run.upgrades else 1.0), "stunned": false, "turned": false, "fled": false}
+		"charge": 0, "guard": tough * (0.75 if "drill" in run.upgrades else 1.0), "stunned": false, "turned": false, "fled": false, "mark": 0}
 
 
 func play(i: int) -> Turn:
@@ -91,6 +93,8 @@ func play(i: int) -> Turn:
 	if c.block and s.panic >= 65 and _has("skin"):
 		_fire("skin", "+3 block")
 	s.debt += c.debt
+	s.oxygen += c.air
+	s.health = maxi(mini(s.health, 1), s.health - c.pain)
 	if c.device:
 		s.devices.append(id)
 	# A card that has been played can't come back this turn, unless there is nothing else to draw.
@@ -99,7 +103,17 @@ func play(i: int) -> Turn:
 	if c.damage:
 		# The parts of the hit, so the screen can count it up.
 		hit = {"base": base, "times": w.damage / base, "damage": w.damage, "at": EVERYONE if c.all else s.target}
+		_stagger = c.stagger
+		_pierce = c.pierce
 		_attack(c, w.damage)
+		_stagger = 1
+		_pierce = false
+	var aimed: Dictionary = s.threats[s.target]
+	if aimed.hp > 0 and s.status == "play":
+		aimed.mark = aimed.get("mark", 0) + c.mark
+		if c.stun:
+			aimed.stunned = true
+			aimed.charge = 0
 	s.block += w.block
 	if c.heal:
 		Rules.heal(s, c.heal)
@@ -221,6 +235,7 @@ func _begin() -> void:
 	s.merge({"debt": 0, "bonus": 0, "block": 0, "again": false, "winded": false, "ending": false, "chain": 0, "acted": [], "teamed": false, "felled": 0}, true)
 	for t: Dictionary in Rules.living(s):
 		t.heard = 0
+		t.mark = 0
 		t.charge = Rules.move(t).charge
 		if t.id == "captain":
 			s.barred = s.crew[(s.turn - 1) % s.crew.size()]
@@ -241,6 +256,8 @@ func _threat_acts(i: int) -> void:
 	if t.stunned:
 		t.stunned = false
 		t.shell = 0
+		if t.id in ["egg", "runner"]: # these wait a turn instead
+			t.step -= 1
 		_log("%s: stunned." % Data.THREATS[t.id].name, "stunned", act)
 		return
 	if m.flee:
@@ -334,9 +351,12 @@ func _hit_all(damage: int, by: String) -> void:
 
 ## Returns the damage left over once the threat is dead.
 func _hit(t: Dictionary, amount: int, by: String) -> int:
-	var through := maxi(0, amount - t.shell)
+	if t.hp > 0:
+		amount += t.get("mark", 0)
+	var through := amount if _pierce else maxi(0, amount - t.shell)
 	var over: int = through - t.hp
-	t.shell = maxi(0, t.shell - amount)
+	if not _pierce:
+		t.shell = maxi(0, t.shell - amount)
 	if t.hp > 0 and over >= Data.SCRAP.over and not t.holds:
 		_earn("overkill")
 	if t.hp > 0 and through >= t.hp:
@@ -351,7 +371,7 @@ func _hit(t: Dictionary, amount: int, by: String) -> int:
 		for id: String in second.calls:
 			_join(id)
 	if t.charge > 0:
-		t.charge = maxi(0, t.charge - through)
+		t.charge = maxi(0, t.charge - through * _stagger)
 		if not t.charge and t.hp > 0:
 			t.stunned = true
 			s.stats.broken += 1
@@ -462,6 +482,7 @@ func _run_devices() -> void:
 	for id: String in s.devices:
 		var w := Rules.device_worth(s, id, s.panic)
 		s.block += w.block
+		s["bonus" if s.ending else "oxygen"] += w.air
 		panic += w.panic
 		if w.damage:
 			var targets := Rules.living(s)

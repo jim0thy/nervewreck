@@ -133,8 +133,8 @@ func _plan(s: Dictionary, start: Dictionary) -> Dictionary:
 			continue
 		seen.append(id)
 		var c: Dictionary = Data.CARDS[id]
-		for target: int in range(s.threats.size()) if c.damage and not c.all else [s.target]:
-			if s.threats[target].hp <= 0 and c.damage and not c.all:
+		for target: int in range(s.threats.size()) if Rules.aims(id) else [s.target]:
+			if s.threats[target].hp <= 0 and Rules.aims(id):
 				continue
 			var aimed := s.duplicate()
 			aimed.target = target
@@ -161,7 +161,7 @@ func _score(s: Dictionary, start: Dictionary) -> float:
 			v -= t.hp * 0.5 + EGGS[t.holds] if t.holds else t.hp + 14 + t.shell * 0.6
 	for id: String in s.devices:
 		var d := Rules.device_worth(s, id, s.panic)
-		v += 2.2 * (d.damage * (2 if d.all else 1) + d.block - d.panic * 0.6)
+		v += 2.2 * (d.air * 7 + d.damage * (2 if d.all else 1) + d.block - d.panic * 0.6)
 	if s.status in ["cleared", "won"]:
 		return v + 500 + s.health * 2
 	if s.status == "lost":

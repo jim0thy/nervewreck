@@ -23,7 +23,7 @@ func same(got: Variant, want: Variant, what: String) -> void:
 
 
 func foe(id: String, over := {}) -> Dictionary:
-	var t := {"id": id, "hp": 100, "max": 100, "power": 1, "fright": 0, "step": 0, "phase": 1, "heard": 0, "shell": 0, "charge": 0, "guard": 1.0, "holds": "", "stunned": false, "turned": false, "fled": false}
+	var t := {"id": id, "hp": 100, "max": 100, "power": 1, "fright": 0, "step": 0, "phase": 1, "heard": 0, "shell": 0, "charge": 0, "guard": 1.0, "mark": 0, "holds": "", "stunned": false, "turned": false, "fled": false}
 	t.merge(over, true)
 	return t
 
@@ -67,6 +67,7 @@ func _check_rules() -> void:
 	same([s.hand, s.played, Rules.draws(s, "adren")], [["adren", "sedate", "turret"], ["adren"], 0], "drawing what was played")
 	s = last(Rules.play(s, 0))
 	same(s.hand.size(), 2, "only once a turn")
+	_check_cards()
 	_check_tension()
 	_check_run()
 	for u: Dictionary in Data.UNLOCKS:
@@ -79,6 +80,44 @@ func _check_rules() -> void:
 	for id: String in Data.THREATS:
 		same(ResourceLoader.exists("res://art/%s.png" % id), true, "picture of " + id)
 		same(ResourceLoader.exists("res://sounds/%s.wav" % id), true, "sound of " + id)
+
+
+## One check for each thing only some cards do.
+func _check_cards() -> void:
+	var big := func(over := {}) -> Dictionary: return foe("crawler", over)
+	var hurts := func(id: String, over: Dictionary, target := {}) -> int:
+		var x := fight({"panic": 0, "threats": [big.call(target)]}.merged(over, true), [id])
+		return x.threats[0].hp - last(Rules.play(x, 0)).threats[0].hp
+	same([hurts.call("firing", {}), hurts.call("firing", {"chain": 3})], [4, 10], "more for each card played")
+	same([hurts.call("arc", {"panic": 60}), hurts.call("arc", {"panic": 60, "devices": ["vent", "vent"]})], [3, 9], "more for each device")
+	same([hurts.call("cornered", {}), hurts.call("cornered", {"health": 20})], [4, 9], "more when hurt")
+	same([hurts.call("finish", {}), hurts.call("finish", {}, {"hp": 50})], [5, 10], "double at half health")
+	same([hurts.call("drillarm", {}, {"shell": 30}), hurts.call("rivet", {}, {"shell": 30})], [9, 0], "through a shell")
+	var s := last(Rules.play(fight({"panic": 0, "threats": [big.call({"step": 2, "charge": 12})]}, ["shock"]), 0))
+	same([s.threats[0].stunned, s.threats[0].hp], [true, 96], "breaks attacks three times as well")
+	s = last(Rules.play(fight({"panic": 0, "threats": [big.call()]}, ["weak", "rivet"]), 0))
+	s = last(Rules.play(s, 0))
+	same([s.threats[0].hp, last(Rules.end_turn(s)).threats[0].mark], [89, 0], "a weak spot, for one turn")
+	s = fight({"panic": 0, "threats": [big.call(), foe("egg", {"step": 3})]}, ["decoy", "decoy"])
+	s.oxygen = 4
+	s = last(Rules.play(s, 0))
+	same(Rules.forecast(s).damage, 0, "a decoy")
+	s.target = 1
+	s = last(Rules.end_turn(last(Rules.play(s, 0))))
+	same([s.threats[1].id, Rules.move(s.threats[1]).hatch], ["egg", true], "an egg waits a turn")
+	s = last(Rules.play(fight({"panic": 0, "health": 2, "threats": [big.call()]}, ["grit", "cry", "numb"]), 0))
+	same([s.health, s.status], [1, "play"], "never your last health")
+	s.panic = 40
+	s = last(Rules.play(s, 0))
+	s = last(Rules.play(s, 0))
+	same([s.oxygen, s.panic, s.block], [3, 55, 9], "air and numbness")
+	s = last(Rules.end_turn(fight({"panic": 0, "devices": ["scrubber"], "threats": [big.call()]}, [])))
+	same(s.oxygen, 4, "an air scrubber")
+	for id: String in Data.CARDS:
+		if id.ends_with("+"):
+			var usual: Dictionary = Data.CARDS[id.trim_suffix("+")].duplicate(true)
+			usual.merge({"rare": true, "core": false}, true)
+			same(Data.CARDS[id] == usual, false, "%s is better" % id)
 
 
 func _check_tension() -> void:

@@ -471,8 +471,7 @@ func _aim(x: float) -> void:
 func _single() -> bool:
 	if hand.pick < 0:
 		return false
-	var c: Dictionary = Data.CARDS[state.hand[hand.pick]]
-	return c.damage and not c.all
+	return Rules.aims(state.hand[hand.pick])
 
 
 func _tap_threat(i: int) -> void:
