@@ -16,6 +16,7 @@ var bare := false ## on the first screen: without labels
 var id := ""
 var body := Control.new()
 var tag := Control.new() ## its labels, kept apart so that no other creature covers them
+var brood := false ## one of the eggs in a nest: smaller, with fewer labels
 var floor_ := 0.0 ## how far the room goes on below this control
 var zoom := 1.0 ## how far the view has jumped in
 var zoom_at := Vector2.ZERO ## and the place on the screen it jumped at
@@ -74,7 +75,7 @@ func _settle(place: Rect2) -> void:
 
 
 func show_state(t: Dictionary, after: Dictionary, aimed: bool, times: int) -> void:
-	if _t and t.phase != _t.phase:
+	if _t and (t.phase != _t.phase or (t.hp > 0) != alive()):
 		_pose = [] # another picture
 	_t = t
 	_after = after
@@ -85,7 +86,7 @@ func show_state(t: Dictionary, after: Dictionary, aimed: bool, times: int) -> vo
 	_skin.set_shader_parameter("struck", false)
 	_skin.set_shader_parameter("rim", RIM.shell if t.shell > 0 else RIM.aimed if aimed else RIM.dark)
 	_skin.set_shader_parameter("stunned", t.stunned)
-	body.visible = alive() or _leaving
+	body.visible = alive() or _leaving or (brood and id == "egg") # a broken egg leaves its shell
 	_bar.queue_redraw()
 	tag.queue_redraw()
 
@@ -95,6 +96,10 @@ func alive() -> bool:
 
 
 func picture() -> Texture2D:
+	if id == "egg" and brood and not alive():
+		return Look.picture("egg-empty")
+	if id == "egg" and _t.get("holds"):
+		return Look.picture("egg-" + _t.holds)
 	return Look.picture(id + "2" if _t.get("phase", 1) == 2 else id)
 
 
@@ -160,6 +165,8 @@ func figure() -> Rect2:
 	var k := minf(size.x / 136, (size.y + floor_) / 285) * (0.86 if id in Page.SMALL else 1.0)
 	if id in Page.BIG:
 		k = minf(k, size.x / 190)
+	if brood:
+		k = minf(size.x / 128, size.y / (215 if id == "egg" else 260))
 	k *= (1 + _loom * 0.2 + _lean) * (1 + _grow)
 	var face := Vector2(size.x / 2, size.y * (0.56 if id in Page.SMALL else 0.47) - k * LIFT.get(id, 0.0)) + _push + Vector2(0, size.y * 0.14 * _grow)
 	var from := zoom_at - global_position
@@ -175,7 +182,8 @@ func _process(delta: float) -> void:
 		var gap := position.distance_to(_to.position) + size.distance_to(_to.size)
 		_settle(_to if gap < 1 else Rect2(position.lerp(_to.position, k), size.lerp(_to.size, k)))
 	_lean = move_toward(_lean, 0.1 if _charging() else 0.0, delta * 0.3)
-	var shudder := Vector2(1.6, 0) if _charging() and not Look.still and Look.blink(120, 60) else Vector2.ZERO
+	var hatching: bool = id == "egg" and alive() and _move.get("hatch", false)
+	var shudder := Vector2(1.6, 0) if (_charging() or hatching) and not Look.still and Look.blink(120, 60) else Vector2.ZERO
 	var pose := [_grow, _push, size, floor_, snappedf(_loom, 0.004), _lean, shudder, zoom]
 	if pose != _pose:
 		_pose = pose
@@ -191,8 +199,29 @@ func _draw_body() -> void:
 func _draw_labels() -> void:
 	if not alive() or bare:
 		return
+	if brood and id == "egg":
+		_draw_egg()
+		return
 	_draw_attack()
 	_draw_health()
+
+
+## An egg in a nest: how many turns until it hatches, and its health.
+func _draw_egg() -> void:
+	var left: int = Rules.moves(_t).size() - _t.step
+	var soon: bool = _move.hatch
+	var at := Vector2(size.x / 2 - minf(38, size.x * 0.3), size.y * 0.24)
+	tag.draw_circle(at, 14, Look.INK, true, -1, true)
+	tag.draw_circle(at, 11.4, Look.HOT if soon else Look.TEXT, true, -1, true)
+	Look.text(tag, at, str(left), 20, Look.TEXT if soon else Look.INK, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
+	var words := "%d → %d" % [_t.hp, _after.hp] if _after.hp < _t.hp else str(_t.hp)
+	var w := maxf(44, Look.measure(words, 17, true) + 16)
+	var plate := Rect2((size.x - w) / 2, size.y - 14, w, 20)
+	Look.draw_shape(tag, Look.cut(plate), Look.INK, Look.GOLD if _aimed else Look.INK, 2.4)
+	var inside := plate.grow(-2.5)
+	inside.size.x *= float(_t.hp) / _t.max
+	Look.draw_shape(tag, Look.cut(inside, 3), Look.RED)
+	Look.inked(tag, plate.get_center(), words, 17, Look.TEXT, 5)
 
 
 ## The tag over its head: the attack's name, and what it does.

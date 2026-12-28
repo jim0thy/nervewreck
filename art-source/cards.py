@@ -121,7 +121,9 @@ MARKS=dict(
  choke=lambda: path(curve([(0,-11,1),(7,1),(6,8),(0,11),(-6,8),(-7,1)]),'#1f86c4')+path('M-10 9L10 -9','none',stroke='#fffaf0',stroke_width=5)+path('M-10 9L10 -9','none',stroke=K,stroke_width=2.6),
  heal=lambda: path('M-3.6 -10H3.6V-3.6H10V3.6H3.6V10H-3.6V3.6H-10V-3.6H-3.6Z','#1f9a62'),
  grow=lambda: path('M0 -11L10 0H4V10H-4V0H-10Z','#8a2a9a'),
+ exit=lambda: path('M-10 -11H4V11H-10Z',K)+path('M-7 -8H1V8H-7Z','#ffd02e')+path('M-4 -2.6H4V-7L11 0L4 7V2.6H-4Z','#fffaf0',stroke=K,stroke_width=2),
  egg=lambda: path('M0 -11Q9 -4 9 3Q8 11 0 11Q-8 11 -9 3Q-9 -4 0 -11Z','#d98200')+path('M-7 1L-3 -2L0 3L4 -2L7 1','none',stroke=K,stroke_width=2.2))
+for p,draw in threats.PRIZES.items(): MARKS['haul-'+p]=lambda draw=draw: g(draw(),'translate(0 -11.6) scale(.29)')
 # what is in a room, drawn in 26 by 26 for the map
 def rib(): return path('M-9 11V-3Q-9 -11 0 -11Q9 -11 9 -3V11','none',stroke='#fffaf0',stroke_width=3.4)
 W='#fffaf0'

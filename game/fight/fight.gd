@@ -26,6 +26,8 @@ var _safe := Rect2()
 var _near := 0.0 # how close the threats have come, from 0 to 1
 var _punch := 0.0
 var _tags := Control.new()
+var _haul := Control.new() # what has been taken from a nest so far
+var _out := Look.button("Get out", "go")
 var _rule := {}
 var _strip := Control.new()
 
@@ -58,6 +60,15 @@ func _ready() -> void:
 	_strip.mouse_filter = MOUSE_FILTER_IGNORE
 	_strip.draw.connect(_draw_rule)
 	scene.add_child(_strip)
+	_haul.mouse_filter = MOUSE_FILTER_IGNORE
+	_haul.draw.connect(_draw_haul)
+	scene.add_child(_haul)
+	scene.add_child(_out)
+	_out.custom_minimum_size.y = 0
+	_out.add_theme_font_size_override("font_size", 24)
+	_out.pressed.connect(func() -> void:
+		if can_act():
+			_run(Rules.leave(state)))
 	_tags.mouse_filter = MOUSE_FILTER_IGNORE
 	for part: Control in [_tags, stage.front]: # over the threats, under everything else
 		row.add_sibling(part)
@@ -166,6 +177,20 @@ func _layout() -> void:
 		var tall := clampf(area.size.y * 0.17, 42, 76)
 		area.size.y -= tall + 4
 		crew.lay(Rect2(area.position.x + 4, area.end.y + 4, tall * 3.9, tall))
+	var raid := not _intro and _raid()
+	_out.visible = raid
+	_haul.visible = raid
+	if raid: # the way out, in the other corner
+		if not crew.visible:
+			area.size.y -= 44
+		_out.size = Vector2(118, scene.size.y - area.end.y - 8)
+		_out.position = Vector2(area.end.x - 122, area.end.y + 2)
+		var from := area.position.x + (4 + 3.9 * (scene.size.y - area.end.y - 12) if crew.visible else 0.0)
+		_haul.position = Vector2(from, area.end.y + 2)
+		_haul.size = Vector2(_out.position.x - from, _out.size.y)
+		_haul.queue_redraw()
+		_lay_brood(area)
+		return
 	var here := threats.filter(func(t: Threat) -> bool: return t.alive() or _intro)
 	if here.is_empty():
 		return
@@ -175,6 +200,36 @@ func _layout() -> void:
 		var wide := area.size.x * Page.weight(t.id) / total
 		t.lay(Rect2(x, area.position.y, wide, area.size.y), scene.size.y - area.end.y)
 		x += wide
+
+
+func _raid() -> bool:
+	return not state.is_empty() and state.at and Rules.room(state).type == "nest"
+
+
+## Eggs keep their places, so the room empties as you take them. The back row comes first.
+func _lay_brood(area: Rect2) -> void:
+	var n := threats.size()
+	var rows := 1 if area.size.x / n > 110 or area.size.y < 150 else 2
+	var across := ceili(float(n) / rows)
+	var tall := area.size.y / (1.0 if rows == 1 else 1.86)
+	var wide := area.size.x / (across + (0.0 if rows == 1 else 0.5))
+	for i in n:
+		var back := rows == 2 and i < across
+		threats[i].lay(Rect2(area.position.x + wide * (i % across + (0.5 if rows == 2 and not back else 0.0)), area.position.y + (0.0 if back or rows == 1 else area.size.y - tall), wide, tall), 0)
+
+
+## Where the next prize goes.
+func haul_spot() -> Vector2:
+	return _haul.global_position + Vector2(_haul.size.x - 24, _haul.size.y / 2)
+
+
+## The prizes you will get away with.
+func _draw_haul() -> void:
+	var n: int = state.haul.size()
+	var side := minf(_haul.size.y - 8, 34)
+	var step := minf(side + 2, (_haul.size.x - side - 8) / maxi(1, n - 1))
+	for i in n:
+		_haul.draw_texture_rect(Look.picture("mark-haul-" + state.haul[i]), Rect2(_haul.size.x - 6 - side - step * (n - 1 - i), (_haul.size.y - side) / 2, side, side), false)
 
 
 ## Follows the shaking stage. On the first screen it leaves room for the words.
@@ -237,6 +292,7 @@ func _place_threats() -> void:
 		var t := Threat.new(state.threats[i].id, i)
 		t.tapped.connect(_tap_threat.bind(i))
 		t.bare = _intro
+		t.brood = _raid()
 		row.add_child(t)
 		_tags.add_child(t.tag)
 		threats.append(t)
@@ -294,7 +350,9 @@ func view(warning := "") -> void:
 		var ahead_of: Dictionary = then.threats[i] if then.threats[i].id == state.threats[i].id else {"hp": 0, "charge": 0} # something else has taken its place
 		threats[i].show_state(state.threats[i], ahead_of, i == state.target and Rules.living(state).size() > 1, times)
 	var standing := threats.filter(func(t: Threat) -> bool: return t.alive())
-	if threats:
+	_haul.queue_redraw()
+	_out.modulate.a = 1.0 if looking and Rules.can_leave(state) else 0.45
+	if threats and not _raid():
 		row.move_child(threats[state.target], -1) # in front of the others
 	if standing != _standing:
 		_standing = standing
@@ -336,6 +394,8 @@ func _process(delta: float) -> void:
 	_near = lerpf(_near, 1.0 if state.last else state.panic / 100.0, 1 - exp(-delta * 4))
 	# With each heartbeat they come a little closer and the dark closes in.
 	var beat_ := _pulse if state.panic >= 65 or state.last else 0.0
+	var turns := Rules.matron_in(state)
+	stage.shade = move_toward(stage.shade, clampf(1.0 - (turns - 1) / 5.0, 0.15, 1) if turns > 0 else 0.0, delta * 0.6)
 	stage.reach = 1.2 - _near * 0.45 - beat_ * 0.07
 	for t in threats:
 		t.set_mood(crew.alarm, _near + beat_ * 0.12)

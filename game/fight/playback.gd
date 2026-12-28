@@ -230,6 +230,23 @@ func _show(step: Dictionary, before: Dictionary) -> void:
 		effects.banner(_in_scene(0, 0.62).y, "Close call", "+1 oxygen")
 		Sounds.play("close")
 		Sounds.buzz(300, 0.4)
+	if now.haul.size() > before.haul.size():
+		var egg: int = range(before.threats.size()).find_custom(func(i: int) -> bool: return before.threats[i].hp > 0 and now.threats[i].hp <= 0)
+		effects.fetch(fight.threats[maxi(0, egg)].heart(), fight.haul_spot(), Look.picture("mark-haul-" + now.haul[-1]))
+		Sounds.play("relic")
+	if step.kind == "left":
+		effects.banner(_in_scene(0, 0.62).y, "You got out", "%d prize%s" % [now.haul.size(), "" if now.haul.size() == 1 else "s"])
+		Sounds.play("door")
+	if step.kind == "driven":
+		fight.stage.shade = 1.0
+		fight.impact(_in_scene(0.5, 0.4), Look.RED, 0.12)
+		effects.slash(_scene_box(), false)
+		effects.banner(_in_scene(0, 0.62).y, "She is back", "The Matron drives you out", Look.RED)
+		effects.pop(fight.vitals.global_position + Vector2(fight.vitals.size.x * 0.5, 0), "−%d" % (before.health - now.health), 46)
+		fight.vitals.hurt()
+		fight.shake(1)
+		Sounds.play("matron")
+		Sounds.buzz(500, 1.0)
 	if step.kind == "leak":
 		Sounds.play("choke")
 		effects.flash(_scene_box(), Look.AIR_LIGHT, 0.6)
