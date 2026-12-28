@@ -19,7 +19,8 @@ Run the iPhone version from Xcode, not from the phone's home screen, when testin
 - **Vibration:** the heartbeat from panic 65, hits counting up, kills, and a crew member breaking.
 - **Sound:** through the speaker, through headphones, and after a phone call.
 - **Speed:** time from tapping the icon to the first screen, and whether movement stays smooth.
-- **Leaving:** close the app mid-fight and open it again.
+- **Opening:** it plays once, on the first launch, and a tap skips it. To see it again, delete the app and reinstall it.
+- **Leaving:** close the app mid-fight, open it again and press Continue.
 - **iPhone Duo:** build with Xcode 27.1 or later, or iOS shows the game in a smaller box. Run it in the Duo simulator closed, open both ways up, and beside another app. Fold and unfold it mid-fight, with a panel open, and while holding a card. Nothing should sit under the side bar.
 - **Shop** (off for now, see `ON` in `store.gd`): Menu > Try the shop. Buy, cancel, restore, then delete the app, reinstall and restore.
 
@@ -27,7 +28,7 @@ Run the iPhone version from Xcode, not from the phone's home screen, when testin
 
 - `rules/`: the game itself, with no drawing or sound. `data.gd` has every number and name. `rules.gd` reads a run and moves it from room to room. `turn.gd` plays a card or ends a turn. `shop.gd` is the Trader. `words.gd` puts sentences together from the numbers.
 - `fight/`: `fight.gd` shows a fight and takes input, and `playback.gd` plays the steps the rules return. The rest are the pieces of that screen.
-- `screens/`: the map, the panels and what they say, the notices, and the look: colours, lettering and boxes.
+- `screens/`: the opening and title screen (`title.gd`), the map, the panels and what they say, the notices, and the look: colours, lettering and boxes.
 - `main.gd`: which screen a run is on, records, unlocks and saving.
 - `sounds.gd`: sound and vibration. `tools/make_sounds.gd` makes the sound files from code.
 - `store.gd`: the one-off purchase. It is off while the game is being tested, so everything is open. Set `ON` to true to bring it back.
@@ -41,7 +42,7 @@ A piece of the screen that extends `Part` draws itself again only when something
 
 To change a number, change it in `rules/data.gd`. A new card, relic, upgrade or rest also needs a picture, `art/card-<id>.png`. A new threat needs `art/<id>.png` and `sounds/<id>.wav`, and a boss also needs `art/<id>2.png` for its second form.
 
-The look is an ink comic. Every picture is drawn in code: `python3 art-source/make.py`, from the top of the repository, writes them all into `art/`. Threats are in `threats.py`, crew in `crew.py`, cards and symbols in `cards.py`, and rooms and decks in `scenes.py`. `fight/page.gd` cuts a fight into slanted panels, and gives each kind of room its setting, paper and colours. Lettering is Bangers for names and numbers, and Barlow Condensed for sentences, both under the SIL Open Font Licence in `fonts/`.
+The look is an ink comic. Every picture is drawn in code: `python3 art-source/make.py`, from the top of the repository, writes them all into `art/`. Threats are in `threats.py`, crew in `crew.py`, cards and symbols in `cards.py`, rooms and decks in `scenes.py`, and the opening and the title lettering in `title.py`. `fight/page.gd` cuts a fight into slanted panels, and gives each kind of room its setting, paper and colours. Lettering is Bangers for names and numbers, and Barlow Condensed for sentences, both under the SIL Open Font Licence in `fonts/`.
 
 ## Checks
 

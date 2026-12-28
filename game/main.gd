@@ -3,7 +3,7 @@ extends Control
 
 const SAVE := "user://run.dat"
 const VERSION := 2 ## of a saved run
-const SAVED := ["runs", "playtime", "level", "best", "open", "carry"] ## kept between runs
+const SAVED := ["runs", "playtime", "level", "best", "open", "carry", "seen", "over"] ## kept between runs
 
 var state: Dictionary:
 	get: return fight.true_state()
@@ -14,6 +14,8 @@ var level := 1
 var best := {"hit": 0, "name": "", "chain": 0}
 var open: Array = [] ## the prizes earned so far, which stay earned between runs
 var carry := "" ## what the last run left for the next one
+var seen := false ## the opening has played
+var over := false ## the run is finished with, so there is nothing to go back to
 var fresh: Array = [] ## earned in this run
 var _told := false # one notice for a new record is enough
 var _last_touch := 0.0
@@ -22,6 +24,7 @@ var _safe := Rect2()
 @onready var fight: Control = $Fight
 @onready var map: Control = $Map
 @onready var sheet: Control = $Sheet
+@onready var title: Control = $Title
 @onready var toast: Control = $Toast
 @onready var panels: Node = $Panels
 
@@ -61,11 +64,14 @@ func _ready() -> void:
 		Sounds.vibrate = saved.vibrate
 	if saved.get("v") == VERSION: # a run from an older version can't go on, but its records stay
 		started = true
-		show_run(saved.state)
+		fight.show_run(saved.state)
 	else:
-		fight.show_run(Rules.enter(Rules.new_run(1, ["Marine", "Medic", "Engineer"]), 0)) # something to look at behind the first screen
-		fight.set_intro(true)
-		panels.intro()
+		fight.show_run(Rules.new_run(1, ["Marine", "Medic", "Engineer"])) # there is always a run to ask about, even before the first
+	title.ready_to_play.connect(func() -> void:
+		seen = true
+		save())
+	title.start(seen)
+	home()
 	_beat()
 
 
@@ -87,7 +93,7 @@ func _fit_phone() -> void:
 ## Pictures and panels run to every edge. Words, cards and buttons stay inside the safe area.
 func fit(safe: Rect2) -> void:
 	_safe = safe
-	for part: Control in [fight, map, sheet, toast]:
+	for part: Control in [fight, map, title, sheet, toast]:
 		part.fit(safe)
 
 
@@ -104,6 +110,7 @@ func begin(crew: Array) -> void:
 	fresh = []
 	_told = false
 	started = true
+	over = false
 	var s := Rules.new_run(randi(), crew, level, open, carry)
 	carry = ""
 	show_run(s)
@@ -115,7 +122,20 @@ func show_run(s: Dictionary) -> void:
 	_go()
 
 
+## The title screen. The run stays as it is until it is picked up again.
+func home() -> void:
+	fight.hide()
+	map.hide()
+	title.crew = state.crew if can_resume() else ["Marine", "Medic", "Engineer"]
+	panels.home()
+
+
+func can_resume() -> bool:
+	return started and not over
+
+
 func _go() -> void:
+	title.hide()
 	_progress()
 	save()
 	map.visible = state.status == "map"
@@ -152,9 +172,12 @@ func _beat() -> void:
 	while is_inside_tree():
 		if OS.has_feature("mobile") and _safe_area() != _safe: # the side bar can move without the size changing
 			_fit_phone()
-		var panic: int = state.panic
+		var panic: int = title.fear if title.visible else state.panic
 		var gap := 60.0 / minf(155, 50 + panic)
-		if not fight.gauge.flat:
+		if title.visible:
+			title.beat()
+			Sounds.beat(panic, gap)
+		elif not fight.gauge.flat:
 			fight.beat()
 			Sounds.beat(panic, gap)
 			if Time.get_ticks_msec() - _last_touch < 30000: # idle time is not counted
@@ -163,7 +186,9 @@ func _beat() -> void:
 
 
 func _process(_delta: float) -> void:
-	fight.locked = sheet.visible
+	fight.locked = sheet.visible or title.visible
+	title.covered = sheet.visible
+	$Swirl.visible = not title.visible
 	if fight.state:
 		$Swirl.mood = 1 if map.visible else Rules.curve(fight.state.panic)
 
@@ -171,9 +196,9 @@ func _process(_delta: float) -> void:
 # Saving. The run is saved after every move, so it can be left at any time.
 
 func save() -> void:
-	if not started:
-		return
-	var data := {"v": VERSION, "state": state, "muted": Sounds.muted, "vibrate": Sounds.vibrate}
+	var data := {"muted": Sounds.muted, "vibrate": Sounds.vibrate}
+	if started:
+		data.merge({"v": VERSION, "state": state})
 	for key: String in SAVED:
 		data[key] = get(key)
 	var file := FileAccess.open(SAVE, FileAccess.WRITE)

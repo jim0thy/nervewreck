@@ -282,7 +282,7 @@
     }
     const won = state.status === 'won', st = state.stats;
     const why = won ? 'All four rooms are clear.' : state.crew.length ? 'The threats got you.' : 'Nobody is left to hold the line.';
-    sheet(`<h1>${won ? 'You made it out' : 'Dead air'}</h1><p>${why}</p>
+    sheet(`<h1>${won ? 'You made it out' : 'Nervewrecked'}</h1><p>${why}</p>
       <dl><dt>Room reached</dt><dd>${state.fight + 1} of ${FIGHTS.length}</dd><dt>Highest panic</dt><dd>${st.peak}</dd><dt>Biggest hit</dt><dd>${st.best ? `${st.best}, ${st.bestName}` : 'none'}</dd>
       <dt>Turns ended at 90 or more</dt><dd>${st.turnsHigh}</dd><dt>Crew broken</dt><dd>${st.breaks.join(', ') || 'none'}</dd>
       <dt>Runs started on this phone</dt><dd>${runs}</dd></dl>`, [['Go again', begin]]);

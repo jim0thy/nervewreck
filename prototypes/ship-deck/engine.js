@@ -163,7 +163,7 @@ const Engine = (() => {
     { name: 'Static', damage: 1.26, panic: 0, hp: 1.2, text: 'For a first run.' },
     { name: 'Mayday', damage: 1.35, panic: 1, hp: 1.25, text: 'They hit harder and frighten more.' },
     { name: 'Last Words', damage: 1.51, panic: 2, hp: 1.32, text: 'A mistake costs you someone.' },
-    { name: 'Dead Air', damage: 1.72, panic: 4, hp: 1.38, text: 'Nobody should come back from this.' },
+    { name: 'Nervewreck', damage: 1.72, panic: 4, hp: 1.38, text: 'Nobody should come back from this.' },
   ];
 
   const RESTS = {

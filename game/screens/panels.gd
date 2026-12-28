@@ -14,13 +14,37 @@ func _ready() -> void:
 			shop())
 
 
-func _open(title: String, parts: Array, buttons: Array, big := false) -> void:
+func _open(title: String, parts: Array, buttons: Array) -> void:
 	_shopping = false
-	sheet.open(title, parts, buttons, big)
+	sheet.open(title, parts, buttons)
 
 
+## The main menu, on the title screen.
+func home() -> void:
+	var s: Dictionary = main.state
+	var line := "**Fear makes you stronger, until it breaks you.**"
+	var actions := []
+	if main.can_resume():
+		line = "**%s, %s.** Health %d of %d. Threat level %s." % [Data.DECKS[s.floor - 1].name, "room %d" % (s.at[0] + 1) if s.at else "at the way in", s.health, s.max, Data.LEVELS[s.level - 1].name]
+		if s.status in ["won", "lost"]:
+			line = "**Your last run is over.** Choose what to take from it."
+		actions.append(["Continue", func() -> void: main.show_run(main.state)])
+		if not s.status in ["won", "lost"]:
+			actions.append(["New run", board])
+	else:
+		if main.carry:
+			line = "You bring **%s** into your next run." % Words.prize(main.carry).name
+		actions.append(["New run" if main.runs else "Start", board if main.runs else intro])
+	var back := func() -> void: pass # the title screen is still there behind the panel
+	actions.append(["How to play", func() -> void: _open("How to play", _about(), [["Back", back]])])
+	actions.append(["Unlocks %d/%d" % [main.open.size(), Data.UNLOCKS.size()], locker.bind(back)])
+	actions.append(["Settings", settings.bind(back)])
+	main.title.open(line, actions)
+
+
+## The few rules a first run needs.
 func intro() -> void:
-	_open("Nervewreck", [Look.prose("**Fear makes you stronger, until it breaks you.**", 25), Look.prose("Turn your ringer and your sound on.")] + _about(["**Panic", "**At", "Hold"]), [["Start", board]], true)
+	_open("Before you board", [Look.prose("Turn your ringer and your sound on.")] + _about(["**Panic", "**At", "Hold"]), [["Pick your crew", board], ["Back", main.home]])
 
 
 ## Every rule, or only the lines that start one of these ways.
@@ -31,7 +55,6 @@ func _about(only: Array = [""]) -> Array:
 
 ## Boarding: pick three of the four crew, and how dangerous the ship is.
 func board() -> void:
-	main.fight.set_intro(false)
 	var size: int = Data.RULES.crewSize
 	var on: Array = main.state.started.duplicate() if main.started else []
 	var grid := GridContainer.new()
@@ -75,9 +98,11 @@ func board() -> void:
 	var parts := [Look.prose("Take three. Each brings four cards."), grid, levels, about]
 	if main.carry:
 		parts.append(_line(main.carry, true, "You bring " + Words.prize(main.carry).name, Words.about(main.carry)))
+	if main.can_resume():
+		parts.append(Look.prose("**This ends the run you left on the %s.**" % Data.DECKS[main.state.floor - 1].name.to_lower()))
 	_open("Who goes in?", parts, [
 		["", func() -> void: main.begin(Data.CREW.keys().filter(func(who: String) -> bool: return who in on))],
-		["Unlocks: %d of %d" % [main.open.size(), Data.UNLOCKS.size()], locker.bind(board)]])
+		["Back", main.home]])
 	refresh.call()
 
 
@@ -350,7 +375,7 @@ func finish() -> void:
 		"Attacks broken": str(st.broken),
 		"Crew broken": ", ".join(st.breaks) if st.breaks else "none",
 	}))
-	_open("You made it out" if won else "Dead air", parts, [["Take one thing with you", keep]])
+	_open("You made it out" if won else "Nervewrecked", parts, [["Take one thing with you", keep]])
 
 
 ## Every run leaves something for the next one.
@@ -380,6 +405,7 @@ func keep() -> void:
 		words += " The %s you brought is worn out." % Words.prize(s.carried).name
 	_open("Take one thing", [Look.prose(words), grid, why], [["Choose one", func() -> void:
 		main.carry = chosen[0]
+		main.over = true
 		main.save()
 		Sounds.play("rare")
 		Sounds.buzz(200, 0.7)
@@ -417,20 +443,27 @@ func menu() -> void:
 	var buttons := [
 		["Keep playing", func() -> void: pass],
 		["How to play", func() -> void: _open("How to play", _about(), [["Back", menu]])],
-		["Turn sound on" if Sounds.muted else "Turn sound off", _switch.bind("muted")],
-		["Turn vibration off" if Sounds.vibrate else "Turn vibration on", _switch.bind("vibrate")],
+		["Settings", settings.bind(menu)],
 		["Unlocks", locker.bind(menu)],
 	]
 	if store.ON:
 		buttons.append(["Try the shop", shop])
-	buttons.append(["Start a new run", board])
+	buttons.append(["Main menu", main.home])
 	_open("Paused", owned, buttons)
 
 
-func _switch(setting: String) -> void:
+## back is where its last button goes.
+func settings(back: Callable) -> void:
+	_open("Settings", [], [
+		["Turn sound on" if Sounds.muted else "Turn sound off", _switch.bind("muted", back)],
+		["Turn vibration off" if Sounds.vibrate else "Turn vibration on", _switch.bind("vibrate", back)],
+		["Back", back]])
+
+
+func _switch(setting: String, back: Callable) -> void:
 	Sounds.set(setting, not Sounds.get(setting))
 	main.save()
-	menu()
+	settings(back)
 
 
 func shop() -> void:
