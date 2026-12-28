@@ -104,6 +104,7 @@ const Sound = (() => {
       hit({ from: 200, to: 5000, time: 0.35, level: 0.3, filter: 'bandpass', attack: 0.2 }); hit({ type: 'sine', from: 120, to: 36, time: 0.6, level: 0.7, delay: 0.05 });
     },
     shatter() { hit({ type: 'sine', from: 130, to: 28, time: 0.7, level: 0.9 }); for (let i = 0; i < 12; i++) hit({ type: 'square', from: 2400 - i * 150, to: 900 - i * 50, time: 0.06, level: 0.07, delay: 0.03 + i * 0.035 }); hit({ from: 6000, to: 700, time: 0.5, level: 0.35, filter: 'highpass' }); },
+    choke() { hit({ from: 3000, to: 200, time: 0.45, level: 0.3, filter: 'bandpass' }); hit({ type: 'sine', from: 240, to: 90, time: 0.4, level: 0.25 }); },
     link(n) { hit({ type: 'triangle', from: 294 * 2 ** (Math.min(12, (n - 1) * 2) / 12), time: 0.22, level: 0.2 }); }, // each card in a chain sounds a step higher
     air() { hit({ from: 900, to: 5000, time: 0.3, level: 0.25, filter: 'bandpass', attack: 0.08 }); hit({ type: 'triangle', from: 587, to: 880, time: 0.2, level: 0.14, delay: 0.05 }); },
     team() { for (const [f, d] of [[147, 0], [220, .1], [294, .2], [440, .3]]) { hit({ type: 'sawtooth', from: f, time: 0.5 - d, level: 0.12, delay: d }); hit({ type: 'sine', from: 90, to: 50, time: 0.12, level: 0.5, delay: d }); } },

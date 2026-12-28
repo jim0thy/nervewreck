@@ -10,6 +10,7 @@ const Art = (() => {
     portrait: who => img(who + '-front', 'portrait'),
     object: id => img('card-' + id.replace('+', ''), 'object'), // a rare card shares its picture
     mini: (id, label) => `<img class="mini" src="art/card-${id.replace('+', '')}.png" alt="${label || ''}" draggable="false">`,
+    mark: what => img('mark-' + what, 'mark'),
     room: type => img('map-' + type, 'sign'),
     preload: names => names.map(name => Object.assign(new Image(), { src: `art/${name}.png` })),
   };

@@ -43,7 +43,18 @@ assert.deepEqual(s.hand, []); assert.equal(last(E.endTurn(s)).hand.length, 2);
 // Threats
 assert.equal(E.forecast(fight({ panic: 95, threats: [foe('stalker')] })).damage, 20);
 assert.equal(E.forecast(fight({ panic: 20, threats: [foe('stalker')] })).damage, 4);
-assert.equal(E.forecast(fight({ threats: [foe('bloom', { step: 3 })] })).damage, 3 + 6);
+assert.equal(E.forecast(fight({ threats: [foe('bloom', { step: 3 })] })).damage, 4 + 6);
+// What each kind of attack does: two hits, a shell that lasts one turn, lost oxygen, healing.
+for (const t of Object.values(E.THREATS)) assert(t.moves.length >= 3);
+assert.equal(E.forecast(fight({ panic: 40, threats: [foe('stalker', { step: 2 })] })).damage, 2 * 2 * 2);
+s = last(E.endTurn(fight({ panic: 0, threats: [foe('crawler', { step: 2 })] })));
+assert.equal(s.threats[0].shell, 8);
+let soak = last(E.play({ ...s, panic: 0, hand: ['burst'] }, 0));
+assert.equal(soak.threats[0].hp, 100); assert.equal(soak.threats[0].shell, 2);
+assert.equal(last(E.play({ ...soak, panic: 0, hand: ['burst'], oxygen: 1 }, 0)).threats[0].hp, 96);
+assert.equal(last(E.endTurn(soak)).threats[0].shell, 0);
+s = last(E.endTurn(fight({ panic: 0, threats: [foe('screamer', { step: 2 }), foe('bloom', { step: 1, hp: 50 })] })));
+assert.equal(s.oxygen, 2); assert.equal(s.threats[1].hp, 55);
 
 // Threat levels raise damage and panic together.
 const claw = level => E.move({ ...E.enter(E.newRun(1, M, level), 0).threats[0], id: 'screamer', step: 1 });

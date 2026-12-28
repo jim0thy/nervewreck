@@ -56,6 +56,28 @@
     return [`Threats next: ${hurt}, panic to ${f.panic}`, false];
   }
 
+  // An attack in symbols, for over a threat's head, and in words, for its full list.
+  function marks(m, times) {
+    const n = m.damage && m.damage * (m.fear ? times : 1);
+    return [n && ['hit', m.hits > 1 ? `${n}×${m.hits}` : n], m.grow && ['grow', ''], m.panic && ['panic', '+' + m.panic], m.shell && ['shell', m.shell], m.choke && ['choke', '−' + m.choke], m.heal && ['heal', m.heal]]
+      .filter(Boolean).map(([what, text]) => Art.mark(what) + text).join(' ');
+  }
+  function attack(m, times) {
+    const n = m.damage && m.damage * (m.fear ? times : 1);
+    return [n && (m.hits > 1 ? `${m.hits} hits of ${n}` : `${n} damage`) + (m.fear ? ' (more as panic rises)' : m.grow ? ' (more each time)' : ''), m.panic && `+${m.panic} panic`,
+      m.shell && `shell soaks up ${m.shell}`, m.choke && `you lose ${m.choke} oxygen next turn`, m.heal && `heals ${m.heal}`].filter(Boolean).join(', ');
+  }
+  // Everything one threat can do, starting with what it does next.
+  function intel(i) {
+    const t = i >= 0 && state.threats[i], box = $('intel');
+    box.dataset.t = i; box.hidden = !t;
+    if (!t) return;
+    box.innerHTML = `<b>${THREATS[t.id].name}</b>` + THREATS[t.id].moves.map((_, k) => {
+      const m = move(t, k);
+      return `<p class="${k ? '' : 'now'}"><span>${k ? 'Then' : 'Next'}</span><span><b>${m.name}:</b> ${attack(m, mult(state))}</span></p>`;
+    }).join('');
+  }
+
   // Built once per room, so the creatures keep moving while numbers change.
   function buildThreats() {
     const key = state.fights + state.threats.map(t => t.id).join();
@@ -100,8 +122,9 @@
       el.className = `threat ${s.threats.length === 1 ? 'solo ' : ''}${dead ? 'dead' : i === s.target ? 'aim' : ''}`;
       el.disabled = dead;
       const mv = move(t);
-      el.children[0].innerHTML = (mv.damage ? `<span>${mv.damage * (mv.fear ? mult(view) : 1)} damage</span>` : '') + (mv.panic ? `<span>+${mv.panic} panic</span>` : '') + (mv.grow ? '<span class="grow">growing</span>' : '');
-      el.children[1].textContent = `${d.name} ${after < t.hp ? `${t.hp} → ${after}` : t.hp}`;
+el.children[0].innerHTML = `<b>${mv.name}</b><span>${marks(mv, mult(view))}</span>`;
+      el.children[1].innerHTML = `<span>${d.name} ${after < t.hp ? `${t.hp} → ${after}` : t.hp}${t.shell ? ` ${Art.mark('shell')}${t.shell}` : ''}</span>`;
+      el.classList.toggle('shelled', t.shell > 0);
       el.children[2].children[0].style.width = 100 * t.hp / d.hp + '%';
       el.children[2].children[1].style.width = 100 * after / d.hp + '%';
     }
@@ -218,7 +241,7 @@
     state = { ...now, threats: before.threats, oxygen: before.oxygen - (step.cost || 0), target: before.target, health: before.health, block: before.block, status: 'play' };
     render();
     if (surge(mood)) await hold(200);
-    const struck = [...$('threats').children].filter((_, i) => now.threats[i].hp < before.threats[i].hp), aimed = struck.filter(el => +el.dataset.t === (step.hit.at ?? +el.dataset.t));
+    const struck = [...$('threats').children].filter((_, i) => now.threats[i].hp < before.threats[i].hp || (now.threats[i].shell || 0) < (before.threats[i].shell || 0)), aimed = struck.filter(el => +el.dataset.t === (step.hit.at ?? +el.dataset.t));
     if (times > 1 && aimed.length && !hurry) {
       const counts = aimed.map(el => { const c = document.createElement('span'); c.className = 'count'; c.textContent = base; c.style.fontSize = '56px'; el.append(c); return c; });
       Sound.play('tick', 0);
@@ -302,12 +325,13 @@
     const now = step.state, bodies = [...$('threats').children];
     let hit = 0;
     now.threats.forEach((t, i) => {
-      const had = before.threats[i] ? before.threats[i].hp : 0, lost = had - t.hp;
-      if (lost <= 0 || !bodies[i]) return;
-      const full = step.hit && (step.hit.at ?? i) === i ? Math.max(step.hit.damage, lost) : lost;
+      const was = before.threats[i] || t, lost = was.hp - t.hp, soaked = step.by === undefined ? Math.max(0, (was.shell || 0) - (t.shell || 0)) : 0;
+      if ((lost <= 0 && !soaked) || !bodies[i]) return;
+      if (soaked) { pop(bodies[i], `Shell −${soaked}`, 27, 'soak'); Sound.play('guard'); }
+      const full = step.hit && (step.hit.at ?? i) === i ? Math.max(step.hit.damage, lost) : lost + soaked;
       hit = Math.max(hit, full);
       pop(bodies[i], full, 40 + Math.min(64, full * .8), full >= 60 ? 'huge' : '');
-      if (t.hp <= 0) { shatter(bodies[i], t.id); if (full > lost) pop(bodies[i], `Overkill +${full - lost}`, 27, 'over'); }
+      if (t.hp <= 0) { shatter(bodies[i], t.id); if (full > lost + soaked) pop(bodies[i], `Overkill +${full - lost - soaked}`, 27, 'over'); }
       else if (!still) bodies[i].children[3].animate([{ translate: '0' }, { translate: '7px -9px' }, { translate: '-5px 0' }, { translate: '0' }], { duration: 260 });
     });
     if (hit) { const p = Math.min(1, hit / 70); Sound.play('shot', p); flash('#fff6dc', .2 + p * .35); jolt(p); }
@@ -321,10 +345,29 @@
     if (step.kind === 'relic') Sound.play('device');
     if (step.kind === 'close') { banner('Close call', '+1 oxygen'); Sound.play('close'); }
     if (step.by !== undefined) {
-      const b = bodies[step.by], hurt = before.health - now.health;
-      Sound.play(before.threats[step.by].id);
-      if (!still) b.children[3].animate([{ scale: '1' }, { scale: step.kind === 'hurt' ? '1.45' : '1.12', offset: .35 }, { scale: '1' }], { duration: 520, easing: 'ease-out' });
-      if (hurt > 0) { flash(getComputedStyle(document.documentElement).getPropertyValue('--red'), .7); jolt(Math.min(1, hurt / 20)); pop($('vitals'), '−' + hurt, 46, 'lost'); if (!still) $('vitals').animate([{ background: '#e4f6ee' }, { background: '#142029' }], { duration: 500, easing: 'steps(5)' }); }
+      const b = bodies[step.by], hurt = before.health - now.health, m = step.move || {}, foe = now.threats[step.by], first = before.threats[step.by].step !== foe.step;
+      if (first) {
+        Sound.play(before.threats[step.by].id);
+        pop(b, m.name || '', 30, 'called');
+        if (m.shell) { Sound.play('guard'); if (!still) b.children[3].animate([{ filter: 'brightness(3) saturate(0)' }, { filter: 'none' }], { duration: 500, easing: 'steps(6)' }); }
+        if (m.heal && foe.hp > before.threats[step.by].hp) pop(b, `+${foe.hp - before.threats[step.by].hp}`, 34, 'mend');
+        if (m.choke) { Sound.play('choke'); pop($('oxygen'), `−${m.choke} next turn`, 26); }
+      }
+      if (step.kind !== 'hurt') { if (!still) b.children[3].animate([{ scale: '1' }, { scale: '1.12', offset: .35 }, { scale: '1' }], { duration: 520, easing: 'ease-out' }); return; }
+      // Each hit of the attack lands on its own.
+      const hits = m.hits || 1, share = Math.ceil(hurt / hits);
+      for (let k = 0; k < hits; k++) setTimeout(() => {
+        const part = Math.min(share, hurt - share * k);
+        if (!still) {
+          b.children[3].animate([{ scale: '1' }, { scale: hits > 1 ? '1.25' : '1.45', offset: .35 }, { scale: '1' }], { duration: hits > 1 ? 190 : 520, easing: 'ease-out' });
+          $('slash').animate([{ opacity: 1, clipPath: 'inset(0 0 100% 0)' }, { opacity: 1, clipPath: 'inset(0)', offset: .4 }, { opacity: 0, clipPath: 'inset(0)' }], { duration: 260, easing: 'steps(6)' });
+          $('slash').style.transform = `scaleX(${k % 2 ? -1 : 1})`;
+        }
+        if (part <= 0) { if (!k) { pop($('vitals'), 'Blocked', 34, 'lost'); Sound.play('guard'); } return; }
+        if (k) Sound.play('shot', .15);
+        flash(getComputedStyle(document.documentElement).getPropertyValue('--red'), hits > 1 ? .4 : .7); jolt(Math.min(1, part / 20)); pop($('vitals'), '−' + part, 46, 'lost');
+        if (!still) $('vitals').animate([{ background: '#e4f6ee' }, { background: '#142029' }], { duration: 500, easing: 'steps(5)' });
+      }, k * 200);
     }
   }
 
@@ -405,6 +448,7 @@
 
   async function run(steps) {
     if (!steps.length) return;
+    intel(-1);
     picked = -1; busy = true; hurry = false;
     for (const [i, step] of steps.entries()) {
       const before = state;
@@ -447,7 +491,7 @@
     <p><b>At 100 someone breaks.</b> It is whoever acted last, and all their cards are gone for the rest of the run. The Android can’t break.</p>
     <p><b>Close call:</b> once a fight, end a turn at 90 or more and get through it unbroken for +1 oxygen.</p>
     <p><b>All together:</b> when all three crew act in one turn, every threat takes 3 damage for each card played so far. Lose someone and you lose this too.</p>
-    <p>A kill gives back 1 oxygen.</p>
+    <p>A kill gives back 1 oxygen. Tap a threat to see every attack it has.</p>
     <p>Hold a card to see what it does. Swipe it up to play it, or tap it twice. Pick your way up through the ship to the bridge.</p>`;
   // Boarding: pick three of the four crew.
   function board() {
@@ -692,12 +736,14 @@
     const i = +el.dataset.c;
     if (picked === i) run(Engine.play(state, i)); else pick(i);
   });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('[data-t]')) intel(-1); });
   $('threats').addEventListener('click', e => {
     const el = e.target.closest('[data-t]');
     if (!el || !ready()) return;
     state.target = +el.dataset.t;
     if (picked >= 0 && single(state.hand[picked])) { run(Engine.play(state, picked)); return; }
     save(); drawView();
+    intel($('intel').hidden || $('intel').dataset.t !== el.dataset.t ? +el.dataset.t : -1);
   });
   $('end').addEventListener('click', () => { if (ready()) run(Engine.endTurn(state)); });
   document.addEventListener('pointerdown', () => { lastTouch = performance.now(); if (busy) hurry = true; Sound.start(); });
@@ -707,7 +753,7 @@
 
   // Fetch the pictures early, so nothing pops in mid-fight.
   const pictures = Art.preload([...Object.keys(CARDS).filter(id => !CARDS[id].rare), ...Object.keys(RELICS), ...Object.keys(RESTS)].map(id => 'card-' + id)
-    .concat(Object.keys(THREATS).flatMap(id => ['cold', 'alarm'].map(k => `${id}-${k}`)), Object.keys(CREW).flatMap(id => ['cold', 'alarm', 'front'].map(k => `${id}-${k}`)), 'deck'));
+    .concat(Object.keys(THREATS).flatMap(id => ['cold', 'alarm'].map(k => `${id}-${k}`)), Object.keys(CREW).flatMap(id => ['cold', 'alarm', 'front'].map(k => `${id}-${k}`)), ['hit', 'panic', 'shell', 'choke', 'heal', 'grow'].map(k => 'mark-' + k), 'deck'));
 
   function start(data) {
     const usable = x => (x && x.state && x.state.v === 3 ? x : null);

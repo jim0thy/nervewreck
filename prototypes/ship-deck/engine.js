@@ -116,13 +116,14 @@ const Engine = (() => {
     { id: 'core', text: 'Reach the Captain with all three crew.', done: s => !!s.at && s.at[0] === DECK_PLAN.length - 1 && s.crew.length === RULES.crewSize },
   ];
 
-  // Moves repeat in order. fear: your multiplier applies to its damage. grow: hits harder each time.
+  // Moves repeat in order. fear: your multiplier applies to its damage. grow: hits harder each time. hits: lands that many times.
+  // shell: soaks up damage until its next move. choke: you start your next turn with less oxygen. heal: it recovers.
   const THREATS = {
-    crawler:  { name: 'Crawler',  hp: 40, moves: [{ name: 'Claw', damage: 7 }, { name: 'Skitter', damage: 5, panic: 5 }] },
-    screamer: { name: 'Screamer', hp: 34, moves: [{ name: 'Wail', panic: 8 }, { name: 'Shriek', damage: 4, panic: 13 }] },
-    stalker:  { name: 'Stalker',  hp: 60, moves: [{ name: 'Hunt', damage: 4, fear: true }, { name: 'Circle', damage: 2, fear: true, panic: 4 }] },
-    bloom:    { name: 'Bloom',    hp: 46, moves: [{ name: 'Spread', damage: 3, grow: 2 }] },
-    captain:  { name: 'Captain',  hp: 170, moves: [{ name: 'Roll call', damage: 11, grow: 1 }, { name: 'Stare', damage: 3, fear: true, panic: 8 }, { name: 'Order', damage: 6, panic: 14 }] },
+    crawler:  { name: 'Crawler',  hp: 40, moves: [{ name: 'Claw', damage: 7 }, { name: 'Skitter', damage: 5, panic: 5 }, { name: 'Shell up', damage: 3, shell: 8 }] },
+    screamer: { name: 'Screamer', hp: 34, moves: [{ name: 'Wail', panic: 8 }, { name: 'Shriek', damage: 4, panic: 13 }, { name: 'Stifle', panic: 4, choke: 1 }] },
+    stalker:  { name: 'Stalker',  hp: 60, moves: [{ name: 'Hunt', damage: 4, fear: true }, { name: 'Circle', damage: 2, fear: true, panic: 4 }, { name: 'Rend', damage: 2, hits: 2, fear: true }] },
+    bloom:    { name: 'Bloom',    hp: 46, moves: [{ name: 'Spread', damage: 4, grow: 2 }, { name: 'Spores', panic: 7, heal: 5 }, { name: 'Strangle', damage: 3, grow: 1, choke: 1 }] },
+    captain:  { name: 'Captain',  hp: 152, moves: [{ name: 'Roll call', damage: 11, grow: 1 }, { name: 'Stare', damage: 3, fear: true, panic: 8 }, { name: 'Reel in', damage: 4, hits: 3 }, { name: 'Order', damage: 6, panic: 12 }, { name: 'Close ranks', shell: 20, panic: 5 }] },
   };
   const ROOMS = {
     fight:   { name: 'Threats', prize: 'a new card' },
@@ -154,8 +155,8 @@ const Engine = (() => {
   // Threat levels hit harder and frighten more. Health moves less, so fights don't get longer.
   const LEVELS = [
     { name: 'Static', damage: 1.26, panic: 0, hp: 1.2, text: 'For a first run.' },
-    { name: 'Mayday', damage: 1.38, panic: 1, hp: 1.25, text: 'They hit harder and frighten more.' },
-    { name: 'Last Words', damage: 1.56, panic: 2, hp: 1.32, text: 'A mistake costs you someone.' },
+    { name: 'Mayday', damage: 1.35, panic: 1, hp: 1.25, text: 'They hit harder and frighten more.' },
+    { name: 'Last Words', damage: 1.51, panic: 2, hp: 1.32, text: 'A mistake costs you someone.' },
     { name: 'Dead Air', damage: 1.72, panic: 4, hp: 1.38, text: 'Nobody should come back from this.' },
   ];
 
@@ -187,11 +188,14 @@ const Engine = (() => {
   const mult = (s, panic = s.panic) => (has(s, 'ice') && panic < RULES.calm ? 4 : RULES.curve.find(([at]) => panic >= at)[1])
     + (has(s, 'tags') ? s.stats.breaks.length : 0);
   const living = s => s.threats.filter(t => t.hp > 0);
-  const move = t => {
+  const move = (t, ahead = 0) => { // ahead: how many turns further on
+    t = { ...t, step: t.step + ahead };
     const all = THREATS[t.id].moves, m = all[t.step % all.length];
     return {
       ...m,
-      damage: m.damage && Math.round(m.damage * t.power) + (m.grow || 0) * t.step,
+      hits: m.hits || 1,
+      damage: m.damage && Math.round(m.damage * t.power) + (m.grow || 0) * t.step, // for each hit
+      shell: m.shell && Math.round(m.shell * t.power), heal: m.heal && Math.round(m.heal * t.power),
       panic: m.panic && m.panic + (t.fright || 0),
     };
   };
@@ -328,7 +332,9 @@ const Engine = (() => {
 
   // The fight
   function hit(s, t, amount, name) {
-    t.hp = Math.max(0, t.hp - amount);
+    const soaked = Math.min(t.shell || 0, amount);
+    if (soaked) t.shell -= soaked;
+    t.hp = Math.max(0, t.hp - amount + soaked);
     if (amount > s.stats.best) { s.stats.best = amount; s.stats.bestName = name; }
   }
   let fired = []; // relics that did something since the last step, in order, for the page to show
@@ -379,7 +385,7 @@ const Engine = (() => {
     const steps = [];
     fired = [];
     s.played ||= []; // runs saved before this pile existed
-    return [steps, (text, kind, by, hit) => { steps.push({ text, kind, state: copy(s), by, hit, fired }); fired = []; }];
+    return [steps, (text, kind, by, hit, move) => { steps.push({ text, kind, state: copy(s), by, hit, move, fired }); fired = []; }];
   }
 
   const canPlay = (s, i) => s.status === 'play' && !!s.hand[i] && CARDS[s.hand[i]].cost <= s.oxygen;
@@ -440,10 +446,10 @@ const Engine = (() => {
       const alive = living(s).length;
       const targets = c.all ? living(s) : [s.threats[s.target]];
       if (has(s, 'ice') && s.panic < RULES.calm && w.damage > c.damage) fire('ice', '×4');
-      let over = c.all ? 0 : w.damage - targets[0].hp;
+      let over = c.all ? 0 : w.damage - targets[0].hp - (targets[0].shell || 0);
       for (const t of targets) hit(s, t, w.damage, c.name);
       while (has(s, 'spill') && over > 0 && living(s).length) {
-        const next = living(s)[0], had = next.hp;
+        const next = living(s)[0], had = next.hp + (next.shell || 0);
         fire('spill', `${over} more`);
         hit(s, next, over, 'Spillover'); over -= had;
       }
@@ -492,18 +498,21 @@ const Engine = (() => {
       if (t.hp <= 0) continue; // Dog Tags can kill between moves
       const m = move(t), by = s.threats.indexOf(t);
       t.step++;
+      t.shell = m.shell || 0;
+      if (m.heal) t.hp = Math.min(t.max, t.hp + m.heal);
+      if (m.choke) s.debt += m.choke;
       // Damage lands before the same move's panic, so the shown number holds.
       if (m.damage) {
-        const raw = m.damage * (m.fear ? mult(s) : 1);
+        const raw = m.damage * m.hits * (m.fear ? mult(s) : 1);
         const soaked = Math.min(s.block, raw);
         s.block -= soaked;
         s.health = Math.max(0, s.health - (raw - soaked));
         if (s.health <= 0) s.status = 'lost';
-        log(`${THREATS[t.id].name}: ${m.name}, ${raw - soaked} damage${soaked ? ` (${soaked} blocked)` : ''}.`, 'hurt', by);
+        log(`${THREATS[t.id].name}: ${m.name}, ${raw - soaked} damage${soaked ? ` (${soaked} blocked)` : ''}.`, 'hurt', by, undefined, m);
         if (s.status !== 'play') return steps;
       }
       if (m.panic) {
-        if (!setPanic(s, s.panic + m.panic, log)) log(`${THREATS[t.id].name}: ${m.name}, +${m.panic} panic.`, 'fear', by);
+        if (!setPanic(s, s.panic + m.panic, log)) log(`${THREATS[t.id].name}: ${m.name}, +${m.panic} panic.`, 'fear', by, undefined, m);
         if (s.status !== 'play') return steps;
       }
     }

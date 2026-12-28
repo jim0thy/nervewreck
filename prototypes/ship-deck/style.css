@@ -35,8 +35,14 @@ header{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:10px
 #threats{position:absolute;inset:40px 6px 11%;display:flex;justify-content:center}
 .threat{flex:0 1 158px;display:flex;flex-direction:column;align-items:center;font-size:20px;line-height:.95;position:relative;text-shadow:2px 2px #05080c}
 .threat .next{min-height:38px;display:flex;flex-direction:column;justify-content:flex-end;font-size:24px;line-height:.85}
+.threat .next b{font-size:21px;color:var(--soft)}.threat .next span{display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
+.mark{width:22px;height:22px;filter:drop-shadow(2px 2px 0 #05080c)}.mark:not(:first-child){margin-inline-start:6px}
+.threat.shelled .fig i{filter:drop-shadow(2px 0 0 #a5cfcd) drop-shadow(-2px 0 0 #a5cfcd) drop-shadow(0 -2px 0 #a5cfcd)}.threat.shelled .tag{box-shadow:inset 0 0 0 2px #a5cfcd}
+.pop.soak{color:#a5cfcd;top:20%;white-space:nowrap}.pop.mend{color:#93e6c4;top:56%}.threat .tag span{white-space:nowrap}.threat .tag .mark{display:inline-block;width:16.5px;height:16.5px;margin:0 1px 0 4px;vertical-align:-2px;filter:none}.pop.called{top:42%;color:#fff;white-space:nowrap}
+#slash{position:absolute;inset:8% 12%;opacity:0;pointer-events:none;background:linear-gradient(105deg,#0000 22%,#ff8f52 22% 24%,#fff 24% 26%,#0000 26% 44%,#ff8f52 44% 46%,#fff 46% 49%,#0000 49% 68%,#ff8f52 68% 70%,#fff 70% 72%,#0000 72%)}
+#intel{position:absolute;inset:auto 0 0;z-index:3;background:#0b1219f2;box-shadow:inset 0 4px var(--line);padding:12px 16px 10px;display:grid;gap:5px;color:var(--soft);line-height:1}#intel[hidden]{display:none}#intel>b{font-size:26px;color:var(--text)}#intel p{margin:0;display:grid;grid-template-columns:42px 1fr}#intel p b{color:var(--text)}#intel .now b{color:#ffde7a}
 .threat .tag{background:var(--ink);padding:3px 9px 4px;margin-top:4px;white-space:nowrap;font-size:20px;clip-path:var(--cut)}
-.threat.aim .tag{background:var(--text);color:var(--ink);text-shadow:none}
+.threat.aim .tag{background:var(--text);color:var(--ink);text-shadow:none}.threat.aim .tag .mark{filter:brightness(.4)}
 .threat .hp{width:84px;height:8px;background:var(--ink);margin-top:2px}
 .hp i{position:absolute;inset:2px auto 2px 2px;max-width:calc(100% - 4px);background:#f2562b}.hp i+i{background:var(--text)}
 .threat .next,.threat .tag,.threat .hp{z-index:1;position:relative}
@@ -214,6 +220,7 @@ body:has(#deck:not([hidden])) #game{visibility:hidden}
 @media(max-height:600px){#plan{--k:1.3334}.room{width:42px;height:42px;margin:-21px 0 0 -21px}}
 @media(max-height:690px){#heart{font-size:34px;line-height:26px;min-width:62px}#heart svg{width:18px;height:18px}#healthbar{height:24px}#healthbar b{font-size:19px;line-height:23px}#next{font-size:18px;line-height:14px;min-width:58px}#vitals{padding-block:2px 6px}}
 @media(max-height:600px){#crew{--px:1}}
+@media(max-height:690px){.mark{width:16.5px;height:16.5px}.threat .next b{font-size:18px}.threat .next{font-size:21px}}
 @media(max-width:350px){.well{font-size:19px}#condition{line-height:1}.card .name,.card .up{font-size:15px}#info b{font-size:21px}.fig{--px:1}#oxygen span{display:none}#levels{gap:4px}#levels button{font-size:18px}}
 @media(min-height:1000px){:root{--px:3}#crew,.portrait{--px:2}}
 @media(prefers-reduced-motion:reduce){.fig i,.card,.room.can,#vitals #heart,#crew .edge img{animation:none!important}#tunnel{transition:none}}

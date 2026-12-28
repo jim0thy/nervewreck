@@ -12,7 +12,7 @@ const STYLES = {
 };
 const BREAK_COST = 45;
 function score(s, start, feel) {
-  let v = -s.threats.reduce((n, t) => n + t.hp + (t.hp > 0 ? 14 : 0), 0);
+  let v = -s.threats.reduce((n, t) => n + t.hp + (t.hp > 0 ? 14 + (t.shell || 0) * .6 : 0), 0);
   v -= BREAK_COST * (s.stats.breaks.length - start.stats.breaks.length);
   for (const id of s.devices) { const w = E.deviceWorth(s, id); v += 2.2 * (w.damage * (w.all ? 2 : 1) + w.block - w.panic * .6); }
   if (s.status === 'cleared' || s.status === 'won') return v + 500 + s.health * 2;
