@@ -7,6 +7,10 @@ Open this folder in Godot and press Play. To build:
     game/tools/iphone.sh YOUR_APPLE_TEAM_ID     # an Xcode project, on a Mac with Xcode
     GODOT=path/to/godot game/web/build.sh       # the web page, into game/build/web
 
+The game needs iOS 17 or later, because the purchase add-on does.
+
+It won't build for the simulator on an Apple silicon Mac with Godot's standard export templates. Their simulator library is Intel only, and iOS 27 simulators need Apple silicon code. The purchase add-on has no simulator version either.
+
 Run the iPhone version from Xcode, not from the phone's home screen, when testing the shop. Apple's local test shop only works that way. If the shop doesn't know the product, choose `unlock.storekit` in Xcode under Product > Scheme > Edit Scheme > Run > Options.
 
 ## What to check on the phone
