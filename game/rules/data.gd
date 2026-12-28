@@ -255,6 +255,7 @@ const HAZARDS := {
 ## A nest is a raid. Every egg holds a prize: break it before it hatches and the prize is
 ## yours. You can get out on any turn, and after the last one a Matron comes back.
 const NEST := {
+	"call": "Break eggs, take the prizes, get out in time",
 	"turns": 5,
 	"blow": 18, # what she does to you on the way out
 	"eggs": [ # size is times an Egg's health
