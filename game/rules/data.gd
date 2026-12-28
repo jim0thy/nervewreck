@@ -28,7 +28,7 @@ const CREW := {
 const CARD := {
 	"damage": 0, "block": 0, "heal": 0, "draw": 0, "panic": 0,
 	"setPanic": -1, # panic goes to this, whatever it was
-	"debt": 0, # oxygen lost next turn
+	"debt": 0, # oxygen lost next turn, or gained if it is below 0
 	"all": false, # hits every threat
 	"calm": false, # damage and block double below 40 panic, and the multiplier never applies
 	"flat": false, # the multiplier never applies
@@ -41,7 +41,7 @@ const CARD := {
 	"pierce": false, # goes through a shell
 	"numb": false, # blocks 1 more for every 10 panic
 	"mark": 0, # everything that hits this threat does this much more, until your next turn
-	"stun": false, # the threat loses its next turn
+	"stun": false, # the threat loses its next turn, or every threat does with all
 	"once": false, # gone until the next fight, so nobody stalls to heal
 	"device": {}, # stays for the fight and acts every turn
 	"core": false, # in the deck from the start; the rest are found
@@ -97,16 +97,19 @@ const _CARDS := {
 	"finish": {"crew": "Marine", "name": "Finish It", "cost": 1, "damage": 5, "finish": true, "panic": 10},
 	"shock": {"crew": "Marine", "name": "Shock Grenade", "cost": 1, "damage": 4, "stagger": 3, "panic": 8},
 	"cry": {"crew": "Marine", "name": "War Cry", "cost": 0, "air": 1, "panic": 15},
+	"o2": {"crew": "Marine", "name": "Oxygen Tank", "cost": 1, "debt": -2},
 	"grit": {"crew": "Marine", "name": "Grit Teeth", "cost": 0, "damage": 6, "pain": 3, "panic": 3},
 
 	"weak": {"crew": "Medic", "name": "Weak Spot", "cost": 1, "mark": 6},
 	"scalpel": {"crew": "Medic", "name": "Scalpel", "cost": 0, "damage": 3, "panic": 5},
 	"transfuse": {"crew": "Medic", "name": "Transfusion", "cost": 1, "damage": 6, "heal": 4, "once": true},
 	"mask": {"crew": "Medic", "name": "Oxygen Mask", "cost": 0, "air": 2, "once": true},
+	"scream": {"crew": "Medic", "name": "Scream", "cost": 1, "damage": 2, "all": true, "stagger": 5, "panic": 20},
 	"numb": {"crew": "Medic", "name": "Go Numb", "cost": 1, "block": 4, "numb": true},
 
 	"arc": {"crew": "Engineer", "name": "Discharge", "cost": 1, "damage": 3, "per": {"device": 3}, "calm": true},
 	"tools": {"crew": "Engineer", "name": "Toolbox", "cost": 1, "draw": 3},
+	"radio": {"crew": "Engineer", "name": "Radio", "cost": 1, "draw": 2, "panic": -10},
 	"decoy": {"crew": "Engineer", "name": "Decoy", "cost": 2, "stun": true, "once": true},
 	"barricade": {"crew": "Engineer", "name": "Barricade", "cost": 2, "block": 12, "calm": true},
 	"scrubber": {"crew": "Engineer", "name": "Air Scrubber", "cost": 3, "device": {"air": 1}},
@@ -120,7 +123,8 @@ const _CARDS := {
 	"drone": {"crew": "Engineer", "token": true, "name": "Drone", "cost": 1, "device": {"damage": 3}}, # from the Spare Battery
 
 	"steady": {"crew": "Medic", "name": "Steady Hands", "cost": 1, "damage": 14, "flat": true, "panic": -15, "from": ["sedate", "rivet"]},
-	"fireball": {"crew": "Marine", "name": "Fireball", "cost": 2, "damage": 7, "all": true, "panic": 16, "debt": 1, "from": ["flare", "breach"]},
+	"fireball": {"crew": "Marine", "name": "Fireball", "cost": 2, "damage": 7, "all": true, "panic": 16, "debt": 1, "from": ["flare", "o2"]},
+	"distress": {"crew": "Medic", "name": "Distress Call", "cost": 2, "stun": true, "all": true, "panic": 30, "once": true, "from": ["scream", "radio"]},
 	"berserk": {"crew": "Marine", "name": "Berserk", "cost": 1, "damage": 9, "panic": 20, "draw": 1, "from": ["shotgun", "adren"]},
 	"digin": {"crew": "Marine", "name": "Dig In", "cost": 1, "block": 13, "panic": -5, "from": ["brace", "breath"]},
 	"stabil": {"crew": "Medic", "name": "Stabilise", "cost": 1, "heal": 10, "setPanic": 85, "draw": 1, "once": true, "from": ["dress", "pulse"]},
@@ -420,6 +424,7 @@ static func _rare(c: Dictionary) -> Dictionary:
 	r.draw += 1 if c.draw else 0
 	r.mark = ceili(c.mark * 1.5)
 	r.air += 1 if c.air else 0
+	r.debt -= 1 if c.debt < 0 else 0
 	if c.panic < 0 and not c.block:
 		r.panic = roundi(c.panic * 1.3)
 	if c.device:

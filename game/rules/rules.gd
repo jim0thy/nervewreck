@@ -134,7 +134,7 @@ static func base_damage(s: Dictionary, c: Dictionary) -> int:
 ## Whether a card is meant for one threat.
 static func aims(id: String) -> bool:
 	var c: Dictionary = Data.CARDS[id]
-	return (c.damage and not c.all) or c.mark or c.stun
+	return (c.damage and not c.all) or c.mark or (c.stun and not c.all)
 
 
 ## The cards played this turn that can be drawn again. Once a turn, when a crew member is lost

@@ -112,8 +112,9 @@ func play(i: int) -> Turn:
 	if aimed.hp > 0 and s.status == "play":
 		aimed.mark = aimed.get("mark", 0) + c.mark
 		if c.stun:
-			aimed.stunned = true
-			aimed.charge = 0
+			for t: Dictionary in Rules.living(s) if c.all else [aimed]:
+				t.stunned = true
+				t.charge = 0
 	s.block += w.block
 	if c.heal:
 		Rules.heal(s, c.heal)
