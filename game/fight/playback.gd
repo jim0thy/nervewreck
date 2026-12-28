@@ -237,7 +237,7 @@ func _show(step: Dictionary, before: Dictionary) -> void:
 	if step.kind == "left":
 		effects.banner(_in_scene(0, 0.62).y, "You got out", "%d prize%s" % [now.haul.size(), "" if now.haul.size() == 1 else "s"])
 		Sounds.play("door")
-	if step.kind == "driven":
+	if step.kind == "driven" and now.out == "driven":
 		fight.stage.shade = 1.0
 		fight.impact(_in_scene(0.5, 0.4), Look.RED, 0.12)
 		effects.slash(_scene_box(), false)
