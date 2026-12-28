@@ -5,6 +5,7 @@ const NOTES := [0, 0, 3, 5, 7, 10, 12, 15, 17, 19] ## each link of a chain sound
 const RELIC_NOTES := [0, 3, 5, 7, 10, 12]
 const PAUSES := {"close": 1.2, "last": 1.3, "fled": 1.1, "stunned": 0.5, "hit": 0.42, "card": 0.42, "relic": 0.42, "team": 0.42} ## after a step, in seconds
 const PAUSE := 0.8
+const BIG := 40 ## damage that makes the room burst
 
 var busy := false
 var hurry := false ## the player has tapped to move things along
@@ -85,6 +86,10 @@ func _strike(step: Dictionary, before: Dictionary) -> void:
 	fight.render(thrown_to)
 	if _surge(mood):
 		await _hold(0.2)
+	if step.kind == "hit" and hit.times >= 3 and now.chain > before.chain:
+		var pile: String = "played" if now.played.size() > before.played.size() else "spent"
+		_panels([Data.CARDS[now[pile][-1]].crew])
+		await _hold(0.12)
 	var struck := _still_there(now, before).filter(func(i: int) -> bool:
 		return now.threats[i].hp < before.threats[i].hp or now.threats[i].shell < before.threats[i].shell)
 	var aimed := struck.filter(func(i: int) -> bool: return hit.at in [Turn.EVERYONE, i])
@@ -92,12 +97,20 @@ func _strike(step: Dictionary, before: Dictionary) -> void:
 		await _count_up(hit, aimed, step.kind == "team")
 	# Everything stops for a moment on a killing blow, and for longer on the last one.
 	var dead := struck.filter(func(i: int) -> bool: return now.threats[i].hp <= 0)
-	if dead and not Look.still:
-		for i: int in dead:
+	if struck and (dead or hit.damage >= BIG) and not Look.still:
+		for i: int in struck:
 			fight.threats[i].freeze()
-		await get_tree().create_timer(0.09 if now.status == "play" else 0.19).timeout
+		var time := 0.07 + (0.05 if dead else 0.0) + (0.1 if now.status != "play" else 0.0)
+		fight.impact(fight.threats[struck[0]].heart(), Look.GOLD if hit.damage >= BIG * 2 else Look.TEXT, time)
+		await get_tree().create_timer(time).timeout
 	landing = {}
 	fight.state = before
+
+
+func _panels(crew: Array) -> void:
+	Sounds.play("flip")
+	var box := _scene_box()
+	fight.effects.cut_in(crew, Rect2(box.position + box.size * Vector2(0, 0.62), box.size * Vector2(1, 0.32)))
 
 
 ## The threats that are in both states. One that hatched or turned up in between is new.
@@ -141,8 +154,7 @@ func _gather() -> void:
 	Sounds.play("team")
 	Sounds.buzz(200, 0.5)
 	fight.effects.pop(_in_scene(0.5, 0.74), "All together", 42, Color.WHITE)
-	if not Look.still:
-		fight.crew.lunge()
+	_panels(fight.state.crew)
 	await _hold(0.38)
 
 
@@ -260,7 +272,7 @@ func _show_charges(step: Dictionary, before: Dictionary) -> void:
 			Sounds.buzz(180, 0.8)
 			effects.flash(_scene_box(), Look.GOLD, 0.6)
 			effects.sparks(at + Vector2(0, 40), Look.GOLD, 26, 170)
-			fight.threats[i].flinch()
+			fight.threats[i].flinch(1)
 			fight.shake(0.8)
 			effects.banner(_in_scene(0, 0.62).y, Rules.move(was).name + " broken", "The %s loses its turn" % Data.THREATS[t.id].name, Look.ORANGE)
 		elif t.charge > 0 and not was.charge and t.hp > 0:
@@ -287,7 +299,7 @@ func _show_wounds(step: Dictionary, before: Dictionary) -> int:
 		biggest = maxi(biggest, full)
 		effects.pop(at, str(full), 40 + mini(64, int(full * 0.8)), Look.GOLD if full >= 60 else Look.CREAM)
 		if t.hp > 0:
-			threat.flinch()
+			threat.flinch(minf(1, full / 50.0))
 			continue
 		Sounds.play("die")
 		Sounds.play("shatter")
@@ -344,7 +356,7 @@ func _land(t: Threat, damage: int, nth: int, several: bool) -> void:
 	if not is_instance_valid(t):
 		return
 	var effects: Control = fight.effects
-	t.lunge(0.25 if several else 0.45, 0.19 if several else 0.52)
+	t.lunge(0.25 if several else 0.6, 0.24 if several else 0.52)
 	effects.slash(_scene_box(), nth % 2 == 1)
 	var at: Vector2 = fight.vitals.global_position + Vector2(fight.vitals.size.x * 0.5, 0)
 	if damage <= 0:
