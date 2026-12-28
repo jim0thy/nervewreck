@@ -1,0 +1,185 @@
+extends Control
+## The whole game: which screen a run is on, records, unlocks and saving.
+
+const WIDEST := 480.0 ## the game never gets wider than this
+const SAVE := "user://run.dat"
+const SAVED := ["runs", "playtime", "level", "best", "open"] ## kept between runs
+
+var state: Dictionary:
+	get: return fight.true_state()
+var started := false
+var runs := 0
+var playtime := 0.0
+var level := 1
+var best := {"hit": 0, "name": "", "chain": 0}
+var open: Array = [] ## the prizes earned so far, which stay earned between runs
+var fresh: Array = [] ## earned in this run
+var _told := false # one notice for a new record is enough
+var _last_touch := 0.0
+var _safe := Rect2()
+
+@onready var fight: Control = $Fight
+@onready var map: Control = $Map
+@onready var sheet: Control = $Sheet
+@onready var toast: Control = $Toast
+@onready var panels: Node = $Panels
+
+
+func _ready() -> void:
+	theme = Look.theme()
+	Look.still = DisplayServer.accessibility_should_reduce_animation() == 1
+	fight.playback.gone = $Gone
+	# In a fight the strip sits over the crew, clear of the threats' next attacks.
+	toast.place = func() -> float: return fight.gauge.global_position.y if state.status == "play" else 0.0
+	fight.moved.connect(func() -> void:
+		_progress()
+		save())
+	fight.over.connect(_go)
+	fight.menu_pressed.connect(panels.menu)
+	map.menu_pressed.connect(panels.menu)
+	map.entered.connect(func(lane: int) -> void:
+		var s := Rules.enter(state, lane)
+		Sounds.play("signal" if s.status == "signal" else "door")
+		Sounds.buzz(60, 0.4)
+		show_run(s))
+	get_viewport().size_changed.connect(_fit_phone)
+	resized.connect(_fit_phone)
+	_fit_phone()
+
+	await get_tree().process_frame # the containers lay themselves out first
+	var saved := _load()
+	if saved:
+		for key: String in SAVED:
+			set(key, saved[key])
+		Sounds.muted = saved.muted
+		Sounds.vibrate = saved.vibrate
+		started = true
+		show_run(saved.state)
+	else:
+		fight.show_run(Rules.enter(Rules.new_run(1, ["Marine", "Medic", "Engineer"]), 0)) # something to look at behind the first screen
+		fight.set_intro(true)
+		panels.intro()
+	_beat()
+
+
+## The part of the screen that nothing covers: no notch, home bar or side bar. A foldable
+## phone changes it, and the size of the screen, while the game runs.
+func _safe_area() -> Rect2:
+	var all := Rect2(Vector2.ZERO, size)
+	if not OS.has_feature("mobile"):
+		return all
+	var scale_down := size.y / DisplayServer.window_get_size().y
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	return Rect2(safe.position * scale_down, safe.size * scale_down).intersection(all)
+
+
+func _fit_phone() -> void:
+	fit(_safe_area())
+
+
+## Puts the game in a column in the middle of the safe area. Only the backdrop runs under the rest.
+func fit(safe: Rect2) -> void:
+	_safe = safe
+	var side := maxf(0, (safe.size.x - WIDEST) / 2)
+	var column := safe.grow_individual(-side, 0, -side, 0)
+	for part: Control in [fight, map, toast]:
+		part.offset_left = column.position.x
+		part.offset_right = column.end.x - size.x
+	sheet.column = column
+	for part: Control in [fight, map, toast, sheet]:
+		part.fit(column.position.y, size.y - column.end.y)
+	$Crt.material.set_shader_parameter("height", size.y)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		_last_touch = Time.get_ticks_msec()
+
+
+# The run
+
+func begin(crew: Array) -> void:
+	runs += 1
+	playtime = 0
+	fresh = []
+	_told = false
+	started = true
+	show_run(Rules.new_run(randi(), crew, level, open))
+
+
+## Moves to a new state of the run, and the screen it is waiting on.
+func show_run(s: Dictionary) -> void:
+	fight.show_run(s)
+	_go()
+
+
+func _go() -> void:
+	_progress()
+	save()
+	map.visible = state.status == "map"
+	fight.visible = not map.visible
+	match state.status:
+		"map": map.open(state)
+		"play": pass
+		"won", "lost": panels.finish()
+		_: panels.choose()
+
+
+## Records and unlocks.
+func _progress() -> void:
+	if not started:
+		return
+	var st: Dictionary = state.stats
+	if st.best > best.hit:
+		if best.hit and not _told:
+			_told = true
+			toast.add("", "New biggest hit", "%d with %s" % [st.best, st.bestName])
+		best.hit = st.best
+		best.name = st.bestName
+	best.chain = maxi(best.chain, st.chain)
+	for u: Dictionary in Data.UNLOCKS:
+		if not u.id in open and Rules.earned(state, u.id):
+			open.append(u.id)
+			fresh.append(u.id)
+			toast.add(u.id, "Unlocked: " + Words.prize(u.id).name, "It can turn up from your next run.")
+
+
+## The heart runs on its own clock; the picture, sound and vibration all follow it.
+func _beat() -> void:
+	while is_inside_tree():
+		if OS.has_feature("mobile") and _safe_area() != _safe: # the side bar can move without the size changing
+			_fit_phone()
+		var panic: int = state.panic
+		var gap := 60.0 / minf(155, 50 + panic)
+		if not fight.gauge.flat:
+			fight.beat()
+			Sounds.beat(panic, gap)
+			if Time.get_ticks_msec() - _last_touch < 30000: # idle time is not counted
+				playtime += gap
+		await get_tree().create_timer(gap).timeout
+
+
+func _process(_delta: float) -> void:
+	fight.locked = sheet.visible
+	if fight.state:
+		$Swirl.mood = 1 if map.visible else Rules.curve(fight.state.panic)
+
+
+# Saving. The run is saved after every move, so it can be left at any time.
+
+func save() -> void:
+	if not started:
+		return
+	var data := {"v": 1, "state": state, "muted": Sounds.muted, "vibrate": Sounds.vibrate}
+	for key: String in SAVED:
+		data[key] = get(key)
+	var file := FileAccess.open(SAVE, FileAccess.WRITE)
+	if file:
+		file.store_var(data)
+
+
+func _load() -> Dictionary:
+	if not FileAccess.file_exists(SAVE):
+		return {}
+	var data: Variant = FileAccess.open(SAVE, FileAccess.READ).get_var()
+	return data if data is Dictionary and data.get("v") == 1 else {}

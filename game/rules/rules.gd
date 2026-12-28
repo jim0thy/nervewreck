@@ -1,0 +1,298 @@
+class_name Rules
+## The rules of a run: what can be read from it, and moving from room to room. Turn plays
+## the fights. Nothing in here draws or plays a sound.
+##
+## A run is one dictionary, so it can be saved as it is. No function changes the run it is
+## given: enter() and take() return a new one, and play() and end_turn() return a list of
+## steps, each holding the run as it was at that moment.
+
+const LISTS := ["crew", "cards", "relics", "path", "hand", "deck", "discard", "played", "devices", "spent", "acted"]
+
+
+## A copy that can be changed freely. The map never changes, so all copies share it.
+static func copy(s: Dictionary) -> Dictionary:
+	var c := s.duplicate()
+	for key: String in LISTS:
+		c[key] = s[key].duplicate()
+	c.threats = s.threats.map(func(t: Dictionary) -> Dictionary: return t.duplicate())
+	c.stats = s.stats.duplicate(true)
+	return c
+
+
+# Reading a run
+
+static func has(s: Dictionary, relic: String) -> bool:
+	return relic in s.relics
+
+
+static func humans(s: Dictionary) -> Array:
+	return s.crew.filter(func(who: String) -> bool: return not Data.CREW[who].immune)
+
+
+static func limit(s: Dictionary) -> int:
+	return 130 if has(s, "redline") else Data.RULES.limit
+
+
+## The multiplier from panic alone, which also sets the mood of the room.
+static func curve(panic: int) -> int:
+	for step: Array in Data.RULES.curve:
+		if panic >= step[0]:
+			return step[1]
+	return 1
+
+
+static func mult_at(s: Dictionary, panic: int) -> int:
+	return (4 if panic < Data.RULES.calm and has(s, "ice") else curve(panic)) + (s.stats.breaks.size() if has(s, "tags") else 0)
+
+
+static func mult(s: Dictionary) -> int:
+	return mult_at(s, s.panic)
+
+
+static func living(s: Dictionary) -> Array:
+	return s.threats.filter(func(t: Dictionary) -> bool: return t.hp > 0)
+
+
+## A threat's attack, ahead turns from now.
+static func move(t: Dictionary, ahead := 0) -> Dictionary:
+	var all: Array = Data.THREATS[t.id].moves
+	var step: int = t.step + ahead
+	var m: Dictionary = all[step % all.size()].duplicate()
+	if m.damage:
+		m.damage = roundi(m.damage * t.power) + m.grow * step
+	if m.panic:
+		m.panic += t.fright
+	m.shell = roundi(m.shell * t.power)
+	m.heal = roundi(m.heal * t.power)
+	return m
+
+
+static func room(s: Dictionary) -> Dictionary:
+	return s.map[s.at[0]][s.at[1]]
+
+
+## The rooms you can go to next, as [row, lane].
+static func exits(s: Dictionary) -> Array:
+	var row: int = s.at[0] + 1 if s.at else 0
+	var lanes: Array = room(s).to if s.at else range(s.map[0].size())
+	return lanes.map(func(lane: int) -> Array: return [row, lane])
+
+
+static func can_play(s: Dictionary, i: int) -> bool:
+	return s.status == "play" and i >= 0 and i < s.hand.size() and Data.CARDS[s.hand[i]].cost <= s.oxygen
+
+
+## What a card is worth right now: panic lands first, then the multiplier applies.
+static func worth(s: Dictionary, id: String) -> Dictionary:
+	var c: Dictionary = Data.CARDS[id]
+	var panic: int = maxi(0, c.setPanic if c.setPanic >= 0 else s.panic + c.panic)
+	var calm := 2 if c.calm and panic < Data.RULES.calm else 1
+	return {
+		"panic": panic, "breaks": panic >= limit(s) and not Data.CREW[c.crew].immune,
+		"damage": c.damage * (calm if c.calm or c.flat else mult_at(s, panic)),
+		"block": c.block * calm + (3 if c.block and panic >= 65 and has(s, "skin") else 0),
+	}
+
+
+## What one device does if it acts at this much panic.
+static func device_worth(s: Dictionary, id: String, panic: int) -> Dictionary:
+	var d: Dictionary = Data.CARDS[id].device
+	var times := mult_at(s, panic) if d.hot else 2 if d.calm and panic < Data.RULES.calm else 1
+	return {"damage": d.damage * times, "block": d.block, "panic": d.panic, "all": d.all}
+
+
+## Whether an unlock's goal has been met in this run.
+static func earned(s: Dictionary, id: String) -> bool:
+	match id:
+		"spill": return s.stats.best >= 60
+		"fuse": return s.stats.chain >= 6
+		"chorus": return s.stats.team >= 6
+		"airline": return s.stats.multi >= 2
+		"suppress": return s.stats.close >= 2
+		"defib": return s.status == "cleared" and s.health <= 10 + Data.RULES.healAfterFight
+		"mine": return s.devices.size() >= 3
+		"core": return s.at and s.at[0] == s.map.size() - 1 and s.crew.size() == Data.RULES.crewSize
+	return false
+
+
+# The fight
+
+## Plays one card from the hand. The list is empty if it can't be played.
+static func play(s: Dictionary, i: int) -> Array:
+	return Turn.new(s).play(i).steps
+
+
+static func end_turn(s: Dictionary) -> Array:
+	return Turn.new(s).end().steps
+
+
+## The run after playing a card, without the steps in between.
+static func after(s: Dictionary, i: int) -> Dictionary:
+	return Turn.new(s, false).play(i).s
+
+
+## What ending the turn now would do, with nothing hidden revealed.
+static func forecast(s: Dictionary) -> Dictionary:
+	var end := Turn.new(s, false).end().s
+	var over: bool = end.status in ["cleared", "won"]
+	return {
+		"damage": 0 if over else s.health - end.health, "panic": end.panic, "dead": end.health <= 0, "clears": over,
+		"breaks": end.stats.breaks.slice(s.stats.breaks.size()), "close": end.stats.close > s.stats.close,
+	}
+
+
+# The run
+
+static func new_run(rng_seed: int, crew: Array, level := 1, extra: Array = []) -> Dictionary:
+	var s := {
+		"level": level, "extra": extra.duplicate(), "seed": rng_seed & 0xFFFFFFFF, "crew": crew.duplicate(), "started": crew.duplicate(),
+		"cards": Data.CARDS.keys().filter(func(id: String) -> bool: return Data.CARDS[id].core and Data.CARDS[id].crew in crew),
+		"relics": [], "health": Data.RULES.health, "base": Data.RULES.startPanic, "rush": 0, "next": -1, "at": [], "path": [], "status": "map",
+		"threats": [], "hand": [], "deck": [], "discard": [], "played": [], "devices": [], "spent": [], "panic": Data.RULES.startPanic,
+		"oxygen": 0, "block": 0, "debt": 0, "bonus": 0, "winded": false, "called": false, "ending": false, "teamed": false,
+		"target": 0, "turn": 0, "turns": 0, "fights": 0, "chain": 0, "acted": [], "felled": 0,
+		"stats": {"peak": 0, "best": 0, "bestName": "", "turnsHigh": 0, "turnsLow": 0, "breaks": [], "multi": 0, "team": 0, "chain": 0, "close": 0},
+	}
+	s.edge = humans(s)[0]
+	s.map = _build_map(s)
+	return s
+
+
+static func enter(prev: Dictionary, lane: int) -> Dictionary:
+	var s := copy(prev)
+	s.at = [s.at[0] + 1 if s.at else 0, lane]
+	s.path.append(lane)
+	if room(s).has("threats"):
+		return Turn.start_fight(s)
+	s.merge({"status": room(s).type, "hand": [], "devices": [], "block": 0}, true)
+	return s
+
+
+## The choices waiting in this room. The same run always gives the same choices.
+static func offers(prev: Dictionary) -> Array:
+	var s := copy(prev)
+	var relics := _offer(s, "relic", Data.RELICS, func(id: String, _r: Dictionary) -> bool: return not has(s, id))
+	match room(s).type:
+		"nest":
+			return relics.slice(0, 3)
+		"fight":
+			return _found_cards(s) + [{"kind": "patch"}]
+		"salvage":
+			var welds := _offer(s, "weld", Data.CARDS, func(_id: String, c: Dictionary) -> bool:
+				return c.from and c.from.all(func(part: String) -> bool: return part in s.cards))
+			return (welds.slice(0, 2) + relics).slice(0, 3)
+		"airlock":
+			return Data.RESTS.keys().map(func(id: String) -> Dictionary: return {"kind": "rest", "id": id})
+		"signal":
+			var choices: Array = Data.SIGNALS[room(s).signal].choices
+			return range(choices.size()).map(func(i: int) -> Dictionary:
+				var o := {"kind": "choice", "id": i}
+				if choices[i].relic and relics:
+					o.relic = relics[0].id
+				return o)
+	return []
+
+
+## Takes one offer, or nothing if it is empty, and goes back to the map.
+static func take(prev: Dictionary, offer: Dictionary) -> Dictionary:
+	var s := copy(prev)
+	match offer.get("kind", ""):
+		"relic": s.relics.append(offer.id)
+		"card": s.cards.append(offer.id)
+		"patch": heal(s, Data.RULES.patch)
+		"weld":
+			for part: String in Data.CARDS[offer.id].from:
+				s.cards.erase(part)
+			s.cards.append(offer.id)
+		"rest": _do(s, Data.RESTS[offer.id])
+		"choice": _do(s, Data.SIGNALS[room(s).signal].choices[offer.id])
+	if offer.has("relic"):
+		s.relics.append(offer.relic)
+	s.status = "map"
+	s.threats = []
+	return s
+
+
+# Shared with Turn. From here on, functions change the run they are given.
+
+static func heal(s: Dictionary, n: int) -> void:
+	s.health = mini(Data.RULES.health, s.health + n)
+
+
+static func shuffle(s: Dictionary, a: Array) -> Array:
+	for i in range(a.size() - 1, 0, -1):
+		var j := int(_random(s) * (i + 1))
+		var held: Variant = a[i]
+		a[i] = a[j]
+		a[j] = held
+	return a
+
+
+## A small 32-bit generator kept in the run, so a seed always deals the same run.
+static func _random(s: Dictionary) -> float:
+	s.seed = (s.seed + 0x6D2B79F5) & 0xFFFFFFFF
+	var t: int = ((s.seed ^ (s.seed >> 15)) * (1 | s.seed)) & 0xFFFFFFFF
+	t = ((t + (((t ^ (t >> 7)) * (61 | t)) & 0xFFFFFFFF)) & 0xFFFFFFFF) ^ t
+	return (t ^ (t >> 14)) / 4294967296.0
+
+
+## A rest or a signal's choice.
+static func _do(s: Dictionary, deed: Dictionary) -> void:
+	if deed.heal:
+		s.health = clampi(s.health + deed.heal, 1, Data.RULES.health)
+	if deed.base:
+		s.base = clampi(s.base + deed.base, 0, 95)
+	s.rush += deed.rush
+	if deed.next >= 0:
+		s.next = deed.next
+
+
+## Every unlocked entry of a table that passes the test, shuffled.
+static func _offer(s: Dictionary, kind: String, table: Dictionary, test: Callable) -> Array:
+	var ids := table.keys().filter(func(id: String) -> bool: return (not table[id].extra or id in s.extra) and test.call(id, table[id]))
+	return shuffle(s, ids).map(func(id: String) -> Dictionary: return {"kind": kind, "id": id})
+
+
+## Three cards. Two are ones you don't have yet, while there are any.
+static func _found_cards(s: Dictionary) -> Array:
+	var have := func(id: String) -> bool: return id in s.cards or id + "+" in s.cards
+	var pool := func(owned: bool) -> Array:
+		return _offer(s, "card", Data.CARDS, func(id: String, c: Dictionary) -> bool:
+			return not (c.from or c.token or c.rare) and c.crew in s.crew and have.call(id) == owned)
+	var order: Array = pool.call(false) + pool.call(true)
+	var picks := order.slice(0, 2) + shuffle(s, order.slice(2)).slice(0, 1)
+	for o: Dictionary in picks:
+		if _random(s) < Data.RULES.rare:
+			o.id += "+"
+	return picks
+
+
+static func _build_map(s: Dictionary) -> Array:
+	var signals := shuffle(s, Data.SIGNALS.keys())
+	var packs := {}
+	for kind: String in Data.PACKS:
+		packs[kind] = shuffle(s, Data.PACKS[kind].duplicate())
+	var deal := func(kind: String) -> Array: # the pack goes to the back of its queue
+		packs[kind].append(packs[kind].pop_front())
+		return packs[kind][-1]
+	var map := []
+	for row: int in Data.ROWS.size():
+		var types := shuffle(s, Data.ROWS[row].rooms.duplicate())
+		var rooms := []
+		for lane: int in types.size():
+			var here := {"type": types[lane], "to": []}
+			match types[lane]:
+				"fight": here.threats = deal.call("early" if row < 2 else "late")
+				"nest": here.threats = deal.call("nest")
+				"bridge": here.threats = ["captain"]
+				"signal": here.signal = signals.pop_front()
+			if row + 1 < Data.ROWS.size():
+				if Data.ROWS[row + 1].rooms.size() == 1:
+					here.to = [0]
+				elif lane == 1:
+					here.to = [0, 1] if _random(s) < 0.5 else [1, 2]
+				else:
+					here.to = [mini(lane, 1), maxi(lane, 1)]
+			rooms.append(here)
+		map.append(rooms)
+	return map
