@@ -119,6 +119,12 @@ func _check_cards() -> void:
 	s = Rules.new_run(1, CREW)
 	s.cards += ["scream", "radio", "o2"]
 	same(["distress", "fireball"].map(func(id: String) -> bool: return Rules.can_weld(s, id)), [true, true], "what they weld into")
+	s.cards.erase("radio")
+	same(["radio", "scream", "breach"].map(func(id: String) -> bool: return Rules.completes(s, id)), [true, false, false], "the missing half")
+	var found := range(400).filter(func(i: int) -> bool:
+		s.seed = i * 7919
+		return Rules.found_cards(s).any(func(o: Dictionary) -> bool: return o.id == "radio")).size()
+	same(found > 140 and found < 230, true, "found more often: %d in 400" % found)
 	s = last(Rules.play(fight({"panic": 0, "health": 2, "threats": [big.call()]}, ["grit", "cry", "numb"]), 0))
 	same([s.health, s.status], [1, "play"], "never your last health")
 	s.panic = 40
