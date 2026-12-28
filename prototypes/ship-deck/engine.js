@@ -7,6 +7,7 @@ const Engine = (() => {
     hand: 5, oxygen: 3, health: 40, startPanic: 40, breakReset: 50, limit: 100, crewSize: 3,
     healAfterFight: 6,
     patch: 8, // health for taking no card after a fight
+    team: 3, // when all three crew act in one turn, every threat takes this for each card played so far
     calm: 40, // below this, cards and devices marked calm count double
     curve: [[90, 5], [65, 3], [40, 2], [0, 1]], // [panic at or above, multiplier]
   };
@@ -114,12 +115,12 @@ const Engine = (() => {
   const TOUGH = [0.85, 0.95, 1.1, 1.1, 1.2, 1.2, 1.1];
   const POWER = [1, 1, 1.1, 1.1, 1.15, 1.15, 1.1];
 
-  // Threat levels hit harder and frighten more. Health barely moves, so fights don't get longer.
+  // Threat levels hit harder and frighten more. Health moves less, so fights don't get longer.
   const LEVELS = [
-    { name: 'Static', damage: 1.1, panic: 0, hp: 1, text: 'For a first run.' },
-    { name: 'Mayday', damage: 1.25, panic: 1, hp: 1, text: 'They hit harder and frighten more.' },
-    { name: 'Last Words', damage: 1.4, panic: 2, hp: 1.05, text: 'A mistake costs you someone.' },
-    { name: 'Dead Air', damage: 1.55, panic: 4, hp: 1.1, text: 'Nobody should come back from this.' },
+    { name: 'Static', damage: 1.2, panic: 0, hp: 1.18, text: 'For a first run.' },
+    { name: 'Mayday', damage: 1.38, panic: 1, hp: 1.25, text: 'They hit harder and frighten more.' },
+    { name: 'Last Words', damage: 1.56, panic: 2, hp: 1.32, text: 'A mistake costs you someone.' },
+    { name: 'Dead Air', damage: 1.72, panic: 4, hp: 1.38, text: 'Nobody should come back from this.' },
   ];
 
   const RESTS = {
@@ -241,7 +242,8 @@ const Engine = (() => {
   function startTurn(s) {
     s.turn++; s.turns++;
     s.oxygen = RULES.oxygen - s.debt + s.bonus; s.debt = 0; s.bonus = 0;
-    s.block = 0; s.winded = false;
+    s.block = 0; s.winded = false; s.ending = false;
+    s.chain = 0; s.acted = []; s.teamed = false; s.felled = 0;
     draw(s, RULES.hand);
   }
 
@@ -293,8 +295,12 @@ const Engine = (() => {
     if (amount > s.stats.best) { s.stats.best = amount; s.stats.bestName = name; }
   }
   function settle(s, alive) { // after anything that can kill
+    const kills = alive - living(s).length;
+    s.felled = (s.felled || 0) + kills;
+    s.stats.multi = Math.max(s.stats.multi || 0, s.felled);
+    // Every kill gives back 1 oxygen, next turn if this one is over.
+    if (s.ending) s.bonus += kills; else s.oxygen += kills;
     if (has(s, 'exhale')) {
-      const kills = alive - living(s).length;
       s.panic = Math.max(0, s.panic - 20 * kills); s.health = Math.min(RULES.health, s.health + 3 * kills);
     }
     if (s.threats[s.target].hp <= 0) s.target = Math.max(0, s.threats.findIndex(t => t.hp > 0));
@@ -364,6 +370,16 @@ const Engine = (() => {
     settle(s, alive);
   }
 
+  // Once a turn, if nobody has been lost and all three crew have acted.
+  const teamReady = s => s.status === 'play' && !s.teamed && s.crew.length === RULES.crewSize && s.crew.every(c => s.acted.includes(c));
+  function finisher(s, log) {
+    const damage = RULES.team * s.chain, alive = living(s).length;
+    s.teamed = true; s.stats.team = (s.stats.team || 0) + 1;
+    for (const t of living(s)) hit(s, t, damage, 'All together');
+    settle(s, alive);
+    log(`All together hits for ${damage} each.`, 'team', undefined, { base: RULES.team, times: s.chain, damage });
+  }
+
   function play(prev, i) {
     const s = copy(prev), [steps, log] = recorder(s);
     if (!canPlay(s, i)) return steps;
@@ -386,8 +402,12 @@ const Engine = (() => {
     if (c.heal) s.health = Math.min(RULES.health, s.health + c.heal);
     if (c.fire && s.status === 'play') runDevices(s);
     if (c.draw) draw(s, c.draw);
+    s.chain = (s.chain || 0) + 1; s.acted ||= [];
+    s.stats.chain = Math.max(s.stats.chain || 0, s.chain);
+    if (!s.acted.includes(c.crew)) s.acted.push(c.crew);
     // The parts of the hit, so the page can count it up.
     log(said, c.damage ? 'hit' : 'card', undefined, c.damage ? { base: c.damage, times: w.damage / c.damage, damage: w.damage } : undefined);
+    if (teamReady(s)) finisher(s, log);
     return steps;
   }
 
@@ -397,9 +417,10 @@ const Engine = (() => {
   function endTurn(prev) {
     const s = copy(prev), [steps, log] = recorder(s);
     if (s.status !== 'play') return steps;
+    s.ending = true;
     if (s.panic >= 90) s.stats.turnsHigh++;
     const close = closeCall(s), broken = s.stats.breaks.length;
-    if (s.panic < RULES.calm) { s.stats.turnsLow++; if (has(s, 'quiet')) s.bonus = 1; }
+    if (s.panic < RULES.calm) { s.stats.turnsLow++; if (has(s, 'quiet')) s.bonus++; }
     s.discard.push(...s.hand, ...s.played); s.hand = []; s.played = [];
     if (s.devices.length) {
       runDevices(s);

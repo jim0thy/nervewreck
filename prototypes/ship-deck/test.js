@@ -70,6 +70,21 @@ assert(s.some(x => x.kind === 'break') && !s.some(x => x.kind === 'close'));
 // A hit says what it is made of.
 assert.deepEqual(E.play(fight({ panic: 60 }, ['burst']), 0)[0].hit, { base: E.CARDS.burst.damage, times: 3, damage: E.CARDS.burst.damage * 3 });
 
+// A kill gives back an oxygen now, or next turn if a device does it after yours.
+s = last(E.play(fight({ panic: 0, threats: [foe('crawler', { hp: 1 }), foe('crawler')] }, ['burst']), 0));
+assert.equal(s.oxygen, 3);
+s = last(E.endTurn(fight({ panic: 0, devices: ['turret'], threats: [foe('bloom', { hp: 1 }), foe('bloom')] })));
+assert.equal(s.oxygen, 4);
+// All together: all three crew in one turn, once, and never again once someone is lost.
+s = fight({ panic: 45, oxygen: 9, threats: [foe('crawler'), foe('crawler')] }, ['brace', 'brace', 'sedate', 'plate', 'plate']);
+for (let n = 0; n < 3; n++) s = last(E.play(s, 0));
+assert.equal(s.threats[0].hp, 100);
+let team = E.play(s, 0);
+assert.equal(team[1].kind, 'team'); assert.deepEqual(last(team).threats.map(t => t.hp), [100 - 4 * E.RULES.team, 100 - 4 * E.RULES.team]);
+assert.equal(E.play(last(team), 0).length, 1); assert.equal(last(E.endTurn(last(team))).chain, 0);
+s = fight({ crew: ['Medic', 'Engineer'], oxygen: 9, threats: [foe('crawler')] }, ['sedate', 'plate']);
+assert.equal(last(E.play(last(E.play(s, 0)), 0)).threats[0].hp, 100);
+
 // Healing: a dressing works once a fight, and every route offers it.
 s = last(E.play(fight({ health: 10 }, ['dress']), 0));
 assert.equal(s.health, 18); assert.deepEqual(s.spent, ['dress']); assert(!s.discard.includes('dress'));

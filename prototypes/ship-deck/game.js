@@ -87,7 +87,7 @@
     $('health').textContent = s.health;
     threatened.style.width = wide(ahead ? Math.max(view.health, s.health) : s.health);
     solid.style.width = wide(ahead ? Math.min(safe, s.health) : s.health);
-    $('healthbar').className = safe < RULES.health * .35 ? 'right' : ''; // keep the word off the stripes
+    $('healthbar').className = safe >= RULES.health * .35 ? '' : s.health <= RULES.health * .64 ? 'right' : 'none'; // keep the word off the stripes
     $('next').innerHTML = [healed ? `+${healed} now` : '', cast && cast.dead ? '<b>Kills you</b>' : loss ? `−${loss} next` : '', !healed && s.block ? `Block ${s.block}` : ''].filter(Boolean).map(t => `<span>${t}</span>`).join('');
     $('vitals').className = cast && cast.dead ? 'dying' : s.health <= RULES.health * .3 ? 'low' : '';
     $('oxygen').innerHTML = Array.from({ length: Math.max(RULES.oxygen, s.oxygen) }, (_, i) => `<i class="${i < s.oxygen ? 'full' : ''}"></i>`).join('') + ` ${s.oxygen} oxygen`;
@@ -110,6 +110,12 @@
       $('crew').innerHTML = s.started.map(who => `<div data-w="${who}">${Art.crew(who)}</div>`).join('');
     }
     for (const el of $('crew').children) el.className = `${el.dataset.w} ${!s.crew.includes(el.dataset.w) ? 'broken' : risk === el.dataset.w ? 'edge' : ''}`;
+    // Who has acted this turn. All three set off the finisher; a lost crew member leaves a gap for good.
+    const acted = s.acted || [];
+    for (const el of $('crew').children) el.classList.toggle('acted', acted.includes(el.dataset.w));
+    $('team').innerHTML = s.started.map(who => `<i class="${who} ${!s.crew.includes(who) ? 'gone' : acted.includes(who) ? 'on' : (view.acted || []).includes(who) ? 'next' : ''}"></i>`).join('');
+    $('team').className = s.teamed ? 'spent' : '';
+    $('team').setAttribute('aria-label', `${acted.length} of ${RULES.crewSize} crew have acted this turn`);
     $('devices').innerHTML = s.devices.map(id => {
       const d = Engine.deviceWorth(view, id);
       return `<span aria-label="${CARDS[id].name}">${icon(id)}${d.damage || signed(d.panic || d.block)}</span>`;
@@ -194,12 +200,20 @@
   }
   // Waits, unless the player taps to hurry things along.
   async function hold(ms) { for (const end = performance.now() + ms; performance.now() < end && !hurry;) await pause(16); }
+  // The crew lunge as one before the finisher lands.
+  async function gather() {
+    Sound.play('team');
+    pop($('scene'), 'All together', 42, 'together');
+    if (!still) [...$('crew').children].forEach((el, i) => el.animate([{ translate: '0' }, { translate: '0 14px', offset: .3 }, { translate: '0 -46px', offset: .65 }, { translate: '0' }], { duration: 480, delay: i * 40, easing: 'steps(12)' }));
+    await hold(380);
+  }
   // A card's hit before it lands: panic moves, the base number appears, the multiplier slams into it, and it counts up.
   async function strike(step, before) {
     const now = step.state, { base, times, damage } = step.hit, mood = +document.body.dataset.m;
     real = now;
     said = step.text.split(' hits for')[0]; // the number is still a surprise
-    state = { ...now, threats: before.threats, target: before.target, health: before.health, block: before.block, status: 'play' };
+    if (step.kind === 'team') await gather();
+    state = { ...now, threats: before.threats, oxygen: before.oxygen - (step.cost || 0), target: before.target, health: before.health, block: before.block, status: 'play' };
     render();
     if (surge(mood)) await hold(200);
     const struck = [...$('threats').children].filter((_, i) => now.threats[i].hp < before.threats[i].hp);
@@ -208,7 +222,7 @@
       Sound.play('tick', 0);
       await hold(110);
       if (!still && !hurry) {
-        const a = $('mult').getBoundingClientRect();
+        const a = $(step.kind === 'team' ? 'team' : 'mult').getBoundingClientRect();
         for (const c of counts) {
           const b = c.getBoundingClientRect(), fly = document.createElement('span');
           fly.className = 'fly'; fly.textContent = '×' + times; fly.style.cssText = `left:${a.left + a.width / 2}px;top:${a.top + a.height / 2}px`;
@@ -255,6 +269,8 @@
       Sound.play('device');
       if (!still) for (const el of $('devices').children) el.animate([{ transform: 'scale(1.6)', background: '#fff' }, { transform: 'scale(1)' }], { duration: 450 });
     }
+    if (step.kind !== 'turn' && now.oxygen > before.oxygen) { pop($('oxygen'), `+${now.oxygen - before.oxygen}`, 34); Sound.play('air'); }
+    if (step.kind !== 'turn' && (now.chain || 0) > 1 && now.chain > (before.chain || 0)) { pop($('team'), `Chain ${now.chain}`, 24, 'chain'); Sound.play('link', now.chain); }
     if (step.kind === 'close') { banner('Close call', '+1 oxygen'); Sound.play('close'); }
     if (step.by === undefined && step.kind !== 'turn') {
       // Show which relic just did something.
@@ -367,7 +383,7 @@
         continue;
       }
       render(); show(step, before); surge(mood);
-      const wait = i < steps.length - 1 ? (step.kind === 'close' ? 1200 : 800) : 0;
+      const wait = i < steps.length - 1 ? ({ close: 1200, hit: 420, card: 420 }[step.kind] || 800) : 0;
       for (let t = 0; t < wait && !hurry; t += 50) await pause(50);
       hurry = false;
     }
@@ -387,6 +403,8 @@
     <p><b>Panic multiplies your damage</b>, up to ×5 at 90. A card's panic lands before its hit.</p>
     <p><b>At 100 someone breaks.</b> It is whoever acted last, and all their cards are gone for the rest of the run. The Android can’t break.</p>
     <p><b>Close call:</b> once a fight, end a turn at 90 or more and get through it unbroken for +1 oxygen.</p>
+    <p><b>All together:</b> when all three crew act in one turn, every threat takes 3 damage for each card played so far. Lose someone and you lose this too.</p>
+    <p>A kill gives back 1 oxygen.</p>
     <p>Hold a card to see what it does. Swipe it up to play it, or tap it twice. Pick your way up through the ship to the bridge.</p>`;
   // Boarding: pick three of the four crew.
   function board() {
