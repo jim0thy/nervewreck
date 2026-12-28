@@ -9,6 +9,7 @@ const PAUSE := 0.8
 var busy := false
 var hurry := false ## the player has tapped to move things along
 var said := "" ## what the current step says
+var card := "" ## the card these steps came from, if it was one
 var landing := {} ## the true state while a hit is still counting up on screen
 
 var gone: Control ## the black screen for a break
@@ -16,8 +17,9 @@ var gone: Control ## the black screen for a break
 @onready var fight: Control = get_parent()
 
 
-func run(steps: Array) -> void:
+func run(steps: Array, played := "") -> void:
 	busy = true
+	card = played
 	hurry = false
 	for step: Dictionary in steps:
 		var before: Dictionary = fight.state
@@ -181,6 +183,7 @@ func _surge(from: int) -> bool:
 	if n <= from:
 		return false
 	Sounds.play("surge%d" % n)
+	Music.duck(0.6)
 	Sounds.buzz(60, 0.2 + n * 0.12)
 	if not Look.still:
 		fight.gauge.burst()
@@ -199,10 +202,15 @@ func _show(step: Dictionary, before: Dictionary) -> void:
 	if hit:
 		var p := minf(1, hit / 70.0)
 		Sounds.shot(p)
+		if step.kind == "hit":
+			Sounds.card(card)
+		elif step.kind == "device":
+			Sounds.play("turret")
 		effects.flash(_scene_box(), Color("fff6dc"), 0.2 + p * 0.35)
 		fight.shake(p)
 	elif step.kind == "card":
-		Sounds.play("calm" if now.panic < before.panic else "guard" if now.block > before.block else "fear" if now.panic > before.panic else "calm")
+		if not Sounds.card(card):
+			Sounds.play("build" if now.devices.size() > before.devices.size() else "guard" if now.block > before.block else "fear" if now.panic > before.panic else "calm")
 		Sounds.buzz(20, 0.4)
 	_show_charges(step, before)
 	if step.kind == "last":
@@ -249,6 +257,7 @@ func _show_charges(step: Dictionary, before: Dictionary) -> void:
 		if t.phase > was.phase:
 			var second: Dictionary = Data.THREATS[t.id].second
 			Sounds.play("form")
+			Music.duck(2.0) # over 1, so that it stays down for longer
 			Sounds.buzz(500, 1.0)
 			effects.flash(_scene_box(), Look.RED, 0.9)
 			effects.sparks(fight.threats[i].heart(), Look.HOT, 40, 260)
@@ -290,6 +299,7 @@ func _show_wounds(step: Dictionary, before: Dictionary) -> int:
 			threat.flinch()
 			continue
 		Sounds.play("die")
+		Sounds.play(t.id, 0.8, 0.7) # its own voice, falling
 		Sounds.play("shatter")
 		Sounds.buzz(220, 0.9)
 		effects.shatter(threat)
@@ -352,8 +362,8 @@ func _land(t: Threat, damage: int, nth: int, several: bool) -> void:
 			effects.pop(at, "Blocked", 34)
 			Sounds.play("guard")
 		return
-	if nth:
-		Sounds.play("shot0", 0.6)
+	Sounds.play("hurt", 0.5 + minf(0.5, damage / 24.0))
+	Music.duck(0.5)
 	effects.flash(_scene_box(), Look.RED, 0.4 if several else 0.7)
 	fight.shake(minf(1, damage / 20.0))
 	Sounds.buzz(120, 0.5 + damage / 30.0)

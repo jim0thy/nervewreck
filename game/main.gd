@@ -59,6 +59,7 @@ func _ready() -> void:
 			set(key, saved.get(key, get(key)))
 		Sounds.muted = saved.muted
 		Sounds.vibrate = saved.vibrate
+		Music.muted = saved.get("quiet", false)
 	if saved.get("v") == VERSION: # a run from an older version can't go on, but its records stay
 		started = true
 		show_run(saved.state)
@@ -123,7 +124,9 @@ func _go() -> void:
 	match state.status:
 		"map": map.open(state)
 		"play": pass
-		"won", "lost": panels.finish()
+		"won", "lost":
+			Sounds.play(state.status)
+			panels.finish()
 		"shop": panels.trader()
 		_: panels.choose()
 
@@ -153,7 +156,7 @@ func _beat() -> void:
 		if OS.has_feature("mobile") and _safe_area() != _safe: # the side bar can move without the size changing
 			_fit_phone()
 		var panic: int = state.panic
-		var gap := 60.0 / minf(155, 50 + panic)
+		var gap := Music.to_beat(60.0 / minf(155, 50 + panic))
 		if not fight.gauge.flat:
 			fight.beat()
 			Sounds.beat(panic, gap)
@@ -162,7 +165,23 @@ func _beat() -> void:
 		await get_tree().create_timer(gap).timeout
 
 
+## The music for where the run is. In a fight it builds with panic, as the room does.
+func _score() -> void:
+	if not started or map.visible or state.status in ["won", "lost"]:
+		Music.play("map")
+		if started:
+			Music.warm(["bed%d" % state.floor, "pulse%d" % state.floor, "chase", "dread", Data.DECKS[state.floor - 1].boss])
+	elif state.status == "shop":
+		Music.play("radio")
+	else:
+		var boss: bool = Rules.room(state).type == "bridge"
+		var fighting: bool = state.status == "play" and not state.last # the last breath is all but silent
+		var times := Rules.curve(state.panic) if fighting else 1
+		Music.play(Data.DECKS[state.floor - 1].boss if boss and fighting else "bed%d" % state.floor, "pulse%d" % state.floor, maxi(times, 2) if boss and fighting else times)
+
+
 func _process(_delta: float) -> void:
+	_score()
 	fight.locked = sheet.visible
 	if fight.state:
 		$Swirl.mood = 1 if map.visible else Rules.curve(fight.state.panic)
@@ -173,7 +192,7 @@ func _process(_delta: float) -> void:
 func save() -> void:
 	if not started:
 		return
-	var data := {"v": VERSION, "state": state, "muted": Sounds.muted, "vibrate": Sounds.vibrate}
+	var data := {"v": VERSION, "state": state, "muted": Sounds.muted, "vibrate": Sounds.vibrate, "quiet": Music.muted}
 	for key: String in SAVED:
 		data[key] = get(key)
 	var file := FileAccess.open(SAVE, FileAccess.WRITE)

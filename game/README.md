@@ -17,7 +17,7 @@ Run the iPhone version from Xcode, not from the phone's home screen, when testin
 
 - **Touch:** does swiping a card up feel as good as it does on the first web page?
 - **Vibration:** the heartbeat from panic 65, hits counting up, kills, and a crew member breaking.
-- **Sound:** through the speaker, through headphones, and after a phone call.
+- **Sound:** through the speaker, through headphones, and after a phone call. The heartbeat should stay in time with the music.
 - **Speed:** time from tapping the icon to the first screen, and whether movement stays smooth.
 - **Leaving:** close the app mid-fight and open it again.
 - **iPhone Duo:** build with Xcode 27.1 or later, or iOS shows the game in a smaller box. Run it in the Duo simulator closed, open both ways up, and beside another app. Fold and unfold it mid-fight, with a panel open, and while holding a card. Nothing should sit under the side bar.
@@ -29,7 +29,7 @@ Run the iPhone version from Xcode, not from the phone's home screen, when testin
 - `fight/`: `fight.gd` shows a fight and takes input, and `playback.gd` plays the steps the rules return. The rest are the pieces of that screen.
 - `screens/`: the map, the panels and what they say, the notices, and the look: colours, lettering and boxes.
 - `main.gd`: which screen a run is on, records, unlocks and saving.
-- `sounds.gd`: sound and vibration. `tools/make_sounds.gd` makes the sound files from code.
+- `sounds.gd`: sound effects and vibration. `music.gd`: the music, in layers that follow panic. `main.gd`'s `_score()` says which piece plays where.
 - `store.gd`: the one-off purchase. It is off while the game is being tested, so everything is open. Set `ON` to true to bring it back.
 - `tools/bots.gd`: simple players that play whole runs, to check the balance.
 - `web/`: the page around the web version.
@@ -42,6 +42,8 @@ A piece of the screen that extends `Part` draws itself again only when something
 To change a number, change it in `rules/data.gd`. A new card, relic, upgrade or rest also needs a picture, `art/card-<id>.png`. A new threat needs `art/<id>.png` and `sounds/<id>.wav`, and a boss also needs `art/<id>2.png` for its second form.
 
 The look is an ink comic. Every picture is drawn in code: `python3 art-source/make.py`, from the top of the repository, writes them all into `art/`. Threats are in `threats.py`, crew in `crew.py`, cards and symbols in `cards.py`, and rooms and decks in `scenes.py`. `fight/page.gd` cuts a fight into slanted panels, and gives each kind of room its setting, paper and colours. Lettering is Bangers for names and numbers, and Barlow Condensed for sentences, both under the SIL Open Font Licence in `fonts/`.
+
+All sound is made in code too, with no recordings, samples or bought music, so there is nothing to license. `python3 sound-source/make.py`, from the top of the repository, writes the effects into `sounds/` and the music into `music/`. Add names to make only those. It needs numpy, scipy and ffmpeg. Every piece of music is in D minor at 120 beats a minute and lasts 16 or 32 seconds, so that any of them can play together. Heartbeats land on the music's sixteenths, and effects with a tune use the notes D F G A C.
 
 ## Checks
 

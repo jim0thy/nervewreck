@@ -417,8 +417,7 @@ func menu() -> void:
 	var buttons := [
 		["Keep playing", func() -> void: pass],
 		["How to play", func() -> void: _open("How to play", _about(), [["Back", menu]])],
-		["Turn sound on" if Sounds.muted else "Turn sound off", _switch.bind("muted")],
-		["Turn vibration off" if Sounds.vibrate else "Turn vibration on", _switch.bind("vibrate")],
+		["Sound and vibration", settings.bind(menu)],
 		["Unlocks", locker.bind(menu)],
 	]
 	if store.ON:
@@ -427,10 +426,18 @@ func menu() -> void:
 	_open("Paused", owned, buttons)
 
 
-func _switch(setting: String) -> void:
-	Sounds.set(setting, not Sounds.get(setting))
-	main.save()
-	menu()
+## back opens the panel this one was opened from.
+func settings(back: Callable) -> void:
+	var switch := func(what: Node, setting: String) -> void:
+		what.set(setting, not what.get(setting))
+		main.save()
+		settings(back)
+	_open("Sound and vibration", [Look.prose("With the music off, the heartbeat still follows your panic.")], [
+		["Turn music on" if Music.muted else "Turn music off", switch.bind(Music, "muted")],
+		["Turn all sound on" if Sounds.muted else "Turn all sound off", switch.bind(Sounds, "muted")],
+		["Turn vibration off" if Sounds.vibrate else "Turn vibration on", switch.bind(Sounds, "vibrate")],
+		["Back", back],
+	])
 
 
 func shop() -> void:
