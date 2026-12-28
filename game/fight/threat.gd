@@ -250,7 +250,7 @@ func _draw_health() -> void:
 	var hp := "%d → %d" % [_t.hp, _after.hp] if _after.hp < _t.hp else str(_t.hp)
 	var words := "%s %s" % [Data.THREATS[id].name, hp]
 	var w := minf(size.x - 14, 170)
-	if Look.measure(words, 18, true) > w - 10:
+	if brood or Look.measure(words, 18, true) > w - 10:
 		words = hp # no room for the name as well
 	var plate := Rect2((size.x - w) / 2 - minf(4, size.y * 0.01), size.y - (25 if _short() else 40), w, 20 if _short() else 27)
 	Look.draw_shape(tag, Look.cut(plate), Look.INK, Look.GOLD if _aimed else Look.INK, 2.4)

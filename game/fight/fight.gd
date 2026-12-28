@@ -63,6 +63,7 @@ func _ready() -> void:
 	_haul.draw.connect(_draw_haul)
 	scene.add_child(_haul)
 	scene.add_child(_out)
+	scene.move_child(intel, -1) # its words go over the button
 	_out.custom_minimum_size.y = 0
 	_out.add_theme_font_size_override("font_size", 24)
 	_out.pressed.connect(func() -> void:
@@ -305,7 +306,7 @@ func _draw_rule() -> void:
 ## Walking in: what is special about this room, in big letters.
 func announce() -> void:
 	if _rule:
-		effects.banner(gauge.global_position.y - 60, _rule.name, _rule.text, Look.RED if Rules.room(state).type == "bridge" else Look.ORANGE)
+		effects.banner(gauge.global_position.y - 60, _rule.name, Data.NEST.call if _raid() else _rule.text, Look.RED if Rules.room(state).type == "bridge" else Look.ORANGE)
 
 
 func _place_relics() -> void:
