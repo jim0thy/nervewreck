@@ -8,9 +8,13 @@ const PurchaseFlow := preload("res://addons/godot-iap/purchase_flow.gd")
 ## Placeholder. It has to match unlock.storekit, and later App Store Connect.
 const PRODUCT := "com.jim0thy.nervewreck.unlock"
 
+## Off while the game is being tested and built: everything is open, the menu has no
+## shop, and nothing talks to the App Store. Turn it on to bring the paid unlock back.
+const ON := false
+
 signal changed
 
-var unlocked := false
+var unlocked := not ON
 var price := ""
 var message := ""
 var busy := false
@@ -19,6 +23,8 @@ var _flow: PurchaseFlow
 
 
 func _ready() -> void:
+	if not ON:
+		return
 	if pretend:
 		price = "£0.00"
 		return

@@ -414,15 +414,17 @@ func menu() -> void:
 	var owned: Array = s.relics.map(func(id: String) -> Control: return Look.prose("**%s.** %s" % [Data.RELICS[id].name, Data.RELICS[id].text]))
 	owned += s.upgrades.map(func(id: String) -> Control: return Look.prose("**%s.** %s" % [Data.UPGRADES[id].name, Data.UPGRADES[id].text]))
 	owned.append(Look.prose("**Your cards.** %s." % ", ".join(cards)))
-	_open("Paused", owned, [
+	var buttons := [
 		["Keep playing", func() -> void: pass],
 		["How to play", func() -> void: _open("How to play", _about(), [["Back", menu]])],
 		["Turn sound on" if Sounds.muted else "Turn sound off", _switch.bind("muted")],
 		["Turn vibration off" if Sounds.vibrate else "Turn vibration on", _switch.bind("vibrate")],
 		["Unlocks", locker.bind(menu)],
-		["Try the shop", shop],
-		["Start a new run", board],
-	])
+	]
+	if store.ON:
+		buttons.append(["Try the shop", shop])
+	buttons.append(["Start a new run", board])
+	_open("Paused", owned, buttons)
 
 
 func _switch(setting: String) -> void:

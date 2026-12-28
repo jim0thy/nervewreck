@@ -21,7 +21,7 @@ Run the iPhone version from Xcode, not from the phone's home screen, when testin
 - **Speed:** time from tapping the icon to the first screen, and whether movement stays smooth.
 - **Leaving:** close the app mid-fight and open it again.
 - **iPhone Duo:** build with Xcode 27.1 or later, or iOS shows the game in a smaller box. Run it in the Duo simulator closed, open both ways up, and beside another app. Fold and unfold it mid-fight, with a panel open, and while holding a card. Nothing should sit under the side bar.
-- **Shop:** Menu > Try the shop. Buy, cancel, restore, then delete the app, reinstall and restore.
+- **Shop** (off for now, see `ON` in `store.gd`): Menu > Try the shop. Buy, cancel, restore, then delete the app, reinstall and restore.
 
 ## What is where
 
@@ -30,7 +30,7 @@ Run the iPhone version from Xcode, not from the phone's home screen, when testin
 - `screens/`: the map, the panels and what they say, the notices, and the look: colours, lettering and boxes.
 - `main.gd`: which screen a run is on, records, unlocks and saving.
 - `sounds.gd`: sound and vibration. `tools/make_sounds.gd` makes the sound files from code.
-- `store.gd`: the one-off purchase. Nothing is locked yet.
+- `store.gd`: the one-off purchase. It is off while the game is being tested, so everything is open. Set `ON` to true to bring it back.
 - `tools/bots.gd`: simple players that play whole runs, to check the balance.
 - `web/`: the page around the web version.
 - `addons/godot-iap`: version 4.7.3 of [godot-iap](https://github.com/hyodotdev/openiap/tree/main/libraries/godot-iap), MIT licence, unmodified.
