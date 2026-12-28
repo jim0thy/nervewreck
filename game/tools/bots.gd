@@ -7,6 +7,7 @@ extends SceneTree
 ## Prizes and routes are random, so what each prize is worth can be compared.
 
 const BREAK_COST := 45.0
+const EGGS := {"relic": 30.0, "scrap": 9.0, "heal": 9.0, "air": 3.0} ## what they think a prize is worth
 const PUSH := 28 ## they go through one more door with this much health or more
 
 var _hot := true
@@ -27,12 +28,13 @@ func _run(i: int, level: int) -> Dictionary:
 	_dice.seed = i
 	var out: String = Data.CREW.keys()[i % 4]
 	var s := Rules.new_run(i * 7919 + 1, Data.CREW.keys().filter(func(who: String) -> bool: return who != out), level, [], _any(Data.RELICS.keys().filter(func(id: String) -> bool: return not Data.RELICS[id].extra)) if i % 2 else "")
-	var log := {"level": level, "hot": _hot, "out": out, "picks": [], "pushed": 0, "caught": 0, "spent": 0, "carried": s.carried, "earned": 0, "boss": [], "nerve": 0, "shops": 0}
+	var log := {"level": level, "hot": _hot, "out": out, "picks": [], "pushed": 0, "caught": 0, "spent": 0, "carried": s.carried, "earned": 0, "boss": [], "nerve": 0, "shops": 0, "nests": [], "came": 0}
 	while s.status not in ["won", "lost"] and s.turns < 400:
 		match s.status:
 			"map":
 				if s.at and s.at[0] == Data.ROWS.size() - 2:
 					log.boss.append(s.health)
+				log.came = s.health
 				s = Rules.enter(s, _any(Rules.exits(s))[1])
 			"shop":
 				s = _shop(s, log)
@@ -54,6 +56,10 @@ func _prize(s: Dictionary, log: Dictionary) -> Dictionary:
 		return Rules.push(s)
 	log.caught += int(s.caught)
 	var offers := Rules.offers(s)
+	if Rules.room(s).type == "nest":
+		log.nests.append([s.out, s.haul, s.turn, s.health - log.came])
+	if not offers:
+		return Rules.take(s, {})
 	var one: Dictionary = _any(offers)
 	var hurt: float = 1 - s.health / float(s.max)
 	if Rules.room(s).type == "airlock" and hurt > 0.4:
@@ -96,7 +102,21 @@ func _turn(s: Dictionary) -> Dictionary:
 			s = Rules.after(s, at)
 			if s.status != "play" or draws:
 				break
-	return Turn.new(s, false).end().s if s.status == "play" else s
+	if s.status != "play":
+		return s
+	return Turn.new(s, false).leave().s if Rules.can_leave(s) and not _worth_staying(s) else Turn.new(s, false).end().s
+
+
+## What is still to be had in a nest, against what another turn there costs.
+func _worth_staying(s: Dictionary) -> bool:
+	var f := Rules.forecast(s)
+	if f.dead or f.last or f.driven or f.breaks:
+		return false
+	var prizes := 0.0
+	for t: Dictionary in Rules.living(s):
+		if t.holds and not Rules.move(t).hatch:
+			prizes += EGGS[t.holds]
+	return prizes * 0.6 > f.damage * (1.6 if s.health > 15 else 3.0)
 
 
 func _plan(s: Dictionary, start: Dictionary) -> Dictionary:
@@ -138,7 +158,7 @@ func _score(s: Dictionary, start: Dictionary) -> float:
 	var v: float = -BREAK_COST * (s.stats.breaks.size() - start.stats.breaks.size())
 	for t: Dictionary in s.threats:
 		if t.hp > 0:
-			v -= t.hp + 14 + t.shell * 0.6
+			v -= t.hp * 0.5 + EGGS[t.holds] if t.holds else t.hp + 14 + t.shell * 0.6
 	for id: String in s.devices:
 		var d := Rules.device_worth(s, id, s.panic)
 		v += 2.2 * (d.damage * (2 if d.all else 1) + d.block - d.panic * 0.6)

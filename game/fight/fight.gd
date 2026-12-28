@@ -210,8 +210,11 @@ func render(thrown_to := Vector2.INF) -> void:
 	var drawn := [state.fights, state.threats.map(func(t: Dictionary) -> String: return t.id)]
 	if drawn != _drawn:
 		_drawn = drawn
-		_rule = Rules.house_rule(state)
 		_place_threats()
+	var rule := Rules.house_rule(state)
+	if rule != _rule: # some change from turn to turn
+		_rule = rule
+		_layout()
 	if relics.get_children().map(func(x: Node) -> String: return x.name) != state.relics:
 		_place_relics()
 	hand.show_cards(state.hand, range(state.hand.size()).map(func(i: int) -> Dictionary: return Words.effect(state, i)), thrown_to)

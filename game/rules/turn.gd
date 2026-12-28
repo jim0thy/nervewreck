@@ -26,14 +26,14 @@ static func start_fight(run: Dictionary, ids: Array, extra := 1.0) -> Dictionary
 	if Rules.room(run).type == "fight" and extra == 1.0 and ids.size() < 3 and Rules.chance(run, Data.RULES.runner):
 		ids = ids + ["runner"]
 	run.threats = range(ids.size()).map(func(i: int) -> Dictionary:
-		var t := _threat(run, ids[i], Data.RULES.guard if Rules.room(run).type == "nest" and ids[i] != "egg" else extra)
-		if ids[i] not in ["bloom", "egg"] and ids.find(ids[i]) < i:
+		var t := _threat(run, ids[i], extra)
+		if ids[i] != "bloom" and ids.find(ids[i]) < i:
 			t.step = 1 # two of a kind start on different moves; a Bloom always starts small
-		return t)
+		return t) if Rules.room(run).type != "nest" else _clutch(run)
 	run.fights += 1
 	run.deck = Rules.shuffle(run, run.cards.duplicate())
 	run.merge({"hand": [], "discard": [], "played": [], "spent": [], "devices": ["drone"] if Rules.has(run, "battery") else [], "pot": {},
-		"turn": 0, "target": 0, "debt": 0, "bonus": run.rush + (1 if "tank" in run.upgrades else 0), "called": false, "barred": "", "status": "play"}, true)
+		"turn": 0, "target": 0, "debt": 0, "bonus": run.rush + (1 if "tank" in run.upgrades else 0), "called": false, "barred": "", "haul": [], "out": "", "status": "play"}, true)
 	run.panic = clampi(run.next if run.next >= 0 else run.base, 0, 95)
 	run.next = -1
 	if not run.edge in Rules.humans(run):
@@ -43,13 +43,25 @@ static func start_fight(run: Dictionary, ids: Array, extra := 1.0) -> Dictionary
 	return first.s
 
 
+## The eggs of a nest, each with its prize and its own time to hatch.
+static func _clutch(run: Dictionary) -> Array:
+	var turns := Rules.shuffle(run, Data.NEST.rest.duplicate())
+	var last_move: int = Data.THREATS.egg.moves.size()
+	return Rules.shuffle(run, Data.NEST.eggs.duplicate()).map(func(e: Dictionary) -> Dictionary:
+		var t := _threat(run, "egg", e.size)
+		t.holds = e.holds
+		t.step = last_move - (Data.NEST.relic if e.holds == "relic" else turns.pop_back())
+		return t)
+
+
 static func _threat(run: Dictionary, id: String, extra := 1.0) -> Dictionary:
 	var row: Dictionary = Data.ROWS[run.at[0]]
 	var deck: Dictionary = Data.DECKS[run.floor - 1]
 	var level: Dictionary = Data.LEVELS[run.level - 1]
 	var tough: float = deck.tough * level.hp * (row.tough if id == Data.DECKS[run.floor - 1].boss or not row.rooms.has("bridge") else 1.0) * extra
 	var hp := roundi(Data.THREATS[id].hp * tough)
-	return {"id": id, "hp": hp, "max": hp, "shell": 0, "power": row.power * deck.power * level.damage, "fright": level.panic, "step": 0, "phase": 1, "heard": 0,
+	return {"id": id, "hp": hp, "max": hp, "shell": 0, "power": row.power * deck.power * level.damage, "fright": level.panic, "holds": "",
+		"step": Data.THREATS.egg.moves.size() - 2 if id == "egg" else 0, "phase": 1, "heard": 0,
 		"charge": 0, "guard": tough * (0.75 if "drill" in run.upgrades else 1.0), "stunned": false, "turned": false, "fled": false}
 
 
@@ -153,6 +165,9 @@ func end() -> Turn:
 			_gasp()
 		if s.status != "play" or s.last:
 			return self
+	if Rules.matron_in(s) == 1:
+		_driven_out()
+		return self
 	if close and s.stats.breaks.size() == broken:
 		s.called = true
 		s.bonus += 1
@@ -167,7 +182,30 @@ func end() -> Turn:
 	return self
 
 
+## Gets out of a nest, which ends the room.
+func leave() -> Turn:
+	if Rules.can_leave(s):
+		_get_out("left")
+		_log("You get out.", "left")
+	return self
+
+
 # What happens inside a turn
+
+## The Matron is back. She lands one blow, and what you have taken goes out with you.
+func _driven_out() -> void:
+	var blow := maxi(0, roundi(Data.NEST.blow * s.threats[0].power) - s.block)
+	_hurt(blow)
+	if s.status == "play":
+		_get_out("driven")
+	_log("The Matron is back, %d damage. You run." % blow, "driven")
+
+
+func _get_out(how: String) -> void:
+	s.merge({"out": how, "status": "cleared", "last": false}, true)
+	if s.haul:
+		_pay()
+
 
 func _begin() -> void:
 	s.turn += 1
@@ -297,10 +335,13 @@ func _hit(t: Dictionary, amount: int, by: String) -> int:
 	var through := maxi(0, amount - t.shell)
 	var over: int = through - t.hp
 	t.shell = maxi(0, t.shell - amount)
-	if t.hp > 0 and over >= Data.SCRAP.over:
+	if t.hp > 0 and over >= Data.SCRAP.over and not t.holds:
 		_earn("overkill")
 	if t.hp > 0 and through >= t.hp:
-		_kills += 1
+		if t.holds:
+			_grab(t.holds)
+		else:
+			_kills += 1
 	t.hp = maxi(0, t.hp - through)
 	var second: Dictionary = Data.THREATS[t.id].second
 	if second and t.phase == 1 and t.hp > 0 and t.hp <= t.max / 2:
@@ -322,6 +363,15 @@ func _hit(t: Dictionary, amount: int, by: String) -> int:
 		s.stats.best = amount
 		s.stats.bestName = by
 	return over
+
+
+## Takes the prize out of a broken egg.
+func _grab(prize: String) -> void:
+	s.haul.append(prize)
+	match prize:
+		"scrap": _earn("egg")
+		"heal": Rules.heal(s, Data.NEST.heal)
+		"air": s["bonus" if s.ending else "oxygen"] += Data.NEST.air
 
 
 ## Runs after anything that can kill.
@@ -356,16 +406,21 @@ func _clear() -> void:
 		s.last = false
 		s.status = "won" if here == "bridge" and s.floor == Data.DECKS.size() else "cleared"
 		Rules.heal(s, Data.RULES.healAfterFight)
-		var savings := mini(Data.SCRAP.vault if "vault" in s.upgrades else Data.SCRAP.most, s.scrap / Data.SCRAP.per)
 		_earn("door" if s.pushed else here)
 		if Rules.hazard(s):
 			_earn("hazard")
-		if _has("magnet"):
-			_earn("magnet")
-		if savings:
-			s.pot.savings = savings
-		for what: String in s.pot:
-			s.scrap += s.pot[what]
+		_pay()
+
+
+## Pays what this room has earned, and a little more for what you have saved.
+func _pay() -> void:
+	var savings := mini(Data.SCRAP.vault if "vault" in s.upgrades else Data.SCRAP.most, s.scrap / Data.SCRAP.per)
+	if _has("magnet"):
+		_earn("magnet")
+	if savings:
+		s.pot.savings = savings
+	for what: String in s.pot:
+		s.scrap += s.pot[what]
 
 
 ## Adds scrap to what this fight will pay.
