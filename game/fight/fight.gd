@@ -170,7 +170,7 @@ func _layout() -> void:
 	_haul.visible = raid
 	if raid: # the way out, in the other corner
 		if not crew.visible:
-			area.size.y -= 44
+			area.size.y -= 38
 		_out.size = Vector2(118, scene.size.y - area.end.y - 8)
 		_out.position = Vector2(area.end.x - 122, area.end.y + 2)
 		var from := area.position.x + (4 + 3.9 * (scene.size.y - area.end.y - 12) if crew.visible else 0.0)
