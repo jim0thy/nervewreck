@@ -225,6 +225,9 @@ func _draw_egg() -> void:
 
 ## The tag over its head: the attack's name, and what it does.
 func _draw_attack() -> void:
+	if brood and _marks and not _t.stunned: # two rows share the room, so only what it does
+		_draw_marks()
+		return
 	var title: String = "Stunned" if _t.stunned else _move.name
 	var wide := -7.0
 	for m: Array in _marks:
@@ -246,13 +249,29 @@ func _draw_attack() -> void:
 	tag.draw_set_transform(Vector2.ZERO)
 
 
+func _draw_marks() -> void:
+	var wide := -5.0
+	for m: Array in _marks:
+		wide += 19 + (2 + Look.measure(m[1], 21) if m[1] else 0.0) + 5
+	tag.draw_set_transform(Vector2(size.x / 2, minf(22, size.y * 0.17)), -0.035)
+	Look.draw_shape(tag, Look.cut(Rect2(-wide / 2 - 8, -13, wide + 16, 26), 4), Look.TEXT, Look.INK, 2.8, 2)
+	var x := -wide / 2
+	for m: Array in _marks:
+		tag.draw_texture_rect(Look.picture("mark-" + m[0]), Rect2(x, -9, 19, 19), false)
+		x += 19
+		if m[1]:
+			x += 2 + Look.text(tag, Vector2(x + 2, 1), m[1], 21, Look.INK, HORIZONTAL_ALIGNMENT_LEFT)
+		x += 5
+	tag.draw_set_transform(Vector2.ZERO)
+
+
 func _draw_health() -> void:
 	var hp := "%d → %d" % [_t.hp, _after.hp] if _after.hp < _t.hp else str(_t.hp)
 	var words := "%s %s" % [Data.THREATS[id].name, hp]
 	var w := minf(size.x - 14, 170)
 	if brood or Look.measure(words, 18, true) > w - 10:
 		words = hp # no room for the name as well
-	var plate := Rect2((size.x - w) / 2 - minf(4, size.y * 0.01), size.y - (25 if _short() else 40), w, 20 if _short() else 27)
+	var plate := Rect2((size.x - w) / 2 - minf(4, size.y * 0.01), size.y - (25 if _short() else 40) - (10 if brood and size.y > 100 else 0), w, 20 if _short() else 27)
 	Look.draw_shape(tag, Look.cut(plate), Look.INK, Look.GOLD if _aimed else Look.INK, 2.4)
 	var inside := plate.grow(-3)
 	for part: Array in [[_t.hp, Look.WARN], [_after.hp, Look.RED]]:
