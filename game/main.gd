@@ -2,7 +2,7 @@ extends Control
 ## The whole game: which screen a run is on, records, unlocks and saving.
 
 const SAVE := "user://run.dat"
-const VERSION := 2 ## of a saved run
+const VERSION := 3 ## of a saved run
 const SAVED := ["runs", "playtime", "level", "best", "open", "carry", "seen", "over"] ## kept between runs
 
 var state: Dictionary:

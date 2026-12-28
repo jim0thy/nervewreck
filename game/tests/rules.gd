@@ -23,7 +23,7 @@ func same(got: Variant, want: Variant, what: String) -> void:
 
 
 func foe(id: String, over := {}) -> Dictionary:
-	var t := {"id": id, "hp": 100, "max": 100, "power": 1, "fright": 0, "step": 0, "phase": 1, "heard": 0, "shell": 0, "charge": 0, "guard": 1.0, "stunned": false, "turned": false, "fled": false}
+	var t := {"id": id, "hp": 100, "max": 100, "power": 1, "fright": 0, "step": 0, "phase": 1, "heard": 0, "shell": 0, "charge": 0, "guard": 1.0, "holds": "", "stunned": false, "turned": false, "fled": false}
 	t.merge(over, true)
 	return t
 
@@ -104,10 +104,29 @@ func _check_tension() -> void:
 	same([s.threats[0].hp, s.threats[1].hp], [67, 94], "fuel")
 	s = last(Rules.end_turn(at.call("fight", {"room": {"hazard": "breach"}, "turn": 4, "threats": [foe("egg")]}, [])))
 	same(s.health, 36, "a hull breach")
-	s = at.call("nest", {"threats": [foe("egg"), foe("egg", {"hp": 0})]}, [])
+	s = at.call("nest", {"threats": [foe("egg", {"step": 2}), foe("egg", {"hp": 0})]}, [])
 	for _i in 2:
 		s = last(Rules.end_turn(s))
 	same(s.threats.map(func(t: Dictionary) -> String: return t.id), ["hatchling", "egg"], "an egg hatches")
+	# A nest is a raid: take prizes out of the eggs, and get out in time.
+	s = Turn.start_fight(at.call("nest", {}, []), [])
+	var holds: Array = s.threats.map(func(t: Dictionary) -> String: return t.holds)
+	holds.sort()
+	same([holds, Rules.matron_in(s), Rules.can_leave(s)], [["air", "heal", "relic", "scrap", "scrap", "scrap"], 5, true], "a nest")
+	var clutch := [foe("egg", {"hp": 1, "holds": "scrap"}), foe("egg", {"hp": 1, "holds": "air"}), foe("egg", {"hp": 1, "holds": "heal"}), foe("egg", {"holds": "relic"})]
+	s = last(Rules.play(at.call("nest", {"health": 20, "threats": clutch}, ["flare"]), 0))
+	same([s.haul, s.oxygen, s.health, s.kills, s.pot], [["scrap", "air", "heal"], 4, 28, 0, {"egg": 4}], "prizes out of eggs")
+	same(Rules.offers(last(Rules.leave(s))), [], "no relic, no choice")
+	s.haul.append("relic")
+	s = last(Rules.leave(s))
+	same([s.status, s.out, s.scrap, s.health, Rules.offers(s).size()], ["cleared", "left", 4, 28, 3], "getting out")
+	s = last(Rules.leave(at.call("nest", {"health": 1, "last": true}, [])))
+	same([s.status, s.last, s.pot], ["cleared", false, {}], "getting out on the last breath")
+	s = at.call("nest", {"turn": 5, "threats": [foe("egg", {"step": 0})]}, [])
+	same([Rules.forecast(s).driven, Rules.forecast(s).damage], [true, Data.NEST.blow], "she is nearly back")
+	s = last(Rules.end_turn(s))
+	same([s.status, s.out, s.health], ["cleared", "driven", 40 - Data.NEST.blow], "she is back")
+	same([Rules.can_leave(fight({}, [])), Rules.leave(fight({}, []))], [false, []], "no way out of a corridor")
 	# Bosses: a rule each, and a second form at half health.
 	s = last(Rules.end_turn(at.call("bridge", {"room": {"threats": ["matron"]}, "threats": [foe("matron", {"step": 1})]}, [])))
 	same(s.threats.map(func(t: Dictionary) -> String: return t.id), ["matron", "egg"], "the Matron lays")
@@ -196,6 +215,9 @@ func _check_runs() -> void:
 					var card: int = cards[rand.call(cards.size())] if cards and rand.call(8) else -1
 					var f := Rules.forecast(s)
 					var steps := Rules.end_turn(s) if card < 0 else Rules.play(s, card)
+					if Rules.can_leave(s) and rand.call(9) == 0:
+						card = -1
+						steps = Rules.leave(s)
 					if card >= 0:
 						same(Rules.after(s, card), steps[-1].state, "looking ahead at a card")
 					log_.append("|".join([f.damage, f.panic, f.dead, f.clears, ",".join(f.breaks), f.close]))
@@ -250,8 +272,8 @@ func _flat(v: Variant) -> String:
 func _key(s: Dictionary) -> String:
 	var parts := [s.status, s.seed, s.health, s.block, s.oxygen, s.panic, s.edge, s.target, s.debt, s.bonus, s.base, s.rush, s.next,
 		s.turn, s.turns, s.fights, s.chain, s.felled, s.called, s.teamed, s.winded, ",".join(s.acted),
-		",".join(s.threats.map(func(t: Dictionary) -> String: return "%s:%d:%d:%d:%d:%d:%d:%s:%s" % [t.id, t.hp, t.step, t.shell, t.charge, t.phase, t.heard, t.stunned, t.fled])),
-		s.floor, s.max, s.scrap, s.pushed, s.caught, s.saved, s.last, s.barred]
+		",".join(s.threats.map(func(t: Dictionary) -> String: return "%s:%s:%d:%d:%d:%d:%d:%d:%s:%s" % [t.id, t.holds, t.hp, t.step, t.shell, t.charge, t.phase, t.heard, t.stunned, t.fled])),
+		s.floor, s.max, s.scrap, s.pushed, s.caught, s.saved, s.last, s.barred, s.out, ",".join(s.haul)]
 	for k: String in ["crew", "hand", "deck", "discard", "played", "spent", "devices", "cards", "relics", "upgrades", "path"]:
 		parts.append(",".join(s[k]))
 	parts.append(",".join(s.stats.breaks))

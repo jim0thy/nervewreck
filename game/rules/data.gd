@@ -8,7 +8,6 @@ const RULES := {
 	"team": 3, # when all three crew act in one turn, every threat takes this for each card played so far
 	"rare": 0.125, # how often a found card is its rare version
 	"hazard": 0.65, # how often a corridor has a hazard
-	"guard": 1.35, # how much tougher a nest's guardian is
 	"runner": 0.22, # how often a fight has a Runner in it, if there is space
 	"deeper": 1.3, # how much tougher the threat behind one more door is
 	"lastOxygen": 2, # extra oxygen for the last breath
@@ -196,8 +195,10 @@ const _THREATS := {
 			{"name": "Discord", "damage": 5, "hits": 2},
 			{"name": "Requiem", "damage": 18, "charge": 30},
 			{"name": "Hum", "damage": 6, "panic": 9}]}},
-	# Kill it before it hatches.
+	# Kill it before it hatches. In a nest each one holds a prize.
 	"egg": {"name": "Egg", "hp": 15, "moves": [
+		{"name": "Hatches in 4"},
+		{"name": "Hatches in 3"},
 		{"name": "Hatches in 2"},
 		{"name": "Hatches next", "hatch": true}]},
 	"hatchling": {"name": "Hatchling", "hp": 24, "moves": [
@@ -212,7 +213,7 @@ const _THREATS := {
 
 const ROOMS := {
 	"fight": {"name": "Threats", "prize": "a new card"},
-	"nest": {"name": "Nest", "prize": "a relic"},
+	"nest": {"name": "Nest", "prize": "whatever you can carry out"},
 	"salvage": {"name": "Salvage", "prize": "weld two cards, or a relic"},
 	"airlock": {"name": "Airlock", "prize": "rest"},
 	"signal": {"name": "Signal", "prize": "unknown"},
@@ -221,9 +222,9 @@ const ROOMS := {
 }
 ## The ship is three decks. tough and power scale the threats' health and damage on each.
 const DECKS := [
-	{"name": "Cargo deck", "boss": "matron", "tough": 1.25, "power": 0.66, "packs": {"first": "early", "rest": "late"}},
-	{"name": "Crew deck", "boss": "choir", "tough": 1.85, "power": 0.7, "packs": {"first": "late", "rest": "late"}},
-	{"name": "Command deck", "boss": "captain", "tough": 2.6, "power": 0.73, "packs": {"first": "late", "rest": "deep"}},
+	{"name": "Cargo deck", "boss": "matron", "tough": 1.22, "power": 0.64, "packs": {"first": "early", "rest": "late"}},
+	{"name": "Crew deck", "boss": "choir", "tough": 1.74, "power": 0.66, "packs": {"first": "late", "rest": "late"}},
+	{"name": "Command deck", "boss": "captain", "tough": 2.42, "power": 0.69, "packs": {"first": "late", "rest": "deep"}},
 ]
 ## One deck, from the room you enter by up to the bridge. Each row is shuffled across three
 ## lanes. tough and power scale the threats again by row.
@@ -242,7 +243,6 @@ const PACKS := {
 	"early": [["crawler", "screamer"], ["stalker"], ["bloom", "screamer"], ["crawler", "crawler"]],
 	"late": [["stalker", "screamer"], ["stalker", "bloom"], ["crawler", "bloom"], ["crawler", "screamer", "crawler"]],
 	"deep": [["stalker", "stalker"], ["stalker", "bloom", "screamer"], ["crawler", "bloom", "crawler"], ["screamer", "stalker", "screamer"]],
-	"nest": [["egg", "stalker", "egg"], ["egg", "bloom", "egg"], ["egg", "screamer", "egg"], ["egg", "crawler", "egg"]],
 }
 ## What some corridors do to a fight. Shown on the map before you go in, and it pays more scrap.
 const HAZARDS := {
@@ -252,13 +252,27 @@ const HAZARDS := {
 	"fuel": {"name": "Fuel leak", "text": "Hits of 20 or more burn the others for 6"},
 	"breach": {"name": "Hull breach", "text": "From turn 4, you lose 4 health a turn"},
 }
-const NEST_RULE := "The eggs hatch after two turns"
+## A nest is a raid. Every egg holds a prize: break it before it hatches and the prize is
+## yours. You can get out on any turn, and after the last one a Matron comes back.
+const NEST := {
+	"turns": 5,
+	"blow": 18, # what she does to you on the way out
+	"eggs": [ # size is times an Egg's health
+		{"holds": "relic", "size": 2.2}, {"holds": "scrap", "size": 1.5}, {"holds": "scrap", "size": 1.5},
+		{"holds": "scrap", "size": 1.5}, {"holds": "heal", "size": 1.1}, {"holds": "air", "size": 0.8}],
+	"relic": 4, # turns until the egg with the relic hatches
+	"rest": [1, 1, 2, 2, 3], # and the others, dealt out at random
+	"heal": 8, "air": 2,
+}
+const HOLDS := {
+	"relic": "a relic, chosen from three", "scrap": "4 scrap", "heal": "8 health", "air": "2 oxygen, at once",
+}
 ## What can be waiting behind one more door.
 const BEYOND := ["stalker", "bloom", "crawler"]
 
 ## Scrap is earned by fighting, and by fighting boldly, and spent at a Trader.
 const SCRAP := {
-	"fight": 3, "nest": 5, "bridge": 10, "door": 3, "runner": 4, "magnet": 3, "hazard": 2,
+	"fight": 3, "nest": 3, "egg": 4, "bridge": 10, "door": 3, "runner": 4, "magnet": 3, "hazard": 2,
 	"close": 2, "break": 1, "overkill": 1,
 	"over": 10, # damage beyond a kill that counts as overkill
 	"per": 5, "most": 3, "vault": 6, # savings: 1 more for each 5 you hold, up to 3, or 6 with a Strongbox

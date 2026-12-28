@@ -15,7 +15,9 @@ func open(index: int, t: Dictionary, times: int) -> void:
 	add_child(box)
 	box.minimum_size_changed.connect(_fit.bind(box))
 	box.add_child(Look.label(Data.THREATS[t.id].name, 26))
-	for i: int in Data.THREATS[t.id].moves.size():
+	if t.holds:
+		box.add_child(Look.prose("Break it before it hatches to take **%s**." % Data.HOLDS[t.holds]))
+	for i: int in Data.THREATS[t.id].moves.size() - (t.step if t.id == "egg" else 0): # an egg hatches once
 		var m := Rules.move(t, i)
 		var row := HBoxContainer.new()
 		row.mouse_filter = MOUSE_FILTER_IGNORE

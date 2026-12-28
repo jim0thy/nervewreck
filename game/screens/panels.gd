@@ -129,6 +129,11 @@ func choose() -> void:
 	var s: Dictionary = main.state
 	var type: String = Rules.room(s).type
 	var offers := Rules.offers(s)
+	if not offers: # out of a nest without its relic
+		var told := _room_words(s)
+		Sounds.play("scrap" if s.pot else "door")
+		_open(told[0], [Look.prose(told[1])] + ([Look.prose(Words.pay(s))] if s.pot else []), [["Go on", _leave.bind({})]])
+		return
 	var patch := {}
 	if offers[-1].kind == "patch":
 		patch = offers.pop_back()
@@ -188,7 +193,9 @@ func _room_words(s: Dictionary) -> Array:
 		"fight" when s.caught: return ["Runner caught", "It dropped everything it was carrying. %s%s" % [health, gone]]
 		"bridge": return [Data.DECKS[s.floor - 1].name + " cleared", "The %s is down. Take something for the next deck. The lift ride gives you time to recover %d more.%s" % [Data.THREATS[Data.DECKS[s.floor - 1].boss].name, Data.RULES.liftHeal, gone]]
 		"fight": return ["Room cleared", "%s Add a card, or use the time to patch up.%s" % [rested, gone]]
-		"nest": return ["Nest cleared", "%s Take a relic.%s" % [rested, gone]]
+		"nest":
+			var title: String = {"left": "You got out", "driven": "She drove you out"}.get(s.out, "Nest cleared")
+			return [title, "%s %s%s%s" % [Words.haul(s), health if s.out else rested, " Choose which relic it was." if "relic" in s.haul else "", gone]]
 		"salvage": return ["Salvage", "There is a workbench here. Weld two cards into one, or take what was left behind."]
 		"airlock": return ["Airlock", "The doors hold. You have a few quiet minutes. " + health]
 	var signal_: Dictionary = Data.SIGNALS[Rules.room(s).signal]
