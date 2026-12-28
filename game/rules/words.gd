@@ -9,7 +9,7 @@ const ABOUT := """**Panic multiplies your damage**, up to ×5 at 90. A card's pa
 **Last breath:** once a run, a hit that would kill you leaves you on 1 health with one turn to win the fight.
 **The Runner** never attacks, but it escapes in three turns with rare prizes.
 **Hazards:** some corridors change the fight. The map shows which before you go in.
-**Nests** have eggs that hatch after two turns.
+**Nests** are raids. Break an egg to take the prize inside it before it hatches. Get out on any turn with what you have. After five turns a Matron comes back.
 **Bosses** each have a rule of their own, and at half health they change form.
 **Scrap** is your pay for a fight. Close calls, broken attacks and big overkills pay extra. Spend it at a Trader.
 A kill gives back 1 oxygen. Tap a threat to see every attack it has.
@@ -32,12 +32,21 @@ static func listed(all: Array) -> String:
 
 ## What the last fight paid.
 static func pay(s: Dictionary) -> String:
-	var names := {"fight": "the fight", "nest": "the nest", "bridge": "the bridge", "door": "the second fight", "runner": "the Runner", "close": "a close call",
+	var names := {"fight": "the fight", "nest": "clearing the nest", "egg": "what was in the eggs", "bridge": "the bridge", "door": "the second fight", "runner": "the Runner", "close": "a close call",
 		"break": "breaking attacks", "overkill": "overkill", "magnet": "your Magnet", "hazard": "the hazard", "savings": "savings"}
 	var total := 0
 	for what: String in s.pot:
 		total += s.pot[what]
 	return "**+%d scrap:** %s. You have %d." % [total, listed(s.pot.keys().map(func(what: String) -> String: return "%d for %s" % [s.pot[what], names[what]])), s.scrap]
+
+
+## What you took out of a nest.
+static func haul(s: Dictionary) -> String:
+	if not s.haul:
+		return "You come away with nothing."
+	var names := {"relic": "a relic", "scrap": "scrap", "heal": "%d health" % Data.NEST.heal, "air": "a breath of oxygen"}
+	var kinds := Data.HOLDS.keys().filter(func(id: String) -> bool: return id in s.haul)
+	return "You took %s." % listed(kinds.map(func(id: String) -> String: return names[id]))
 
 
 ## What a card or relic does, in full.
@@ -97,8 +106,11 @@ static func outlook(s: Dictionary, cast: Dictionary) -> Dictionary:
 		bad = true
 	elif cast and cast.clears:
 		words = "End turn and your devices clear the room"
+	elif cast and cast.driven:
+		words = "The Matron is back: %d damage, and you run" % cast.damage
+		bad = true
 	elif s.last:
-		words = "Last breath: win this turn"
+		words = "Last breath: get out now" if Rules.can_leave(s) else "Last breath: win this turn"
 		bad = true
 	elif cast and cast.last:
 		words = "Threats next: %d damage, last breath" % cast.damage

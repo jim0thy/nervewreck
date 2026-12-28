@@ -6,7 +6,7 @@ class_name Rules
 ## given: enter() and take() return a new one, and play() and end_turn() return a list of
 ## steps, each holding the run as it was at that moment.
 
-const LISTS := ["crew", "cards", "relics", "path", "hand", "deck", "discard", "played", "devices", "spent", "acted", "upgrades"]
+const LISTS := ["crew", "cards", "relics", "path", "hand", "deck", "discard", "played", "devices", "spent", "acted", "upgrades", "haul"]
 
 
 ## A copy that can be changed freely. The map never changes, so all copies share it.
@@ -65,7 +65,9 @@ static func house_rule(s: Dictionary) -> Dictionary:
 		return {}
 	var here := room(s)
 	match here.type:
-		"nest": return {"name": "Nest", "text": Data.NEST_RULE}
+		"nest":
+			var left := matron_in(s)
+			return {"name": "Nest", "text": "A Matron is back in %d turns" % left if left > 1 else "She is back after this turn. Get out!"}
 		"bridge":
 			var boss: Dictionary = Data.THREATS[here.threats[0]]
 			return {"name": "Orders", "text": "The %s’s cards cost 1 more this turn" % s.barred} if s.barred else {"name": "The " + boss.name, "text": boss.rule}
@@ -100,6 +102,16 @@ static func exits(s: Dictionary) -> Array:
 	var row: int = s.at[0] + 1 if s.at else 0
 	var lanes: Array = room(s).to if s.at else range(s.map[0].size())
 	return lanes.map(func(lane: int) -> Array: return [row, lane])
+
+
+## Turns left in a nest before a Matron comes back, counting this one. 0 anywhere else.
+static func matron_in(s: Dictionary) -> int:
+	return maxi(1, Data.NEST.turns + 1 - s.turn) if s.at and room(s).type == "nest" else 0
+
+
+## Whether you can get out now, with whatever you have taken.
+static func can_leave(s: Dictionary) -> bool:
+	return s.status == "play" and matron_in(s) > 0
 
 
 static func can_play(s: Dictionary, i: int) -> bool:
@@ -161,6 +173,11 @@ static func end_turn(s: Dictionary) -> Array:
 	return Turn.new(s).end().steps
 
 
+## Gets out of a nest. The list is empty if there is no way out of this room.
+static func leave(s: Dictionary) -> Array:
+	return Turn.new(s).leave().steps
+
+
 ## The run after playing a card, without the steps in between.
 static func after(s: Dictionary, i: int) -> Dictionary:
 	return Turn.new(s, false).play(i).s
@@ -171,7 +188,7 @@ static func forecast(s: Dictionary) -> Dictionary:
 	var end := Turn.new(s, false).end().s
 	var over: bool = end.status in ["cleared", "won"]
 	return {
-		"damage": 0 if over else s.health - end.health, "panic": end.panic, "dead": end.health <= 0, "last": end.last and not s.last, "clears": over,
+		"driven": end.out == "driven", "damage": 0 if over and end.out != "driven" else s.health - end.health, "panic": end.panic, "dead": end.health <= 0, "last": end.last and not s.last, "clears": over and end.out != "driven",
 		"breaks": end.stats.breaks.slice(s.stats.breaks.size()), "close": end.stats.close > s.stats.close,
 	}
 
@@ -185,7 +202,7 @@ static func new_run(rng_seed: int, crew: Array, level := 1, extra: Array = [], c
 		"relics": [], "upgrades": [], "scrap": 0, "pot": {}, "shop": {}, "floor": 1, "health": Data.RULES.health, "max": Data.RULES.health, "base": Data.RULES.startPanic, "rush": 0, "next": -1, "at": [], "path": [], "status": "map",
 		"threats": [], "hand": [], "deck": [], "discard": [], "played": [], "devices": [], "spent": [], "panic": Data.RULES.startPanic,
 		"oxygen": 0, "block": 0, "debt": 0, "bonus": 0, "winded": false, "called": false, "ending": false, "teamed": false,
-		"pushed": false, "caught": false, "saved": false, "last": false,
+		"haul": [], "out": "", "pushed": false, "caught": false, "saved": false, "last": false,
 		"target": 0, "turn": 0, "turns": 0, "fights": 0, "chain": 0, "acted": [], "felled": 0, "kills": 0, "barred": "", "carried": carried,
 		"stats": {"peak": 0, "best": 0, "bestName": "", "turnsHigh": 0, "turnsLow": 0, "breaks": [], "multi": 0, "team": 0, "chain": 0, "close": 0, "broken": 0},
 	}
@@ -241,7 +258,11 @@ static func offers(prev: Dictionary) -> Array:
 	var s := copy(prev)
 	var relics := new_relics(s)
 	match room(s).type:
-		"nest", "bridge": # rare cards once the relics run out
+		"nest" when not "relic" in s.haul:
+			return []
+		"nest":
+			return (relics + found_cards(s, true)).slice(0, 3)
+		"bridge": # rare cards once the relics run out
 			return (relics + found_cards(s, true)).slice(0, 3) + ([{"kind": "patch"}] if s.max > s.health else [])
 		"fight":
 			if s.pushed or s.caught:
@@ -391,7 +412,7 @@ static func _build_map(s: Dictionary) -> Array:
 					if (row or s.floor > 1) and chance(s, Data.RULES.hazard):
 						hazards.append(hazards.pop_front())
 						here.hazard = hazards[-1]
-				"nest": here.threats = deal.call("nest")
+				"nest": here.threats = Data.NEST.eggs.map(func(_e: Dictionary) -> String: return "egg")
 				"bridge": here.threats = [deck.boss]
 				"signal": here.signal = signals.pop_front()
 			if row + 1 < Data.ROWS.size():
