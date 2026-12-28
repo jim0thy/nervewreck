@@ -1,4 +1,4 @@
-extends Control
+extends Part
 ## The corridor behind a fight, which turns red as panic climbs.
 
 const COLD := preload("res://art/corridor-cold.png")
@@ -9,7 +9,7 @@ var pulse := 0.0
 
 
 func _process(_delta: float) -> void:
-	queue_redraw()
+	refresh([snappedf(red, 0.05), pulse])
 
 
 func _draw() -> void:

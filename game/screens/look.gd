@@ -16,20 +16,32 @@ const WARN := Color("ff8f52")
 const MINT := Color("b8f5dc")
 const ORANGE := Color("cf7a24")
 const BROWN := Color("5a2a10")
+const CREAM := Color("fff7d0") ## numbers over a fight
+const AIR := Color("1b8dc0")
+const AIR_LIGHT := Color("4fd2f2")
+const AIR_DARK := Color("0e4a6e")
+const HOT := Color("f2562b")
+const BLOOD := Color("570f10")
+const STEEL := Color("6fa0a6")
+const DIM := Color("2f4a58")
+const GREEN := Color("46b096")
+const EMBER := Color("8f1a14")
+const TEAL := Color("23786a")
+const HEAL := Color("93e6c4")
 const NONE := Color(0, 0, 0, 0)
 
 ## Three shades for each crew member's cards.
 const CREW := {
-	"Marine": [Color("cc2f1a"), Color("570f10"), Color("ffc78f")],
-	"Medic": [Color("23786a"), Color("0a2420"), Color("93e6c4")],
+	"Marine": [Color("cc2f1a"), BLOOD, Color("ffc78f")],
+	"Medic": [TEAL, Color("0a2420"), HEAL],
 	"Engineer": [Color("cf7a24"), Color("5a2a10"), Color("ffde7a")],
 	"Android": [Color("5a66b4"), Color("1a1d40"), Color("d2dafc")],
-	"": [Color("2f4a58"), Color("0b1219"), Color("a5cfcd")],
+	"": [DIM, Color("0b1219"), Color("a5cfcd")],
 }
 ## The panic colour and its dark shade, by multiplier.
 const MOOD := {
-	1: [Color("4fd2f2"), Color("0e4a6e")], 2: [Color("f2ae38"), Color("5a2a10")],
-	3: [Color("ff8f52"), Color("95491a")], 5: [Color("f2562b"), Color("8f1a14")],
+	1: [AIR_LIGHT, AIR_DARK], 2: [Color("f2ae38"), Color("5a2a10")],
+	3: [Color("ff8f52"), Color("95491a")], 5: [HOT, EMBER],
 }
 
 static var still := false ## the phone asks for less movement
@@ -116,13 +128,23 @@ static func card(on: CanvasItem, rect: Rect2, crew: String, split: float, border
 			on.draw_rect(Rect2(inside.position + Vector2(x + y * 2, split + y * 2), Vector2(2, 2)), c[1])
 	if rare and not still:
 		# A band of light crosses it every few seconds.
-		var t := fmod(Time.get_ticks_msec() / 1560.0, 1.67)
+		var t := shine()
 		var frame := PackedVector2Array([inside.position + Vector2(4, 2), Vector2(inside.end.x - 4, inside.position.y + 2), inside.end - Vector2(4, 2), Vector2(inside.position.x + 4, inside.end.y - 2)])
 		for part: Array in [[0.0, 6.0], [10.0, 20.0]]:
 			var x := inside.position.x - 60 + t * (inside.size.x + 110)
 			var beam := PackedVector2Array([Vector2(x + part[0] + 40, inside.position.y), Vector2(x + part[1] + 40, inside.position.y), Vector2(x + part[1], inside.end.y), Vector2(x + part[0], inside.end.y)])
 			for piece in Geometry2D.intersect_polygons(frame, beam):
 				on.draw_colored_polygon(piece, Color(1, 1, 1, 0.35))
+
+
+## How far the band of light over the rare cards has come.
+static func shine() -> float:
+	return 0.0 if still else fmod(Time.get_ticks_msec() / 1560.0, 1.67)
+
+
+## True for the first part of every period, so things that blink do it together.
+static func blink(period: int, lit: int) -> bool:
+	return Time.get_ticks_msec() % period < lit
 
 
 static func theme() -> Theme:
@@ -179,7 +201,7 @@ static func button(words: String, kind: String) -> Button:
 		for state: String in ["font_color", "font_hover_color", "font_focus_color"]:
 			b.add_theme_color_override(state, SOFT)
 		return b
-	var shades: Array = [ORANGE, GOLD, BROWN] if kind == "end" else [Color("1b8dc0"), Color("4fd2f2"), Color("0e4a6e")]
+	var shades: Array = [ORANGE, GOLD, BROWN] if kind == "end" else [AIR, AIR_LIGHT, AIR_DARK]
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		var style := Cut.new()
 		style.fill = shades[0]
@@ -190,9 +212,9 @@ static func button(words: String, kind: String) -> Button:
 			style.sink = 3
 		if state == "disabled" and kind == "go":
 			style.fill = RAISE
-			style.top = Color("2f4a58")
+			style.top = DIM
 			style.bottom = DARK
 		b.add_theme_stylebox_override(state, style)
-	b.add_theme_color_override("font_disabled_color", Color("6fa0a6") if kind == "go" else TEXT)
+	b.add_theme_color_override("font_disabled_color", STEEL if kind == "go" else TEXT)
 	b.add_theme_color_override("font_shadow_color", INK)
 	return b

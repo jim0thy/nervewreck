@@ -13,8 +13,9 @@ func open(index: int, t: Dictionary, times: int) -> void:
 	box.size.x = size.x - 32
 	box.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(box)
-	box.add_child(Look.label(Rules.THREATS[t.id].name, 26))
-	for i: int in Rules.THREATS[t.id].moves.size():
+	box.minimum_size_changed.connect(_fit.bind(box))
+	box.add_child(Look.label(Data.THREATS[t.id].name, 26))
+	for i: int in Data.THREATS[t.id].moves.size():
 		var m := Rules.move(t, i)
 		var row := HBoxContainer.new()
 		row.mouse_filter = MOUSE_FILTER_IGNORE
@@ -27,6 +28,7 @@ func open(index: int, t: Dictionary, times: int) -> void:
 		row.add_child(when)
 		row.add_child(words)
 		box.add_child(row)
+	_fit(box)
 	show()
 
 
@@ -38,10 +40,9 @@ func close() -> void:
 		old.queue_free()
 
 
-func _process(_delta: float) -> void:
-	if get_child_count(): # sits on the bottom edge, as tall as its words
-		offset_top = -get_child(0).get_combined_minimum_size().y - 24
-		queue_redraw()
+## Sits on the bottom edge, as tall as its words.
+func _fit(box: Control) -> void:
+	offset_top = -box.get_combined_minimum_size().y - 24
 
 
 func _draw() -> void:

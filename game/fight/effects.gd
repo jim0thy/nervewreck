@@ -1,4 +1,4 @@
-extends Control
+extends Part
 ## Everything that flies over a fight: numbers, sparks, slashes and breaking creatures.
 ## Places are given in screen coordinates.
 
@@ -19,10 +19,10 @@ func _process(delta: float) -> void:
 	_bits = _bits.filter(func(bit: Array) -> bool: return bit[3] > 0)
 	_shard_time += delta
 	if _shard_time > 0.9:
-		_shards.clear()
+		_shards = []
 	_slash = move_toward(_slash, 0, delta / 0.26)
 	_flash.a = move_toward(_flash.a, 0, delta * 3)
-	queue_redraw()
+	refresh([_flash.a, _slash, _bits.size(), _shard_time if _bits or _shards else 0.0])
 
 
 func _draw() -> void:
@@ -85,7 +85,7 @@ func shatter(threat: Threat, alarmed: bool) -> void:
 
 
 ## A number or word that jumps out, then floats up and away.
-func pop(at: Vector2, words: String, font_size: int, colour := Color("fff7d0"), hold := 0.0) -> void:
+func pop(at: Vector2, words: String, font_size: int, colour := Look.CREAM, hold := 0.0) -> void:
 	var label := write(at, words, font_size, colour)
 	label.scale = Vector2(1.7, 1.7)
 	var t := label.create_tween()
@@ -151,7 +151,7 @@ func banner(at_y: float, title: String, words: String) -> void:
 	bar.draw.connect(func() -> void:
 		bar.draw_rect(Rect2(Vector2.ZERO, bar.size), Color(Look.INK, 0.85))
 		for y: float in [0, 92]:
-			bar.draw_rect(Rect2(0, y, bar.size.x, 4), Color("46b096"))
+			bar.draw_rect(Rect2(0, y, bar.size.x, 4), Look.GREEN)
 		Look.text(bar, Vector2(bar.size.x / 2, 35), title, 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 3)
 		Look.text(bar, Vector2(bar.size.x / 2, 71), words, 26, Look.MINT))
 	add_child(bar)

@@ -1,0 +1,262 @@
+class_name Data
+## Every number and name in the game. The rules read them from here.
+
+const RULES := {
+	"hand": 5, "oxygen": 3, "health": 40, "startPanic": 40, "breakReset": 50, "limit": 100, "crewSize": 3,
+	"healAfterFight": 6,
+	"patch": 8, # health for taking no card after a fight
+	"team": 3, # when all three crew act in one turn, every threat takes this for each card played so far
+	"rare": 0.125, # how often a found card is its rare version
+	"calm": 40, # below this, cards and devices marked calm count double
+	"curve": [[90, 5], [65, 3], [40, 2], [0, 1]], # [panic at or above, multiplier]
+}
+
+const CREW := {
+	"Marine": {"role": "Lands big hits. Spikes panic.", "immune": false},
+	"Medic": {"role": "Raises or lowers panic precisely.", "immune": false},
+	"Engineer": {"role": "Builds devices that act every turn. Best below 40 panic.", "immune": false},
+	"Android": {"role": "Same numbers at any panic. Never breaks, never multiplied.", "immune": true},
+}
+
+## What a card has unless it says otherwise.
+const CARD := {
+	"damage": 0, "block": 0, "heal": 0, "draw": 0, "panic": 0,
+	"setPanic": -1, # panic goes to this, whatever it was
+	"debt": 0, # oxygen lost next turn
+	"all": false, # hits every threat
+	"calm": false, # damage and block double below 40 panic, and the multiplier never applies
+	"flat": false, # the multiplier never applies
+	"fire": false, # every device acts at once
+	"once": false, # gone until the next fight, so nobody stalls to heal
+	"device": {}, # stays for the fight and acts every turn
+	"core": false, # in the deck from the start; the rest are found
+	"extra": false, # offered only once it has been unlocked
+	"token": false, # never offered
+	"rare": false,
+	"from": [], # welded from these two, which leave the deck
+}
+const DEVICE := {
+	"damage": 0, "block": 0, "panic": 0, "all": false, "calm": false,
+	"hot": false, # the multiplier applies
+}
+
+## Panic lands first, then damage uses the new multiplier.
+const _CARDS := {
+	"burst": {"crew": "Marine", "core": true, "name": "Burst Fire", "cost": 1, "damage": 6, "panic": 8},
+	"shotgun": {"crew": "Marine", "core": true, "name": "Shotgun", "cost": 2, "damage": 11, "panic": 14},
+	"flare": {"crew": "Marine", "core": true, "name": "Flare", "cost": 1, "damage": 2, "all": true, "panic": 10},
+	"brace": {"crew": "Marine", "core": true, "name": "Brace", "cost": 1, "block": 9, "panic": 5},
+	"butt": {"crew": "Marine", "name": "Rifle Butt", "cost": 0, "damage": 2, "panic": 4},
+	"breach": {"crew": "Marine", "name": "Breach Charge", "cost": 3, "damage": 18, "panic": 20},
+
+	"sedate": {"crew": "Medic", "core": true, "name": "Sedative", "cost": 1, "panic": -30},
+	"adren": {"crew": "Medic", "core": true, "name": "Adrenaline", "cost": 0, "panic": 12, "draw": 2},
+	"pulse": {"crew": "Medic", "name": "Pulse Check", "cost": 1, "setPanic": 85, "draw": 1},
+	"rivet": {"crew": "Medic", "core": true, "name": "Rivet Gun", "cost": 1, "damage": 5},
+	"dress": {"crew": "Medic", "core": true, "name": "Field Dressing", "cost": 1, "heal": 8, "once": true},
+	"breath": {"crew": "Medic", "name": "Slow Breath", "cost": 1, "panic": -12, "block": 7},
+
+	"turret": {"crew": "Engineer", "core": true, "name": "Turret", "cost": 1, "device": {"damage": 3, "calm": true}},
+	"vent": {"crew": "Engineer", "core": true, "name": "Vent", "cost": 1, "device": {"panic": -9}},
+	"plate": {"crew": "Engineer", "core": true, "name": "Hull Plate", "cost": 1, "block": 6, "calm": true},
+	"over": {"crew": "Engineer", "core": true, "name": "Overclock", "cost": 1, "damage": 4, "calm": true, "fire": true},
+	"coil": {"crew": "Engineer", "name": "Arc Coil", "cost": 2, "device": {"damage": 4, "all": true, "calm": true}},
+	"shield": {"crew": "Engineer", "name": "Shield Rig", "cost": 2, "device": {"block": 3}},
+
+	"servo": {"crew": "Android", "core": true, "flat": true, "name": "Servo Punch", "cost": 1, "damage": 11},
+	"rail": {"crew": "Android", "core": true, "flat": true, "name": "Rail Shot", "cost": 2, "damage": 24},
+	"frame": {"crew": "Android", "core": true, "flat": true, "name": "Hold Frame", "cost": 1, "block": 9},
+	"scan": {"crew": "Android", "core": true, "flat": true, "name": "Scan", "cost": 0, "draw": 1, "block": 1},
+	"sweep": {"crew": "Android", "flat": true, "name": "Cold Sweep", "cost": 2, "damage": 11, "all": true},
+	"coolant": {"crew": "Android", "flat": true, "name": "Coolant", "cost": 1, "panic": -14, "block": 5},
+
+	"suppress": {"crew": "Marine", "extra": true, "name": "Suppress", "cost": 2, "damage": 5, "all": true, "block": 6, "panic": 9},
+	"defib": {"crew": "Medic", "extra": true, "name": "Defib", "cost": 1, "heal": 5, "setPanic": 65, "once": true},
+	"mine": {"crew": "Engineer", "extra": true, "name": "Trip Mine", "cost": 1, "damage": 8, "calm": true},
+	"core": {"crew": "Android", "extra": true, "flat": true, "name": "Cold Core", "cost": 1, "damage": 10, "draw": 1},
+
+	"drone": {"crew": "Engineer", "token": true, "name": "Drone", "cost": 1, "device": {"damage": 3}}, # from the Spare Battery
+
+	"steady": {"crew": "Medic", "name": "Steady Hands", "cost": 1, "damage": 14, "flat": true, "panic": -15, "from": ["sedate", "rivet"]},
+	"fireball": {"crew": "Marine", "name": "Fireball", "cost": 2, "damage": 7, "all": true, "panic": 16, "debt": 1, "from": ["flare", "breach"]},
+	"berserk": {"crew": "Marine", "name": "Berserk", "cost": 1, "damage": 9, "panic": 20, "draw": 1, "from": ["shotgun", "adren"]},
+	"digin": {"crew": "Marine", "name": "Dig In", "cost": 1, "block": 13, "panic": -5, "from": ["brace", "breath"]},
+	"stabil": {"crew": "Medic", "name": "Stabilise", "cost": 1, "heal": 10, "setPanic": 85, "draw": 1, "once": true, "from": ["dress", "pulse"]},
+	"close": {"crew": "Marine", "name": "Close Quarters", "cost": 0, "damage": 5, "panic": 9, "from": ["burst", "butt"]},
+	"sentry": {"crew": "Engineer", "name": "Hot Sentry", "cost": 1, "panic": 8, "device": {"damage": 3, "hot": true}, "from": ["turret", "burst"]},
+	"freezer": {"crew": "Engineer", "name": "Deep Freeze", "cost": 1, "device": {"panic": -9, "block": 2}, "from": ["vent", "frame"]},
+	"bulwark": {"crew": "Engineer", "name": "Bulwark", "cost": 1, "block": 8, "calm": true, "draw": 1, "from": ["plate", "scan"]},
+	"drive": {"crew": "Engineer", "name": "Overdrive", "cost": 0, "damage": 4, "calm": true, "fire": true, "from": ["over", "adren"]},
+	"execute": {"crew": "Android", "flat": true, "name": "Railgun", "cost": 2, "damage": 31, "from": ["rail", "servo"]},
+}
+
+const RELICS := {
+	"redline": {"extra": false, "name": "Red Line", "text": "Panic can reach 130 before anyone breaks. The multiplier still stops at 5."},
+	"tags": {"extra": false, "name": "Dog Tags", "text": "When someone breaks, every threat takes 35 damage. From then on your multiplier is 1 higher for each crew member lost."},
+	"wind": {"extra": false, "name": "Second Wind", "text": "The first card each turn that lifts panic to 90 or more gives you 1 oxygen."},
+	"exhale": {"extra": false, "name": "Exhale", "text": "Every kill lowers panic by 20 and heals 3."},
+	"skin": {"extra": false, "name": "Thick Skin", "text": "At 65 panic or more, each block card blocks 3 more."},
+	"ice": {"extra": false, "name": "Ice Water", "text": "Below 40 panic your multiplier is 4."},
+	"battery": {"extra": false, "name": "Spare Battery", "text": "Every fight starts with a Drone running. It deals 3 damage every turn."},
+	"quiet": {"extra": false, "name": "Quiet Boots", "text": "End your turn below 40 panic and you start the next with 1 more oxygen."},
+	"spill": {"extra": true, "name": "Spillover", "text": "Damage beyond a kill carries on into the next threat."},
+	"fuse": {"extra": true, "name": "Short Fuse", "text": "Every third card in a turn deals 4 damage to every threat."},
+	"chorus": {"extra": true, "name": "Chorus", "text": "All together strikes a second time for almost half the damage."},
+	"airline": {"extra": true, "name": "Air Line", "text": "Every kill on your turn draws a card."},
+}
+
+## Earned in one run, offered from the next. Rules.earned() says when.
+const UNLOCKS := [
+	{"id": "spill", "text": "Deal 60 damage in one hit."},
+	{"id": "fuse", "text": "Play 6 cards in one turn."},
+	{"id": "chorus", "text": "Set off All together 6 times in one run."},
+	{"id": "airline", "text": "Kill two threats in one turn."},
+	{"id": "suppress", "text": "Make two close calls in one run."},
+	{"id": "defib", "text": "Clear a room with 10 health or less."},
+	{"id": "mine", "text": "Run three devices at once."},
+	{"id": "core", "text": "Reach the Captain with all three crew."},
+]
+
+## What an attack has unless it says otherwise.
+const MOVE := {
+	"damage": 0, "hits": 1, # damage is for each hit
+	"grow": 0, # hits harder each time
+	"fear": false, # your multiplier applies to its damage
+	"panic": 0, "heal": 0,
+	"shell": 0, # soaks up damage until its next move
+	"choke": 0, # you start your next turn with less oxygen
+}
+
+## Moves repeat in order.
+const _THREATS := {
+	"crawler": {"name": "Crawler", "hp": 40, "moves": [
+		{"name": "Claw", "damage": 7},
+		{"name": "Skitter", "damage": 5, "panic": 5},
+		{"name": "Shell up", "damage": 3, "shell": 8}]},
+	"screamer": {"name": "Screamer", "hp": 34, "moves": [
+		{"name": "Wail", "panic": 8},
+		{"name": "Shriek", "damage": 4, "panic": 13},
+		{"name": "Stifle", "panic": 4, "choke": 1}]},
+	"stalker": {"name": "Stalker", "hp": 60, "moves": [
+		{"name": "Hunt", "damage": 4, "fear": true},
+		{"name": "Circle", "damage": 2, "fear": true, "panic": 4},
+		{"name": "Rend", "damage": 2, "hits": 2, "fear": true}]},
+	"bloom": {"name": "Bloom", "hp": 46, "moves": [
+		{"name": "Spread", "damage": 4, "grow": 2},
+		{"name": "Spores", "panic": 7, "heal": 5},
+		{"name": "Strangle", "damage": 3, "grow": 1, "choke": 1}]},
+	"captain": {"name": "Captain", "hp": 152, "moves": [
+		{"name": "Roll call", "damage": 11, "grow": 1},
+		{"name": "Stare", "damage": 3, "fear": true, "panic": 8},
+		{"name": "Reel in", "damage": 4, "hits": 3},
+		{"name": "Order", "damage": 6, "panic": 12},
+		{"name": "Close ranks", "shell": 20, "panic": 5}]},
+}
+
+const ROOMS := {
+	"fight": {"name": "Threats", "prize": "a new card"},
+	"nest": {"name": "Nest", "prize": "a relic"},
+	"salvage": {"name": "Salvage", "prize": "weld two cards, or a relic"},
+	"airlock": {"name": "Airlock", "prize": "rest"},
+	"signal": {"name": "Signal", "prize": "unknown"},
+	"bridge": {"name": "Bridge", "prize": "the way out of this deck"},
+}
+## The ship, from the room you enter by up to the bridge. Each row is shuffled across three
+## lanes. tough and power scale the threats' health and damage in that row.
+const ROWS := [
+	{"rooms": ["fight", "fight", "fight"], "tough": 0.85, "power": 1.0},
+	{"rooms": ["salvage", "signal", "fight"], "tough": 0.95, "power": 1.0},
+	{"rooms": ["fight", "nest", "fight"], "tough": 1.1, "power": 1.1},
+	{"rooms": ["airlock", "signal", "salvage"], "tough": 1.1, "power": 1.1},
+	{"rooms": ["fight", "nest", "fight"], "tough": 1.2, "power": 1.15},
+	{"rooms": ["airlock", "airlock", "airlock"], "tough": 1.2, "power": 1.15}, # every route can rest before the Captain
+	{"rooms": ["bridge"], "tough": 1.1, "power": 1.1},
+]
+const PACKS := {
+	"early": [["crawler", "screamer"], ["stalker"], ["bloom", "screamer"], ["crawler", "crawler"]],
+	"late": [["stalker", "screamer"], ["stalker", "bloom"], ["crawler", "bloom"], ["crawler", "screamer", "crawler"]],
+	"nest": [["stalker", "screamer", "crawler"], ["stalker", "bloom", "crawler"], ["bloom", "screamer", "bloom"]],
+}
+
+## Higher levels hit harder and frighten more. Health moves less, so fights don't get longer.
+const LEVELS := [
+	{"name": "Static", "damage": 1.26, "panic": 0, "hp": 1.2, "text": "For a first run."},
+	{"name": "Mayday", "damage": 1.35, "panic": 1, "hp": 1.25, "text": "They hit harder and frighten more."},
+	{"name": "Last Words", "damage": 1.51, "panic": 2, "hp": 1.32, "text": "A mistake costs you someone."},
+	{"name": "Dead Air", "damage": 1.72, "panic": 4, "hp": 1.38, "text": "Nobody should come back from this."},
+]
+
+## What a rest or a signal's choice does. base is the panic every fight starts at, next the panic
+## only the next one starts at, and rush is extra oxygen on each fight's first turn.
+const DEED := {"heal": 0, "base": 0, "rush": 0, "next": -1, "relic": false}
+
+const _RESTS := {
+	"sleep": {"name": "Sleep", "text": "Recover 16 health.", "heal": 16},
+	"settle": {"name": "Settle", "text": "Start every fight on this deck with 20 less panic.", "base": -20},
+	"wire": {"name": "Stay Wired", "text": "Start every fight on this deck with 25 more panic, and 1 more oxygen on the first turn.", "base": 25, "rush": 1},
+}
+## Every outcome is shown before you choose. Nothing here is rolled in secret.
+const _SIGNALS := {
+	"voice": {"title": "It knows your name", "text": "The radio has been off for an hour. It says the {who}’s name, twice, in a voice from home.", "choices": [
+		{"name": "Answer it", "text": "Your next fight starts at 85 panic.", "next": 85, "relic": true},
+		{"name": "Pull the battery", "text": "Recover 8 health.", "heal": 8}]},
+	"knocking": {"title": "Knocking", "text": "Something is knocking on the inside of a locked cabin. It stops when you stop walking.", "choices": [
+		{"name": "Open it", "text": "Lose 9 health.", "heal": -9, "relic": true},
+		{"name": "Keep walking", "text": "Your next fight starts at 20 panic.", "next": 20}]},
+	"distress": {"title": "Your own distress call", "text": "It is the {who}’s voice, calling for help. The recording is dated tomorrow.", "choices": [
+		{"name": "Listen to the end", "text": "Start every fight on this deck with 15 more panic.", "base": 15, "relic": true},
+		{"name": "Wipe the tape", "text": "Start every fight on this deck with 10 less panic.", "base": -10}]},
+	"pods": {"title": "The sleeping pods", "text": "Four pods. Three hold people who look like you. The fourth is open, and warm.", "choices": [
+		{"name": "Climb in", "text": "Recover all health. Your next fight starts at 85 panic.", "heal": 99, "next": 85},
+		{"name": "Strip the pod", "text": "Lose 5 health.", "heal": -5, "relic": true}]},
+}
+
+# The same tables with every gap filled in, so nothing has to ask whether a number is there.
+static var CARDS := _all_cards()
+static var THREATS := _fill_lists(_THREATS, "moves", MOVE)
+static var RESTS := _fill_all(_RESTS, DEED)
+static var SIGNALS := _fill_lists(_SIGNALS, "choices", DEED)
+
+
+## Every card you can find also has a rare version, id plus "+", which shares its picture.
+static func _all_cards() -> Dictionary:
+	var cards := _fill_all(_CARDS, CARD)
+	for c: Dictionary in cards.values():
+		if c.device:
+			c.device = c.device.merged(DEVICE)
+	for id: String in _CARDS:
+		if not cards[id].from and not cards[id].token:
+			cards[id + "+"] = _rare(cards[id])
+	return cards
+
+
+## Stronger in what the card already does.
+static func _rare(c: Dictionary) -> Dictionary:
+	var r := c.duplicate(true)
+	r.rare = true
+	r.core = false
+	r.damage = ceili(c.damage * 1.5)
+	r.block = ceili(c.block * 1.5)
+	r.heal += 4 if c.heal else 0
+	r.draw += 1 if c.draw else 0
+	if c.panic < 0 and not c.block:
+		r.panic = roundi(c.panic * 1.3)
+	if c.device:
+		r.device.damage += 2 if c.device.damage else 0
+		r.device.block += 2 if c.device.block else 0
+		r.device.panic -= 5 if c.device.panic else 0
+	return r
+
+
+static func _fill_all(table: Dictionary, gaps: Dictionary) -> Dictionary:
+	var full := {}
+	for id: String in table:
+		full[id] = table[id].merged(gaps)
+	return full
+
+
+static func _fill_lists(table: Dictionary, key: String, gaps: Dictionary) -> Dictionary:
+	var full := {}
+	for id: String in table:
+		full[id] = table[id].merged({key: table[id][key].map(func(x: Dictionary) -> Dictionary: return x.merged(gaps))}, true)
+	return full

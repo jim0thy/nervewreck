@@ -1,11 +1,14 @@
 extends Control
 ## A strip over any screen: something earned, or a record beaten.
 
-var sounds: Node
 var place := Callable() ## gives the y of the strip's bottom edge, or 0 for the top of the screen
-var above := 0.0
+var _above := 0.0
 var _queue: Array = []
 var _now := {}
+
+
+func fit(above: float, _below: float) -> void:
+	_above = above
 
 
 func add(icon: String, title: String, words: String) -> void:
@@ -16,11 +19,11 @@ func add(icon: String, title: String, words: String) -> void:
 		_now = _queue[0]
 		size.y = 62
 		var bottom: float = place.call()
-		position.y = bottom - size.y if bottom else above
+		position.y = bottom - size.y if bottom else _above
 		show()
 		queue_redraw()
-		sounds.play("unlock")
-		sounds.buzz(80, 0.5)
+		Sounds.play("unlock")
+		Sounds.buzz(80, 0.5)
 		scale.y = 1.0 if Look.still else 0.0
 		create_tween().tween_property(self, "scale:y", 1.0, 0.22)
 		await get_tree().create_timer(2.6).timeout

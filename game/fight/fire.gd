@@ -1,12 +1,13 @@
 extends Control
 ## Flames behind the cards, from ×3 up.
 
-const SHADES := [Color("570f10"), Color("8f1a14"), Color("cc2f1a"), Color("f2562b"), Color("ff8f52"), Color("ffde7a")]
+const SHADES := [Look.BLOOD, Look.EMBER, Color("cc2f1a"), Look.HOT, Color("ff8f52"), Color("ffde7a")]
 const CELL := 4.0
 
 var want := 0.0 ## how strongly it burns
 var heat := 0.0
-var spans: Array = [] ## where each card starts and ends
+var hand: Control
+var _spans: Array = []
 var _clock := 0.0
 
 
@@ -17,6 +18,7 @@ func _process(delta: float) -> void:
 	_clock = 0
 	var was := heat
 	heat += (want - heat) * 0.15
+	_spans = hand.spans()
 	if was > 0.05 or heat > 0.05:
 		queue_redraw()
 
@@ -25,7 +27,7 @@ func _draw() -> void:
 	if heat < 0.05 or Look.still:
 		return
 	var t := Time.get_ticks_msec() / 1000.0
-	for span: Vector2 in spans:
+	for span: Vector2 in _spans:
 		for x in range(ceili(span.x / CELL) + 1, floori(span.y / CELL) - 1):
 			var tall := roundf(heat * 10 * maxf(0.12, 0.5 + 0.3 * sin(x * 1.1 + t * 6) + 0.3 * sin(x * 0.53 - t * 9) + (randf() - 0.5) * 0.25))
 			for i in 4:

@@ -1,13 +1,13 @@
 [gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="main"]
-[ext_resource type="Script" path="res://swirl.gd" id="swirl"]
-[ext_resource type="Script" path="res://map.gd" id="map"]
-[ext_resource type="Script" path="res://sheet.gd" id="sheet"]
-[ext_resource type="Script" path="res://toast.gd" id="toast"]
-[ext_resource type="Script" path="res://sounds.gd" id="sounds"]
+[ext_resource type="Script" path="res://screens/swirl.gd" id="swirl"]
+[ext_resource type="Script" path="res://screens/map.gd" id="map"]
+[ext_resource type="Script" path="res://screens/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://screens/toast.gd" id="toast"]
+[ext_resource type="Script" path="res://screens/panels.gd" id="panels"]
 [ext_resource type="Script" path="res://store.gd" id="store"]
-[ext_resource type="PackedScene" path="res://fight.tscn" id="fight"]
+[ext_resource type="PackedScene" path="res://fight/fight.tscn" id="fight"]
 [ext_resource type="Shader" path="res://shaders/swirl.gdshader" id="swirl_shader"]
 [ext_resource type="Shader" path="res://shaders/screen.gdshader" id="screen_shader"]
 
@@ -105,8 +105,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 
-[node name="Sounds" type="Node" parent="."]
-script = ExtResource("sounds")
+[node name="Panels" type="Node" parent="."]
+script = ExtResource("panels")
 
 [node name="Store" type="Node" parent="."]
 script = ExtResource("store")

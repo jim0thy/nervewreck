@@ -1,4 +1,4 @@
-extends Control
+extends Part
 ## The three crew, seen from behind. The brightest one breaks if panic reaches the limit.
 
 const BIG := Vector2(112, 104)
@@ -11,6 +11,7 @@ var _want := {}
 
 func show_state(s: Dictionary, risk: String) -> void:
 	_who = s.started
+	queue_redraw()
 	for who: String in _who:
 		var here: bool = who in s.crew
 		var acted: bool = who in s.acted
@@ -29,11 +30,18 @@ func lunge() -> void:
 
 
 func _process(delta: float) -> void:
+	var shown := [alarm, _shaking()]
 	for who: String in _who:
 		var n: Dictionary = _now[who]
 		n.light = lerpf(n.light, _want[who].light, 1 - exp(-delta * 12))
 		n.up = lerpf(n.up, _want[who].up, 1 - exp(-delta * 12))
-	queue_redraw()
+		shown.append_array([who, n.light, n.up, n.lunge])
+	refresh(shown)
+
+
+## At the top step of panic, whoever is on edge can't keep still.
+func _shaking() -> bool:
+	return alarm >= 1 and not Look.still and Look.blink(160, 80)
 
 
 func _draw() -> void:
@@ -42,7 +50,7 @@ func _draw() -> void:
 		var n: Dictionary = _now[who]
 		var x := lerpf(-14, size.x - BIG.x + 14, i / maxf(1, _who.size() - 1))
 		var at := Vector2(x, size.y - BIG.y + 12 - n.up - n.lunge).round()
-		if alarm >= 1 and _want[who].edge and not Look.still and Time.get_ticks_msec() % 160 < 80:
+		if _want[who].edge and _shaking():
 			at += Vector2(2, -2)
 		var light := Color(n.light, n.light, n.light)
 		draw_texture_rect(Look.picture(who + "-cold"), Rect2(at, BIG), false, light)

@@ -1,8 +1,6 @@
-extends Control
+extends Part
 ## Health. Always mint, so it never reads as panic. The pale stripes are what the
 ## threats are about to take, or what a healing card would give back.
-
-const PALE := Color("b8f5dc")
 
 var _now := 40
 var _solid := 40.0
@@ -20,6 +18,7 @@ func show_state(s: Dictionary, view: Dictionary, looking: bool, cast: Dictionary
 	var loss: int = cast.get("damage", 0)
 	var healed: int = maxi(0, view.health - s.health) if looking else 0
 	var safe: int = maxi(0, view.health - loss)
+	queue_redraw()
 	_now = s.health
 	_striped_to = maxi(view.health, s.health) if looking else s.health
 	_solid_to = mini(safe, s.health) if looking else s.health
@@ -30,7 +29,7 @@ func show_state(s: Dictionary, view: Dictionary, looking: bool, cast: Dictionary
 	elif loss: _notes.append("−%d next" % loss)
 	if not healed and s.block: _notes.append("Block %d" % s.block)
 	# Keep the word off the stripes.
-	_word = "left" if safe >= Rules.RULES.health * 0.35 else "right" if s.health <= Rules.RULES.health * 0.64 else "none"
+	_word = "left" if safe >= Data.RULES.health * 0.35 else "right" if s.health <= Data.RULES.health * 0.64 else "none"
 
 
 func hurt() -> void:
@@ -41,27 +40,31 @@ func _process(delta: float) -> void:
 	_solid = lerpf(_solid, _solid_to, 1 - exp(-delta * 14))
 	_striped = lerpf(_striped, _striped_to, 1 - exp(-delta * 14))
 	_hurt = move_toward(_hurt, 0, delta * 2)
-	queue_redraw()
+	refresh([_solid, _striped, snappedf(_hurt, 0.2), _pulsing()])
+
+
+func _pulsing() -> bool:
+	return (_dying or _now <= Data.RULES.health * 0.3) and not Look.still and Look.blink(800, 400)
 
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Look.PANEL.lerp(Look.TEXT, snappedf(_hurt, 0.2)))
 	draw_rect(Rect2(0, size.y - 4, size.x, 4), Look.INK)
 	var y := 21.0
-	var low: bool = (_dying or _now <= Rules.RULES.health * 0.3) and not Look.still and Time.get_ticks_msec() % 800 < 400
+	var low := _pulsing()
 	var cross := Rect2(14, y - 13 - (2 if low else 0), 27, 27)
-	for shade: Array in [[Vector2(2, 2), Look.INK], [Vector2.ZERO, Color("46b096")]]:
+	for shade: Array in [[Vector2(2, 2), Look.INK], [Vector2.ZERO, Look.GREEN]]:
 		draw_rect(Rect2(cross.position + shade[0] + Vector2(9, 0), Vector2(9, 27)), shade[1])
 		draw_rect(Rect2(cross.position + shade[0] + Vector2(0, 9), Vector2(27, 9)), shade[1])
-	Look.text(self, Vector2(47, y - (2 if low else 0)), str(_now), 42, Color.WHITE if low else PALE, HORIZONTAL_ALIGNMENT_LEFT)
+	Look.text(self, Vector2(47, y - (2 if low else 0)), str(_now), 42, Color.WHITE if low else Look.MINT, HORIZONTAL_ALIGNMENT_LEFT)
 
 	var bar := Rect2(100, y - 15, size.x - 190, 30)
 	Look.box(self, bar, Look.INK)
 	var inside := bar.grow(-3)
-	var wide: float = inside.size.x / Rules.RULES.health
-	draw_rect(Rect2(inside.position, Vector2(_striped * wide, inside.size.y)), Color("23786a"))
+	var wide: float = inside.size.x / Data.RULES.health
+	draw_rect(Rect2(inside.position, Vector2(_striped * wide, inside.size.y)), Look.TEAL)
 	for x in range(0, int(_striped * wide), 8):
-		draw_rect(Rect2(inside.position + Vector2(x, 0), Vector2(minf(4, _striped * wide - x), inside.size.y)), PALE)
+		draw_rect(Rect2(inside.position + Vector2(x, 0), Vector2(minf(4, _striped * wide - x), inside.size.y)), Look.MINT)
 	var solid := Rect2(inside.position, Vector2(_solid * wide, inside.size.y))
 	draw_rect(solid, Color("2f9480"))
 	draw_rect(Rect2(solid.position, Vector2(solid.size.x, 5)), Color("6fd6b4"))

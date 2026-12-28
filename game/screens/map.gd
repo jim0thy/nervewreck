@@ -1,4 +1,4 @@
-extends Control
+extends Part
 ## The way up through the deck. Tap a room to see what is in it, then enter it.
 
 signal entered(lane: int)
@@ -7,9 +7,8 @@ signal menu_pressed
 const DECK := preload("res://art/deck.png")
 const PLAN := Vector2(390, 560)
 
-var sounds: Node
-var above := 0.0
-var below := 0.0
+var _above := 0.0 # covered by the phone
+var _below := 0.0
 var _s := {}
 var _exits: Array = []
 var _picked: Array = []
@@ -26,6 +25,28 @@ func _ready() -> void:
 	_menu.pressed.connect(func() -> void: menu_pressed.emit())
 
 
+	resized.connect(_layout)
+
+
+func fit(above: float, below: float) -> void:
+	_above = above
+	_below = below
+	_layout()
+
+
+func _layout() -> void:
+	_menu.size = Vector2(60, 44)
+	_menu.position = Vector2(size.x - 74, _above + 4)
+	_go.size = Vector2(size.x - 28, 52)
+	_go.position = Vector2(14, _foot() - 64)
+	queue_redraw()
+
+
+## Where the words and the button are measured from.
+func _foot() -> float:
+	return size.y - maxf(0, _below - 12)
+
+
 func open(s: Dictionary) -> void:
 	_s = s
 	_exits = Rules.exits(s)
@@ -34,6 +55,7 @@ func open(s: Dictionary) -> void:
 	_words = "%s. %d cards." % [", ".join(s.crew), s.cards.size()]
 	_go.disabled = true
 	_go.text = "Choose a room"
+	queue_redraw()
 	show()
 
 
@@ -44,26 +66,26 @@ func spot(row: int, lane: int) -> Vector2:
 
 
 func _plan() -> Rect2:
-	var top := above + 48
-	var bottom := size.y - below - 142
+	var top := _above + 48
+	var bottom := size.y - _below - 142
 	return Rect2(Vector2((size.x - PLAN.x) / 2, (top + bottom - PLAN.y) / 2).round(), PLAN)
 
 
 func _process(_delta: float) -> void:
-	if not visible:
-		return
-	_menu.size = Vector2(60, 44)
-	_menu.position = Vector2(size.x - 74, above + 4)
-	_go.size = Vector2(size.x - 28, 52)
-	_go.position = Vector2(14, size.y - 64 - maxf(0, below - 12))
-	queue_redraw()
+	if visible:
+		refresh([_hop()])
+
+
+## Rooms you can enter hop until you pick one.
+func _hop() -> bool:
+	return not Look.still and Look.blink(1000, 500)
 
 
 func _draw() -> void:
 	if _s.is_empty():
 		return
-	var y := above + 27
-	var name_w := Look.text(self, Vector2(14, y), Rules.LEVELS[_s.level - 1].name, 30, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	var y := _above + 27
+	var name_w := Look.text(self, Vector2(14, y), Data.LEVELS[_s.level - 1].name, 30, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
 	var health := "Health %d" % _s.health
 	Look.text(self, Vector2(24 + name_w, y), health, 24, Look.MINT, HORIZONTAL_ALIGNMENT_LEFT)
 	Look.text(self, Vector2(24 + name_w + Look.measure(health, 24), y), ", panic starts at %d" % (_s.next if _s.next >= 0 else _s.base), 19, Look.SOFT, HORIZONTAL_ALIGNMENT_LEFT)
@@ -80,8 +102,8 @@ func _draw() -> void:
 	for row: int in _s.map.size():
 		for lane: int in _s.map[row].size():
 			_draw_room(row, lane, here)
-	Look.text(self, Vector2(16, size.y - 124 - maxf(0, below - 12)), _title, 30, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-	Look.text(self, Vector2(16, size.y - 96 - maxf(0, below - 12)), _words, 19, Look.SOFT, HORIZONTAL_ALIGNMENT_LEFT)
+	Look.text(self, Vector2(16, _foot() - 124), _title, 30, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	Look.text(self, Vector2(16, _foot() - 96), _words, 19, Look.SOFT, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _draw_way(a: Vector2, b: Vector2, kind: int) -> void:
@@ -93,7 +115,7 @@ func _draw_way(a: Vector2, b: Vector2, kind: int) -> void:
 		var along := (b - a).normalized()
 		var d := 0.0
 		while d < a.distance_to(b):
-			draw_line(a + along * d, a + along * minf(d + dash, a.distance_to(b)), Color("f2ae38") if kind else Color("6fa0a6", 0.7), 4 if kind else 2)
+			draw_line(a + along * d, a + along * minf(d + dash, a.distance_to(b)), Color("f2ae38") if kind else Color(Look.STEEL, 0.7), 4 if kind else 2)
 			d += dash + gap
 
 
@@ -102,14 +124,14 @@ func _draw_room(row: int, lane: int, here: int) -> void:
 	var went: bool = row < _s.path.size() and _s.path[row] == lane
 	var can := [row, lane] in _exits
 	var chosen := _picked == [row, lane]
-	var hop := can and not chosen and not Look.still and Time.get_ticks_msec() % 1000 < 500
+	var hop := can and not chosen and _hop()
 	var box := Rect2(spot(row, lane).round() - Vector2(26, 29 if hop else 26), Vector2(52, 52))
 	var fade := 0.4 if not went and not can and row <= here + 1 else 1.0
 	var shades := [Look.RAISE, Look.LINE, Look.DARK]
 	if went:
-		shades = [Color("6fa0a6"), Look.NONE, Look.NONE]
+		shades = [Look.STEEL, Look.NONE, Look.NONE]
 	elif can:
-		shades = [Look.RED, Look.WARN, Color("570f10")] if type in ["nest", "bridge"] else [Look.ORANGE, Look.GOLD, Look.BROWN]
+		shades = [Look.RED, Look.WARN, Look.BLOOD] if type in ["nest", "bridge"] else [Look.ORANGE, Look.GOLD, Look.BROWN]
 	Look.box(self, box, Color(shades[0], fade), Color(shades[1], minf(fade, shades[1].a)), Color(shades[2], minf(fade, shades[2].a)), 3, 5)
 	if chosen:
 		Look.outline(self, box, Color.WHITE, shades[0], 4)
@@ -127,13 +149,14 @@ func _gui_input(event: InputEvent) -> void:
 
 func _pick(row: int, lane: int) -> void:
 	var room: Dictionary = _s.map[row][lane]
-	var info: Dictionary = Rules.ROOMS[room.type]
+	var info: Dictionary = Data.ROOMS[room.type]
 	_picked = [row, lane]
+	queue_redraw()
 	_title = info.name
-	_words = ", ".join(room.threats.map(func(id: String) -> String: return Rules.THREATS[id].name)) + ". " if room.has("threats") else ""
+	_words = ", ".join(room.threats.map(func(id: String) -> String: return Data.THREATS[id].name)) + ". " if room.has("threats") else ""
 	_words += "Something is transmitting." if room.type == "signal" else "Leads to %s." % info.prize
 	_go.disabled = not _picked in _exits
 	_go.text = "Enter the %s" % ("corridor" if room.type == "fight" else info.name.to_lower()) if not _go.disabled \
 		else "Already cleared" if row < _s.path.size() and _s.path[row] == lane else "No way there from here"
-	sounds.play("pick")
-	sounds.buzz(10, 0.3)
+	Sounds.play("pick")
+	Sounds.buzz(10, 0.3)

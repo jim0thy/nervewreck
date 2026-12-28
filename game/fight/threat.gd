@@ -20,6 +20,7 @@ var _pace := 1.1
 var _wide := 112
 var _skin := ShaderMaterial.new()
 var _frozen := false
+var _pose := [] # what the body last drew
 
 
 func _init(threat: String, index: int) -> void:
@@ -105,7 +106,14 @@ func _process(delta: float) -> void:
 	if body.position == Vector2.ZERO:
 		body.position.y = HEAD
 	body.pivot_offset = Vector2(size.x / 2, body.size.y)
-	body.queue_redraw()
+	var pose := [_frame(), pixel(), body.size]
+	if pose != _pose:
+		_pose = pose
+		body.queue_redraw()
+
+
+func _frame() -> int:
+	return int(_time / _pace * 4) % 4
 
 
 func set_alarm(level: float) -> void:
@@ -118,7 +126,7 @@ func _draw_body() -> void:
 	var tall := picture.get_height()
 	Look.box(body, Rect2(size.x / 2 - 40 * k, body.size.y - 8, 80 * k, 14), Color(Look.INK, 0.55))
 	var fig := Rect2((size.x - _wide * k) / 2, body.size.y - tall * k, _wide * k, tall * k)
-	body.draw_texture_rect_region(picture, fig, Rect2(int(_time / _pace * 4) % 4 * _wide, 0, _wide, tall))
+	body.draw_texture_rect_region(picture, fig, Rect2(_frame() * _wide, 0, _wide, tall))
 
 
 func _draw() -> void:
@@ -140,7 +148,7 @@ func _draw() -> void:
 		x += 6
 
 	var hp := "%d → %d" % [_t.hp, _after] if _after < _t.hp else str(_t.hp)
-	var tag := "%s %s" % [Rules.THREATS[id].name, hp]
+	var tag := "%s %s" % [Data.THREATS[id].name, hp]
 	var shell := str(_t.shell) if _t.shell else ""
 	var shell_w := 22 + Look.measure(shell, 20) if shell else 0.0
 	if Look.measure(tag, 20) + 18 + shell_w > size.x + 6:
@@ -158,7 +166,7 @@ func _draw() -> void:
 		draw_texture_rect(Look.picture("mark-shell"), Rect2(box.position + Vector2(13 + text_w, 5), Vector2(16.5, 16.5)), false, Color(0.4, 0.4, 0.4) if _aimed else Color.WHITE)
 		Look.text(self, box.position + Vector2(31 + text_w, 13), shell, 20, ink, HORIZONTAL_ALIGNMENT_LEFT, 0)
 	draw_rect(Rect2(middle - 42, 71, 84, 8), Look.INK)
-	draw_rect(Rect2(middle - 40, 73, 80.0 * _t.hp / _t.max, 4), Color("f2562b"))
+	draw_rect(Rect2(middle - 40, 73, 80.0 * _t.hp / _t.max, 4), Look.HOT)
 	draw_rect(Rect2(middle - 40, 73, 80.0 * _after / _t.max, 4), Look.TEXT)
 
 

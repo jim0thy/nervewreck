@@ -1,5 +1,5 @@
 class_name Pick
-extends Control
+extends Part
 ## One thing to choose in a panel: a crew member, a card, a relic or a rest.
 
 signal pressed
@@ -15,18 +15,20 @@ func _init(what: Dictionary) -> void:
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	custom_minimum_size.y = 200 if look.has("role") else 172
 	accessibility_name = look.name
+	resized.connect(func() -> void: pivot_offset = size / 2)
 
 
 func _process(_delta: float) -> void:
-	pivot_offset = size / 2
-	queue_redraw()
+	if look.has("role"):
+		modulate = modulate.lerp(Color.WHITE if on else Color(0.5, 0.5, 0.5), 0.3)
+	refresh([on, down, glare, Look.shine() if look.get("rare") else 0.0])
 
 
 ## Turns over. A rare card shakes first.
-func turn(sounds: Node, nth: int) -> void:
+func turn(nth: int) -> void:
 	var home := position.x
 	if look.rare:
-		sounds.play("hush")
+		Sounds.play("hush")
 		var shake := create_tween()
 		for x: float in [-4, 4, -3, 3, -5, 5, 0]:
 			shake.tween_property(self, "position:x", home + x, 0.075)
@@ -36,11 +38,11 @@ func turn(sounds: Node, nth: int) -> void:
 	await t.finished
 	down = false
 	if look.rare:
-		sounds.play("rare")
-		sounds.buzz(200, 0.7)
+		Sounds.play("rare")
+		Sounds.buzz(200, 0.7)
 		glare = 1
 	else:
-		sounds.note("flip", nth * 3)
+		Sounds.note("flip", nth * 3)
 	t = create_tween()
 	t.tween_property(self, "scale", Vector2(1.18, 1.18) if look.rare else Vector2.ONE, 0.16 if look.rare else 0.11)
 	if look.rare:
@@ -64,7 +66,6 @@ func _draw() -> void:
 		draw_texture_rect(Look.picture(look.crew + "-front"), Rect2(middle - 64, 1, 128, 120), false)
 		Look.text(self, Vector2(middle, 136), look.name, 30)
 		_lines(look.role, 18, 155, 16, Look.CREW[look.crew][2])
-		modulate = modulate.lerp(Color.WHITE if on else Color(0.5, 0.5, 0.5), 0.3)
 		return
 	if on:
 		draw_set_transform(Vector2(0, -8), -0.026)

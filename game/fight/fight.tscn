@@ -1,15 +1,16 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
-[ext_resource type="Script" path="res://fight.gd" id="fight"]
-[ext_resource type="Script" path="res://stage.gd" id="stage"]
-[ext_resource type="Script" path="res://crew.gd" id="crew"]
-[ext_resource type="Script" path="res://intel.gd" id="intel"]
-[ext_resource type="Script" path="res://gauge.gd" id="gauge"]
-[ext_resource type="Script" path="res://vitals.gd" id="vitals"]
-[ext_resource type="Script" path="res://hand.gd" id="hand"]
-[ext_resource type="Script" path="res://fire.gd" id="fire"]
-[ext_resource type="Script" path="res://air.gd" id="air"]
-[ext_resource type="Script" path="res://effects.gd" id="effects"]
+[ext_resource type="Script" path="res://fight/fight.gd" id="fight"]
+[ext_resource type="Script" path="res://fight/stage.gd" id="stage"]
+[ext_resource type="Script" path="res://fight/crew.gd" id="crew"]
+[ext_resource type="Script" path="res://fight/intel.gd" id="intel"]
+[ext_resource type="Script" path="res://fight/gauge.gd" id="gauge"]
+[ext_resource type="Script" path="res://fight/vitals.gd" id="vitals"]
+[ext_resource type="Script" path="res://fight/hand.gd" id="hand"]
+[ext_resource type="Script" path="res://fight/fire.gd" id="fire"]
+[ext_resource type="Script" path="res://fight/air.gd" id="air"]
+[ext_resource type="Script" path="res://fight/effects.gd" id="effects"]
+[ext_resource type="Script" path="res://fight/playback.gd" id="playback"]
 [ext_resource type="Shader" path="res://shaders/tunnel.gdshader" id="tunnel_shader"]
 
 [sub_resource type="ShaderMaterial" id="tunnel_mat"]
@@ -199,3 +200,6 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("effects")
+
+[node name="Playback" type="Node" parent="."]
+script = ExtResource("playback")

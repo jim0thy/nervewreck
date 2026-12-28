@@ -1,4 +1,4 @@
-extends Control
+extends Part
 ## The multiplier, the panic bar, running devices and the heartbeat trace.
 
 var state := {}
@@ -11,6 +11,7 @@ var _points: Array[float] = []
 var _clock := 0.0
 var _burst := 0.0
 var _acted := 0.0
+var _back := layer(_draw_back, true) # the panel and the heartbeat, which moves all the time
 
 
 func show_state(now: Dictionary, then: Dictionary, will_break: bool) -> void:
@@ -19,6 +20,8 @@ func show_state(now: Dictionary, then: Dictionary, will_break: bool) -> void:
 	state = now
 	view = then
 	breaks = will_break
+	queue_redraw()
+	_back.queue_redraw()
 
 
 func beat() -> void:
@@ -43,6 +46,7 @@ func middle() -> Vector2:
 func _process(delta: float) -> void:
 	if state.is_empty():
 		return
+	var burst_before := _burst
 	_since_beat += delta
 	_burst = move_toward(_burst, 0, delta * 2.2)
 	_acted = move_toward(_acted, 0, delta * 2.2)
@@ -53,8 +57,23 @@ func _process(delta: float) -> void:
 		var t := _since_beat
 		var wave := 0.0 if flat else -0.2 if t < 0.04 else 1.0 if t < 0.09 else -0.45 if t < 0.14 else 0.22 if t > 0.24 and t < 0.34 else 0.0
 		_points.append(wave * (0.35 + state.panic / 150.0))
+		_back.queue_redraw()
 	_points = _points.slice(-ceili(size.x / 6))
-	queue_redraw()
+	if _burst != burst_before:
+		_back.queue_redraw()
+	refresh([_shown, _burst, _acted, minf(_since_beat, 0.24)])
+
+
+func _draw_back() -> void:
+	if state.is_empty():
+		return
+	var lit := 0.0 if Look.still else _burst
+	_back.draw_rect(Rect2(Vector2.ZERO, size), Look.PANEL.lerp(Look.MOOD[Rules.curve(state.panic)][0], lit * 0.6))
+	if _points.size() > 1:
+		var line := PackedVector2Array()
+		for i in _points.size():
+			line.append(Vector2(size.x - (_points.size() - i) * 6, size.y * 0.55 - _points[i] * size.y * 0.5).snapped(Vector2(2, 2)))
+		_back.draw_polyline(line, Color(1, 1, 1, 0.28), 2)
 
 
 func _draw() -> void:
@@ -63,12 +82,6 @@ func _draw() -> void:
 	var mood := Rules.curve(state.panic)
 	var hot: Color = Look.MOOD[mood][0]
 	var lit := 0.0 if Look.still else _burst
-	draw_rect(Rect2(Vector2.ZERO, size), Look.PANEL.lerp(hot, lit * 0.6))
-	if _points.size() > 1:
-		var line := PackedVector2Array()
-		for i in _points.size():
-			line.append(Vector2(size.x - (_points.size() - i) * 6, size.y * 0.55 - _points[i] * size.y * 0.5).snapped(Vector2(2, 2)))
-		draw_polyline(line, Color(1, 1, 1, 0.28), 2)
 	draw_rect(Rect2(0, 0, size.x, 4), hot)
 	draw_rect(Rect2(0, size.y - 4, size.x, 4), Look.INK)
 
@@ -98,7 +111,7 @@ func _draw() -> void:
 	draw_rect(fill, hot)
 	draw_rect(Rect2(fill.position, Vector2(fill.size.x, 4)), hot.lightened(0.45))
 	draw_rect(Rect2(fill.position + Vector2(0, 10), Vector2(fill.size.x, 4)), hot.darkened(0.25))
-	for step: Array in Rules.RULES.curve:
+	for step: Array in Data.RULES.curve:
 		if step[0] > 0:
 			var x: float = bar.position.x + step[0] * k
 			draw_rect(Rect2(x, bar.position.y, 4, bar.size.y), Look.INK)

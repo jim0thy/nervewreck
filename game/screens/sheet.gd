@@ -2,8 +2,8 @@ extends Control
 ## The panel that rises from the bottom with a title, some content and its buttons.
 
 var go: Button ## the main button of what is open now
-var above := 0.0 ## covered by the phone
-var below := 0.0
+var _above := 0.0 # covered by the phone
+var _below := 0.0
 var _intro := false
 var _wait := 0
 var _list := VBoxContainer.new()
@@ -18,6 +18,15 @@ func _ready() -> void:
 	_list.size_flags_horizontal = SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 10)
 	_scroll.add_child(_list)
+	_list.minimum_size_changed.connect(_layout)
+	resized.connect(_layout)
+	set_process(false)
+
+
+func fit(above: float, below: float) -> void:
+	_above = above
+	_below = below
+	_layout()
 
 
 ## parts are the controls between the title and the buttons. actions is a list of
@@ -32,7 +41,7 @@ func open(title: String, parts: Array, actions: Array, intro := false) -> void:
 	head.add_theme_constant_override("line_spacing", -10)
 	head.add_theme_constant_override("shadow_offset_x", 4 if intro else 3)
 	head.add_theme_constant_override("shadow_offset_y", 4 if intro else 3)
-	head.add_theme_color_override("font_shadow_color", Color("8f1a14") if intro else Look.INK)
+	head.add_theme_color_override("font_shadow_color", Look.EMBER if intro else Look.INK)
 	_list.add_child(head)
 	for part: Control in parts:
 		_list.add_child(part)
@@ -48,27 +57,26 @@ func open(title: String, parts: Array, actions: Array, intro := false) -> void:
 	_scroll.scroll_vertical = 0
 	_scroll.modulate.a = 0
 	_wait = 2 # long paragraphs need a moment to find their height
-	_fit()
+	set_process(true)
+	_layout()
 	show()
 
 
 func _process(_delta: float) -> void:
-	if not visible:
-		return
-	_fit()
 	_wait -= 1
 	if _wait < 0:
 		_scroll.modulate.a = 1
-	queue_redraw()
+		set_process(false)
 
 
-func _fit() -> void:
+func _layout() -> void:
 	var wide := minf(480, size.x)
 	var full := _list.get_combined_minimum_size().y
-	var tall := minf(full, size.y - maxf(20, above) - maxf(14, below) - 26)
+	var tall := minf(full, size.y - maxf(20, _above) - maxf(14, _below) - 26)
 	_scroll.clip_contents = full > tall # otherwise a tilted card may poke out
 	_scroll.size = Vector2(wide - 36, tall)
-	_scroll.position = Vector2((size.x - wide) / 2 + 18, size.y - tall - maxf(14, below))
+	_scroll.position = Vector2((size.x - wide) / 2 + 18, size.y - tall - maxf(14, _below))
+	queue_redraw()
 
 
 func _draw() -> void:
