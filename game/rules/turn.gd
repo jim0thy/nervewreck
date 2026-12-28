@@ -12,6 +12,7 @@ var s: Dictionary
 var steps: Array = []
 var _recording: bool
 var _kills := 0 # since the last _settle
+var _card := "" # the one being played
 var _fired: Array = [] # relics that did something since the last step
 
 
@@ -69,6 +70,7 @@ func play(i: int) -> Turn:
 	if not Rules.can_play(s, i):
 		return self
 	var id: String = s.hand.pop_at(i)
+	_card = id
 	var c: Dictionary = Data.CARDS[id]
 	var w := Rules.worth(s, id)
 	var before: int = s.panic
@@ -91,7 +93,7 @@ func play(i: int) -> Turn:
 	s.debt += c.debt
 	if c.device:
 		s.devices.append(id)
-	# A card that has been played can't come back this turn.
+	# A card that has been played can't come back this turn, unless there is nothing else to draw.
 	(s.spent if c.device or c.once else s.played).append(id)
 	var hit := {}
 	if c.damage:
@@ -216,7 +218,7 @@ func _begin() -> void:
 		s.panic = maxi(s.panic, mini(s.panic + 8, 95)) # it never breaks anyone by itself
 	elif place == "cold":
 		s.panic = maxi(0, s.panic - 12)
-	s.merge({"debt": 0, "bonus": 0, "block": 0, "winded": false, "ending": false, "chain": 0, "acted": [], "teamed": false, "felled": 0}, true)
+	s.merge({"debt": 0, "bonus": 0, "block": 0, "again": false, "winded": false, "ending": false, "chain": 0, "acted": [], "teamed": false, "felled": 0}, true)
 	for t: Dictionary in Rules.living(s):
 		t.heard = 0
 		t.charge = Rules.move(t).charge
@@ -441,6 +443,9 @@ func _set_panic(value: int) -> bool:
 	s.panic = Data.RULES.breakReset
 	s.stats.peak = Rules.limit(s)
 	s.stats.breaks.append(who)
+	var gear := Rules.left_behind(s)
+	s.cards += gear
+	s.deck += gear # on top, so they are drawn next
 	var left := Rules.humans(s)
 	s.edge = left[0] if left else ""
 	if not left:
@@ -483,7 +488,12 @@ func _draw(n: int) -> void:
 			s.deck = Rules.shuffle(s, s.discard)
 			s.discard = []
 		if not s.deck:
-			return
+			s.deck = Rules.shuffle(s, Rules.replayable(s, _card))
+			if not s.deck:
+				return
+			s.again = true
+			for id: String in s.deck:
+				s.played.erase(id)
 		s.hand.append(s.deck.pop_back())
 
 

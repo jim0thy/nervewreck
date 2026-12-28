@@ -51,13 +51,29 @@ func _check_rules() -> void:
 	same(Rules.forecast(fight({"panic": 95, "threats": [foe("stalker")]}, [])).damage, 20, "the Stalker uses your multiplier")
 	s = last(Rules.end_turn(fight({"panic": 92, "threats": [foe("stalker")]}, [])))
 	same([s.oxygen, s.called], [4, true], "close call")
+	# The others pick up two of the cards of whoever breaks, and pick them up again after the next break.
+	s = last(Rules.play(fight({"panic": 95}, ["burst"]), 0))
+	same([s.cards.slice(-2), s.deck.slice(-2)], [["burst@Medic", "shotgun@Engineer"], ["burst@Medic", "shotgun@Engineer"]], "picked up")
+	same([Data.CARDS["burst@Medic"].damage, Data.CARDS["burst@Medic"].crew], [Data.CARDS.burst.damage, "Medic"], "the same card in other hands")
+	s.merge({"panic": 95, "hand": ["adren"]}, true)
+	s = last(Rules.play(s, 0))
+	same([s.crew, s.cards.slice(-3)], [["Engineer"], ["burst@Engineer", "sedate@Engineer", "dress@Engineer"]], "picked up again")
+	# With someone lost there can be too few cards: those played this turn come back once.
+	var few := {"crew": ["Medic", "Engineer"], "deck": [], "discard": [], "played": ["sedate", "turret"]}
+	s = fight(few, ["adren", "adren"])
+	same(Rules.draws(s, "adren"), 2, "enough to draw")
+	s = last(Rules.play(s, 0))
+	s.hand.sort()
+	same([s.hand, s.played, Rules.draws(s, "adren")], [["adren", "sedate", "turret"], ["adren"], 0], "drawing what was played")
+	s = last(Rules.play(s, 0))
+	same(s.hand.size(), 2, "only once a turn")
 	_check_tension()
 	_check_run()
 	for u: Dictionary in Data.UNLOCKS:
 		same((Data.CARDS if Data.CARDS.has(u.id) else Data.RELICS)[u.id].extra, true, u.id + " is locked at first")
 	# Every card, relic, rest, threat and attack mark has its picture.
 	for id: String in Data.CARDS.keys() + Data.RELICS.keys() + Data.RESTS.keys() + Data.UPGRADES.keys() + ["bandage"]:
-		same(ResourceLoader.exists("res://art/card-%s.png" % id.trim_suffix("+")), true, "picture of " + id)
+		same(ResourceLoader.exists("res://art/card-%s.png" % Data.plain(id)), true, "picture of " + id)
 	for id: String in ["relic", "scrap", "heal", "air"]:
 		same(ResourceLoader.exists("res://art/egg-%s.png" % id) and ResourceLoader.exists("res://art/mark-haul-%s.png" % id), true, "picture of an egg with " + id)
 	for id: String in Data.THREATS:

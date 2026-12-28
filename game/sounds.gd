@@ -53,7 +53,7 @@ func play(id: String, level := 1.0, pitch := 1.0) -> void:
 
 ## The sound of this card, or false if it has none of its own.
 func card(id: String) -> bool:
-	var sound: String = CARDS.get(id.trim_suffix("+"), "")
+	var sound: String = CARDS.get(Data.plain(id), "")
 	if sound:
 		play(sound)
 	return sound != ""

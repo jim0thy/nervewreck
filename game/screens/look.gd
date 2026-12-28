@@ -67,9 +67,9 @@ static func picture(id: String) -> Texture2D:
 	return _pictures[id]
 
 
-## A rare card shares its picture with the usual one.
+## Rare cards and ones picked up share their picture with the usual one.
 static func card_picture(id: String) -> Texture2D:
-	return picture("card-" + id.trim_suffix("+"))
+	return picture("card-" + Data.plain(id))
 
 
 ## A flat shape with an outline, and a hard shadow under it if shadow is given.

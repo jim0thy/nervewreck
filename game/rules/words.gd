@@ -2,7 +2,7 @@ class_name Words
 ## Every sentence that is put together from the numbers.
 
 const ABOUT := """**Panic multiplies your damage**, up to ×5 at 90. A card's panic lands before its hit.
-**At {limit} someone breaks.** It is whoever acted last, and all their cards are gone for the rest of the run. The Android can’t break.
+**At {limit} someone breaks.** It is whoever acted last, and their cards are gone for the rest of the run. The others pick up two of the basic ones. The Android can’t break.
 **Close call:** once a fight, end a turn at 90 or more and get through it unbroken for +1 oxygen.
 **All together:** when all three crew act in one turn, every threat takes 3 damage for each card played so far. Lose someone and you lose this too.
 **Break the attack:** a threat’s strongest attack charges for a turn. Deal the damage shown before you end the turn and it is stopped.
@@ -75,7 +75,9 @@ static func effect(s: Dictionary, i: int) -> Dictionary:
 	if c.block: bits.append([str(w.block), "block %d" % w.block])
 	if c.heal: bits.append(["+%d" % c.heal, "heal %d" % c.heal])
 	if c.setPanic >= 0: bits.append([str(c.setPanic), "set panic to %d" % c.setPanic])
-	if c.draw: bits.append(["Draw %d" % c.draw, "draw %d" % c.draw])
+	if c.draw:
+		var n := Rules.draws(s, id)
+		bits.append(["Draw %d" % n if n else "No cards", "draw %d" % n if n else "no cards left to draw"])
 	if c.panic < 0: bits.append([signed(c.panic), "calm by %d" % -c.panic])
 	if c.fire: bits.append(["", "devices act now"])
 	if c.debt: bits.append(["", "%d less oxygen next turn" % c.debt])
@@ -153,6 +155,14 @@ static func attack(m: Dictionary, times: int) -> String:
 	if m.lay: list.append("lays an egg")
 	if m.charge: list.append("stopped by %d damage" % m.charge)
 	return ", ".join(list) if list else "gone, and its prizes with it" if m.flee else "a Hatchling comes out" if m.hatch else "no attack yet"
+
+
+## What is said while the screen is black.
+static func gone(s: Dictionary) -> String:
+	var who: String = s.stats.breaks[-1]
+	if s.status == "lost":
+		return "The %s is gone." % who
+	return "The %s is gone.\nYou pick up their %s." % [who, listed(Data.CREW[who].leaves.map(func(id: String) -> String: return Data.CARDS[id].name))]
 
 
 ## A card's full rules, away from a fight.

@@ -129,6 +129,21 @@ static func base_damage(s: Dictionary, c: Dictionary) -> int:
 	return c.damage + (mini(3, s.scrap / 12) if has(s, "miser") else 0) + (s.kills / 10 if has(s, "trophy") else 0)
 
 
+## The cards played this turn that can be drawn again. Once a turn, when a crew member is lost
+## and there are too few cards to go round, they come back, but never the one doing the drawing.
+static func replayable(s: Dictionary, drawing: String) -> Array:
+	if s.get("again", false): # a run saved before this was added doesn't have it
+		return []
+	var cards: Array = s.played.duplicate()
+	cards.erase(drawing)
+	return cards
+
+
+## How many cards playing this one would really draw.
+static func draws(s: Dictionary, id: String) -> int:
+	return mini(Data.CARDS[id].draw, s.deck.size() + s.discard.size() + replayable(s, "").size())
+
+
 ## What a card is worth right now: panic lands first, then the multiplier applies.
 static func worth(s: Dictionary, id: String) -> Dictionary:
 	var c: Dictionary = Data.CARDS[id]
@@ -360,6 +375,18 @@ static func new_relics(s: Dictionary) -> Array:
 	return _offer(s, "relic", Data.RELICS, func(id: String, _r: Dictionary) -> bool: return not has(s, id))
 
 
+## What the survivors still have to pick up from everyone who has broken: a list of ids. They
+## take turns, and what one of them held is picked up again if they break too.
+static func left_behind(s: Dictionary) -> Array:
+	var takers := humans(s)
+	var found := []
+	for who: String in s.stats.breaks:
+		for id: String in Data.CREW[who].leaves:
+			if takers and not s.cards.any(func(c: String) -> bool: return Data.CARDS[c].of == who and Data.plain(c) == id):
+				found.append("%s@%s" % [id, takers[found.size() % takers.size()]])
+	return found
+
+
 ## Every weld you hold both parts for.
 static func welds(s: Dictionary) -> Array:
 	return _offer(s, "weld", Data.CARDS, func(id: String, _c: Dictionary) -> bool: return can_weld(s, id))
@@ -381,7 +408,7 @@ static func found_cards(s: Dictionary, rare := false) -> Array:
 	var have := func(id: String) -> bool: return id in s.cards or id + "+" in s.cards
 	var pool := func(owned: bool) -> Array:
 		return _offer(s, "card", Data.CARDS, func(id: String, c: Dictionary) -> bool:
-			return not (c.from or c.token or c.rare) and c.crew in s.crew and have.call(id) == owned)
+			return not (c.from or c.token or c.rare) and (c.of == "" or c.of in s.stats.breaks) and c.crew in s.crew and have.call(id) == owned)
 	var order: Array = pool.call(false) + pool.call(true)
 	var picks := order.slice(0, 2) + shuffle(s, order.slice(2)).slice(0, 1)
 	for o: Dictionary in picks:

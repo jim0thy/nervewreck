@@ -30,7 +30,7 @@ func run(steps: Array, played := "") -> void:
 		var mood := Rules.curve(fight.state.panic)
 		fight.state = step.state
 		if step.kind == "break":
-			await _break(step.state.stats.breaks[-1])
+			await _break(Words.gone(step.state))
 			continue
 		fight.render(fight.threats[before.target].heart() if step.kind in ["hit", "card"] else Vector2.INF)
 		_show(step, before)
@@ -56,7 +56,7 @@ func _hold(seconds: float) -> void:
 
 
 ## Dead air: no picture, no sound, no heartbeat.
-func _break(who: String) -> void:
+func _break(words: String) -> void:
 	fight.gauge.flat = true
 	Sounds.dead_air(2.0)
 	Sounds.buzz(500, 1.0)
@@ -65,8 +65,8 @@ func _break(who: String) -> void:
 	fight.moved.emit()
 	fight.render()
 	await get_tree().create_timer(0.7).timeout
-	gone.get_node("Text").text = "The %s is gone." % who
-	await get_tree().create_timer(1.6).timeout
+	gone.get_node("Text").text = words
+	await get_tree().create_timer(2.2).timeout
 	gone.hide()
 	fight.gauge.flat = false
 

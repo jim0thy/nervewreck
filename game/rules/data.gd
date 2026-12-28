@@ -16,11 +16,12 @@ const RULES := {
 	"curve": [[90, 5], [65, 3], [40, 2], [0, 1]], # [panic at or above, multiplier]
 }
 
+## leaves is what the others pick up when someone breaks.
 const CREW := {
-	"Marine": {"role": "Lands big hits. Spikes panic.", "immune": false},
-	"Medic": {"role": "Raises or lowers panic precisely.", "immune": false},
-	"Engineer": {"role": "Builds devices that act every turn. Best below 40 panic.", "immune": false},
-	"Android": {"role": "Same numbers at any panic. Never breaks, never multiplied.", "immune": true},
+	"Marine": {"role": "Lands big hits. Spikes panic.", "immune": false, "leaves": ["burst", "shotgun"]},
+	"Medic": {"role": "Raises or lowers panic precisely.", "immune": false, "leaves": ["sedate", "dress"]},
+	"Engineer": {"role": "Builds devices that act every turn. Best below 40 panic.", "immune": false, "leaves": ["turret", "plate"]},
+	"Android": {"role": "Same numbers at any panic. Never breaks, never multiplied.", "immune": true, "leaves": []},
 }
 
 ## What a card has unless it says otherwise.
@@ -38,6 +39,7 @@ const CARD := {
 	"extra": false, # offered only once it has been unlocked
 	"token": false, # never offered
 	"rare": false,
+	"of": "", # who left it behind
 	"from": [], # welded from these two, which leave the deck
 }
 const DEVICE := {
@@ -336,15 +338,26 @@ static var SIGNALS := _fill_lists(_SIGNALS, "choices", DEED)
 
 
 ## Every card you can find also has a rare version, id plus "+", which shares its picture.
+## So do the cards that survivors pick up.
 static func _all_cards() -> Dictionary:
 	var cards := _fill_all(_CARDS, CARD)
 	for c: Dictionary in cards.values():
 		if c.device:
 			c.device = c.device.merged(DEVICE)
-	for id: String in _CARDS:
+	for who: String in CREW: # the same card in someone else's hands, id plus "@Medic"
+		for id: String in CREW[who].leaves:
+			for other: String in CREW:
+				if other != who and not CREW[other].immune:
+					cards["%s@%s" % [id, other]] = cards[id].merged({"crew": other, "core": false, "of": who}, true)
+	for id: String in cards.keys():
 		if not cards[id].from and not cards[id].token:
 			cards[id + "+"] = _rare(cards[id])
 	return cards
+
+
+## The usual card's id, whoever holds it and however rare it is.
+static func plain(id: String) -> String:
+	return id.trim_suffix("+").get_slice("@", 0)
 
 
 static func _all_threats() -> Dictionary:
