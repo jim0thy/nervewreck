@@ -110,7 +110,7 @@ func _strike(step: Dictionary, before: Dictionary) -> void:
 
 
 func _panels(crew: Array) -> void:
-	Sounds.play("flip")
+	Sounds.play("panel")
 	var box := _scene_box()
 	fight.effects.cut_in(crew, Rect2(box.position + box.size * Vector2(0, 0.62), box.size * Vector2(1, 0.32)))
 
