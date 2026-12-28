@@ -25,6 +25,12 @@ anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("fight")
 
+[node name="Stage" type="Control" parent="."]
+clip_contents = true
+layout_mode = 1
+mouse_filter = 2
+script = ExtResource("stage")
+
 [node name="Column" type="VBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
@@ -38,14 +44,6 @@ clip_contents = true
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
-
-[node name="Stage" type="Control" parent="Column/Scene"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-script = ExtResource("stage")
 
 [node name="Threats" type="HBoxContainer" parent="Column/Scene"]
 layout_mode = 1
@@ -116,19 +114,40 @@ theme_override_font_sizes/font_size = 22
 text = "Menu"
 alignment = 2
 
-[node name="Gauge" type="Control" parent="Column"]
+[node name="Below" type="MarginContainer" parent="Column"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Parts" type="VBoxContainer" parent="Column/Below"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Bars" type="BoxContainer" parent="Column/Below/Parts"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+vertical = true
+
+[node name="Desk" type="BoxContainer" parent="Column/Below/Parts"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+vertical = true
+
+[node name="Gauge" type="Control" parent="Column/Below/Parts/Bars"]
 custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
 mouse_filter = 2
 script = ExtResource("gauge")
 
-[node name="Vitals" type="Control" parent="Column"]
+[node name="Vitals" type="Control" parent="Column/Below/Parts/Bars"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 mouse_filter = 2
 script = ExtResource("vitals")
 
-[node name="Info" type="MarginContainer" parent="Column"]
+[node name="Info" type="MarginContainer" parent="Column/Below/Parts/Desk"]
 z_index = 1
 custom_minimum_size = Vector2(0, 58)
 layout_mode = 2
@@ -137,56 +156,51 @@ theme_override_constants/margin_left = 16
 theme_override_constants/margin_top = 7
 theme_override_constants/margin_right = 16
 
-[node name="Lines" type="VBoxContainer" parent="Column/Info"]
+[node name="Lines" type="VBoxContainer" parent="Column/Below/Parts/Desk/Info"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = -2
 
-[node name="Top" type="Label" parent="Column/Info/Lines"]
+[node name="Top" type="Label" parent="Column/Below/Parts/Desk/Info/Lines"]
 custom_minimum_size = Vector2(300, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 25
 autowrap_mode = 2
 
-[node name="Sub" type="Label" parent="Column/Info/Lines"]
+[node name="Sub" type="Label" parent="Column/Below/Parts/Desk/Info/Lines"]
 custom_minimum_size = Vector2(300, 0)
 layout_mode = 2
 autowrap_mode = 2
 
-[node name="Table" type="Control" parent="Column"]
+[node name="Table" type="Control" parent="Column/Below/Parts/Desk"]
 custom_minimum_size = Vector2(0, 174)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Fire" type="Control" parent="Column/Table"]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
+[node name="Fire" type="Control" parent="Column/Below/Parts/Desk/Table"]
+layout_mode = 0
 offset_top = -20.0
 offset_bottom = 20.0
 mouse_filter = 2
 script = ExtResource("fire")
 
-[node name="Hand" type="Control" parent="Column/Table"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+[node name="Hand" type="Control" parent="Column/Below/Parts/Desk/Table"]
+layout_mode = 0
 script = ExtResource("hand")
 
-[node name="Footer" type="MarginContainer" parent="Column"]
+[node name="Footer" type="MarginContainer" parent="Column/Below/Parts/Desk"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/margin_left = 14
 theme_override_constants/margin_right = 14
 theme_override_constants/margin_bottom = 12
 
-[node name="Row" type="HBoxContainer" parent="Column/Footer"]
+[node name="Row" type="BoxContainer" parent="Column/Below/Parts/Desk/Footer"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 12
 
-[node name="Air" type="Control" parent="Column/Footer/Row"]
+[node name="Air" type="Control" parent="Column/Below/Parts/Desk/Footer/Row"]
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2

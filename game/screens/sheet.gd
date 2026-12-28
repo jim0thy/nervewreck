@@ -1,10 +1,8 @@
 extends Control
 ## The panel that rises from the bottom with a title, some content and its buttons.
 
-var column := Rect2(0, 0, 390, 844) ## the part of the screen to use
 var go: Button ## the main button of what is open now
-var _above := 0.0 # covered by the phone
-var _below := 0.0
+var _safe := Rect2(0, 0, 390, 844) # the part of the screen that nothing covers
 var _intro := false
 var _wait := 0
 var _list := VBoxContainer.new()
@@ -24,9 +22,8 @@ func _ready() -> void:
 	set_process(false)
 
 
-func fit(above: float, below: float) -> void:
-	_above = above
-	_below = below
+func fit(safe: Rect2) -> void:
+	_safe = safe
 	_layout()
 
 
@@ -46,13 +43,19 @@ func open(title: String, parts: Array, actions: Array, intro := false) -> void:
 	_list.add_child(head)
 	for part: Control in parts:
 		_list.add_child(part)
+	var buttons := GridContainer.new()
+	buttons.add_theme_constant_override("h_separation", 10)
+	buttons.add_theme_constant_override("v_separation", 10)
+	buttons.set_meta("wide", mini(3, actions.size()))
+	_list.add_child(buttons)
 	for i in actions.size():
 		var button := Look.button(actions[i][0], "alt" if i else "go")
 		button.mouse_filter = MOUSE_FILTER_PASS
+		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		button.pressed.connect(func() -> void:
 			hide()
 			actions[i][1].call())
-		_list.add_child(button)
+		buttons.add_child(button)
 		if i == 0:
 			go = button
 	_scroll.scroll_vertical = 0
@@ -71,13 +74,26 @@ func _process(_delta: float) -> void:
 
 
 func _layout() -> void:
-	var wide := column.size.x
+	_spread()
+	var below := maxf(14, size.y - _safe.end.y)
 	var full := _list.get_combined_minimum_size().y
-	var tall := minf(full, size.y - maxf(20, _above) - maxf(14, _below) - 26)
+	var tall := minf(full, size.y - maxf(20, _safe.position.y) - below - 26)
 	_scroll.clip_contents = full > tall # otherwise a tilted card may poke out
-	_scroll.size = Vector2(wide - 36, tall)
-	_scroll.position = Vector2(column.position.x + 18, size.y - tall - maxf(14, _below))
+	_scroll.size = Vector2(_safe.size.x - 36, tall)
+	_scroll.position = Vector2(_safe.position.x + 18, size.y - tall - below)
 	queue_redraw()
+
+
+## On a wide screen things go side by side. A grid's "wide" is how many columns it has there.
+func _spread() -> void:
+	var wide := Look.shape(_safe) == Look.WIDE
+	for grid: GridContainer in _list.find_children("*", "GridContainer", true, false):
+		if not grid.has_meta("narrow"):
+			grid.set_meta("narrow", grid.columns)
+		grid.columns = grid.get_meta("wide" if wide else "narrow")
+	for pick in _list.find_children("*", "Control", true, false):
+		if pick is Pick:
+			pick.zoom = 1.4 if wide else 1.0
 
 
 func _draw() -> void:
@@ -87,7 +103,7 @@ func _draw() -> void:
 			draw_rect(Rect2(0, y + band[0], size.x, band[1]), Color(Look.INK, band[2]))
 		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color(Look.INK, 0.63))
-	var panel := Rect2(_scroll.position.x - 18, y, _scroll.size.x + 36, size.y - y)
+	var panel := Rect2(0, y, size.x, size.y - y)
 	draw_rect(panel, Color(Look.PANEL, 0.97))
 	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 4)), Look.LINE)
 	draw_rect(Rect2(panel.position + Vector2(0, 4), Vector2(panel.size.x, 4)), Look.INK)

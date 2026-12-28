@@ -34,6 +34,7 @@ func board() -> void:
 	var on: Array = main.state.started.duplicate() if main.started else []
 	var grid := GridContainer.new()
 	grid.columns = 2
+	grid.set_meta("wide", 4)
 	grid.add_theme_constant_override("h_separation", 9)
 	grid.add_theme_constant_override("v_separation", 9)
 	var levels := _row(6)
@@ -173,7 +174,14 @@ func locker(back: Callable) -> void:
 	var record := "Biggest hit **%d**, %s. Longest chain **%d**." % [best.hit, best.name, best.chain] if best.hit else "Finish a goal in a run, and its prize can turn up from the next."
 	var rows := Data.UNLOCKS.map(func(u: Dictionary) -> Control:
 		return _prize(u.id) if u.id in main.open else _line(u.id, false, "Locked", u.text))
-	_open("Unlocks", [Look.prose(record)] + rows, [["Back", back]])
+	var grid := GridContainer.new()
+	grid.set_meta("wide", 2)
+	grid.add_theme_constant_override("h_separation", 30)
+	grid.add_theme_constant_override("v_separation", 10)
+	for line: Control in rows:
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(line)
+	_open("Unlocks", [Look.prose(record), grid], [["Back", back]])
 
 
 func _prize(id: String, before := "") -> Control:
@@ -235,6 +243,8 @@ func finish() -> void:
 func _table(lines: Dictionary) -> GridContainer:
 	var table := GridContainer.new()
 	table.columns = 2
+	table.set_meta("wide", 4)
+	table.add_theme_constant_override("h_separation", 30)
 	table.add_theme_constant_override("v_separation", 3)
 	for title: String in lines:
 		var left := Look.label(title, 19, Look.SOFT)

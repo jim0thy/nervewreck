@@ -30,6 +30,8 @@ Run the iPhone version from Xcode, not from the phone's home screen, when testin
 - `web/`: the page around the web version.
 - `addons/godot-iap`: version 4.7.3 of [godot-iap](https://github.com/hyodotdev/openiap/tree/main/libraries/godot-iap), MIT licence, unmodified.
 
+The screens have three shapes, chosen by `Look.shape()`: a phone, an opened foldable or small tablet held upright, and the same on its side. `main.gd` hands each screen the safe area in `fit(safe)`. Pictures and panels run to every edge, and words, cards and buttons stay inside it.
+
 A piece of the screen that extends `Part` draws itself again only when something it shows has changed. That is most of what keeps the game light on a phone.
 
 To change a number, change it in `rules/data.gd`. A new card, relic or rest also needs a picture, `art/card-<id>.png`.

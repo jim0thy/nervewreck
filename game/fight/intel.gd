@@ -46,5 +46,5 @@ func _fit(box: Control) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(Look.DARK, 0.95))
-	draw_rect(Rect2(0, 0, size.x, 4), Look.LINE)
+	draw_rect(Rect2(-Look.BLEED, 0, size.x + Look.BLEED * 2, size.y), Color(Look.DARK, 0.95))
+	draw_rect(Rect2(-Look.BLEED, 0, size.x + Look.BLEED * 2, 4), Look.LINE)

@@ -1,8 +1,9 @@
 extends Part
 ## The three crew, seen from behind. The brightest one breaks if panic reaches the limit.
 
-const BIG := Vector2(112, 104)
+const SIZE := Vector2(112, 104)
 
+var zoom := 1.0
 var alarm := 0.0
 var _who: Array = []
 var _now := {} # for each member: how bright, how far up, and a lunge
@@ -15,7 +16,7 @@ func show_state(s: Dictionary, risk: String) -> void:
 	for who: String in _who:
 		var here: bool = who in s.crew
 		var acted: bool = who in s.acted
-		_want[who] = {"light": 1.25 if who == risk else 1.0 if acted else 0.6, "up": -BIG.y - 20 if not here else 8.0 if who == risk else 6.0 if acted else 0.0, "edge": here and who == risk}
+		_want[who] = {"light": 1.25 if who == risk else 1.0 if acted else 0.6, "up": -SIZE.y - 20 if not here else 8.0 if who == risk else 6.0 if acted else 0.0, "edge": here and who == risk}
 		if not _now.has(who):
 			_now[who] = {"light": 0.6, "up": 0.0, "lunge": 0.0}
 
@@ -30,7 +31,7 @@ func lunge() -> void:
 
 
 func _process(delta: float) -> void:
-	var shown := [alarm, _shaking()]
+	var shown := [zoom, alarm, _shaking()]
 	for who: String in _who:
 		var n: Dictionary = _now[who]
 		n.light = lerpf(n.light, _want[who].light, 1 - exp(-delta * 12))
@@ -45,14 +46,15 @@ func _shaking() -> bool:
 
 
 func _draw() -> void:
+	var big := SIZE * zoom
 	for i in _who.size():
 		var who: String = _who[i]
 		var n: Dictionary = _now[who]
-		var x := lerpf(-14, size.x - BIG.x + 14, i / maxf(1, _who.size() - 1))
-		var at := Vector2(x, size.y - BIG.y + 12 - n.up - n.lunge).round()
+		var x := lerpf(-14, size.x - big.x + 14, i / maxf(1, _who.size() - 1))
+		var at := Vector2(x, size.y - big.y + (12 - n.up - n.lunge) * zoom).round()
 		if _want[who].edge and _shaking():
 			at += Vector2(2, -2)
 		var light := Color(n.light, n.light, n.light)
-		draw_texture_rect(Look.picture(who + "-cold"), Rect2(at, BIG), false, light)
+		draw_texture_rect(Look.picture(who + "-cold"), Rect2(at, big), false, light)
 		if alarm > 0:
-			draw_texture_rect(Look.picture(who + "-alarm"), Rect2(at, BIG), false, Color(light, alarm))
+			draw_texture_rect(Look.picture(who + "-alarm"), Rect2(at, big), false, Color(light, alarm))
