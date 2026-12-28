@@ -1,0 +1,80 @@
+extends Control
+## Health. Always mint, so it never reads as panic. The pale stripes are what the
+## threats are about to take, or what a healing card would give back.
+
+const PALE := Color("b8f5dc")
+
+var _now := 40
+var _solid := 40.0
+var _striped := 40.0
+var _solid_to := 40.0
+var _striped_to := 40.0
+var _notes: Array[String] = []
+var _dying := false
+var _word := "left"
+var _hurt := 0.0
+
+
+## cast is what ending the turn would do, or empty when nothing is being looked ahead at.
+func show_state(s: Dictionary, view: Dictionary, looking: bool, cast: Dictionary) -> void:
+	var loss: int = cast.get("damage", 0)
+	var healed: int = maxi(0, view.health - s.health) if looking else 0
+	var safe: int = maxi(0, view.health - loss)
+	_now = s.health
+	_striped_to = maxi(view.health, s.health) if looking else s.health
+	_solid_to = mini(safe, s.health) if looking else s.health
+	_dying = cast.get("dead", false)
+	_notes.clear()
+	if healed: _notes.append("+%d now" % healed)
+	if _dying: _notes.append("Kills you")
+	elif loss: _notes.append("−%d next" % loss)
+	if not healed and s.block: _notes.append("Block %d" % s.block)
+	# Keep the word off the stripes.
+	_word = "left" if safe >= Rules.RULES.health * 0.35 else "right" if s.health <= Rules.RULES.health * 0.64 else "none"
+
+
+func hurt() -> void:
+	_hurt = 1.0
+
+
+func _process(delta: float) -> void:
+	_solid = lerpf(_solid, _solid_to, 1 - exp(-delta * 14))
+	_striped = lerpf(_striped, _striped_to, 1 - exp(-delta * 14))
+	_hurt = move_toward(_hurt, 0, delta * 2)
+	queue_redraw()
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Look.PANEL.lerp(Look.TEXT, snappedf(_hurt, 0.2)))
+	draw_rect(Rect2(0, size.y - 4, size.x, 4), Look.INK)
+	var y := 21.0
+	var low: bool = (_dying or _now <= Rules.RULES.health * 0.3) and not Look.still and Time.get_ticks_msec() % 800 < 400
+	var cross := Rect2(14, y - 13 - (2 if low else 0), 27, 27)
+	for shade: Array in [[Vector2(2, 2), Look.INK], [Vector2.ZERO, Color("46b096")]]:
+		draw_rect(Rect2(cross.position + shade[0] + Vector2(9, 0), Vector2(9, 27)), shade[1])
+		draw_rect(Rect2(cross.position + shade[0] + Vector2(0, 9), Vector2(27, 9)), shade[1])
+	Look.text(self, Vector2(47, y - (2 if low else 0)), str(_now), 42, Color.WHITE if low else PALE, HORIZONTAL_ALIGNMENT_LEFT)
+
+	var bar := Rect2(100, y - 15, size.x - 190, 30)
+	Look.box(self, bar, Look.INK)
+	var inside := bar.grow(-3)
+	var wide: float = inside.size.x / Rules.RULES.health
+	draw_rect(Rect2(inside.position, Vector2(_striped * wide, inside.size.y)), Color("23786a"))
+	for x in range(0, int(_striped * wide), 8):
+		draw_rect(Rect2(inside.position + Vector2(x, 0), Vector2(minf(4, _striped * wide - x), inside.size.y)), PALE)
+	var solid := Rect2(inside.position, Vector2(_solid * wide, inside.size.y))
+	draw_rect(solid, Color("2f9480"))
+	draw_rect(Rect2(solid.position, Vector2(solid.size.x, 5)), Color("6fd6b4"))
+	draw_rect(Rect2(solid.position + Vector2(0, solid.size.y - 5), Vector2(solid.size.x, 5)), Color("14473d"))
+	if _word == "left":
+		Look.text(self, Vector2(bar.position.x + 10, y), "Health", 21, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	elif _word == "right":
+		Look.text(self, Vector2(bar.end.x - 10, y), "Health", 21, Look.TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+
+	for i in _notes.size():
+		var at := Vector2(bar.end.x + 10, y + (i - (_notes.size() - 1) / 2.0) * 17)
+		if _notes[i] == "Kills you":
+			Look.box(self, Rect2(at.x - 5, at.y - 10, Look.measure(_notes[i], 20) + 10, 21), Look.TEXT)
+			Look.text(self, at, _notes[i], 20, Look.INK, HORIZONTAL_ALIGNMENT_LEFT, 0)
+		else:
+			Look.text(self, at, _notes[i], 20, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT)

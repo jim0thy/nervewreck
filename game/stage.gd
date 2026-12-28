@@ -1,0 +1,23 @@
+extends Control
+## The corridor behind a fight, which turns red as panic climbs.
+
+const COLD := preload("res://art/corridor-cold.png")
+const ALARM := preload("res://art/corridor-alarm.png")
+
+var red := 0.0
+var pulse := 0.0
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	var k := maxf(2, size.x / 300)
+	var box := Rect2(Vector2((size.x - 300 * k) / 2, (size.y - 306 * k) * 0.42).round(), Vector2(300, 306) * k)
+	var dim := 0.75 + pulse * 0.3
+	draw_rect(Rect2(Vector2.ZERO, size), Look.INK)
+	draw_texture_rect(COLD, box, false, Color(dim, dim, dim))
+	draw_texture_rect(ALARM, box, false, Color(dim, dim, dim, snappedf(red, 0.05)))
+	for band: Array in [[0, 48, 0.69], [48, 48, 0.5], [96, 34, 0.25]]: # so the words over the threats stay readable
+		draw_rect(Rect2(0, band[0], size.x, band[1]), Color(Look.INK, band[2]))

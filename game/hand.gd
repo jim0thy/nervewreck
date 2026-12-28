@@ -31,12 +31,9 @@ func show_cards(ids: Array, faces: Array, thrown_to := Vector2.INF) -> void:
 			card.position = Vector2(size.x + 20, 40)
 			card.rotation = 0.3
 			add_child(card)
+		move_child(card, i)
 		_cards.append(card)
-		card.big = faces[i].big
-		card.small = faces[i].small
-		card.fatal = faces[i].fatal
-		card.modulate = Color.WHITE if faces[i].playable else Color(0.45, 0.45, 0.45)
-		card.refresh()
+		card.face = faces[i]
 	for card: Card in old:
 		if card.glide:
 			card.glide.kill()
@@ -53,25 +50,41 @@ func show_cards(ids: Array, faces: Array, thrown_to := Vector2.INF) -> void:
 
 
 func settle() -> void:
-	if size.x == 0:
+	if size.x == 0 or _cards.is_empty():
 		return
-	var gap := minf(75, (size.x - 20) / maxf(1, _cards.size()))
-	var left := (size.x - gap * _cards.size() + gap - 72) / 2
-	for i in _cards.size():
+	var n := _cards.size()
+	var room := size.x - 16
+	var wide := clampf(room / n - 4, 66, 82)
+	var step := minf(wide + 4, (room - wide) / maxf(1, n - 1))
+	var left := (size.x - step * (n - 1) - wide) / 2
+	for i in n:
 		var card := _cards[i]
-		var spread := i - (_cards.size() - 1) / 2.0
+		var spread := i - (n - 1) / 2.0
+		card.size = Vector2(wide, size.y - 22)
 		card.picked = i == pick
-		card.refresh()
+		card.dragged = i == _drag and _move.y < -TAP
+		card.tilt = clampf(spread * 2, -5, 5)
+		card.modulate = Color.WHITE if card.face.playable else Color(0.42, 0.42, 0.42)
 		card.z_index = 1 if i == pick else 0
-		if i == _drag and _move.y < -TAP:
+		if card.dragged:
 			continue
 		if card.glide:
 			card.glide.kill()
-		var t := card.create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		var t := card.create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 		card.glide = t
-		t.tween_property(card, "position", Vector2(left + gap * i, 2 if i == pick else 12), 0.18)
-		t.tween_property(card, "rotation", 0.0 if i == pick else spread * 0.012, 0.18)
-		t.tween_property(card, "scale", Vector2.ONE, 0.18)
+		t.tween_property(card, "position", Vector2(left + step * i, -2 if i == pick else 14 + minf(9, spread * spread * 1.5)), 0.18)
+		t.tween_property(card, "scale", Vector2(1.05, 1.05) if i == pick else Vector2.ONE, 0.18)
+
+
+## The multiplier stepped up, so every number jumps.
+func jump() -> void:
+	for i in _cards.size():
+		_cards[i].jump(i * 0.045)
+
+
+## Where each card starts and ends, for the fire behind them.
+func spans() -> Array:
+	return _cards.filter(func(c: Card) -> bool: return not c.dragged).map(func(c: Card) -> Vector2: return Vector2(c.position.x, c.position.x + c.size.x))
 
 
 func _at(point: Vector2) -> int:
@@ -95,6 +108,7 @@ func _gui_input(event: InputEvent) -> void:
 		elif _drag >= 0:
 			var i := _drag
 			_drag = -1
+			_cards[i].dragged = false
 			if enabled and (_move.y < -PLAY_AT or (_again and _move.length() < TAP)):
 				played.emit(i)
 			else:
@@ -105,6 +119,7 @@ func _gui_input(event: InputEvent) -> void:
 			var card := _cards[_drag]
 			if card.glide:
 				card.glide.kill()
+			card.dragged = true
 			card.scale = Vector2.ONE
 			card.position = event.position - Vector2(card.size.x / 2, card.size.y * 0.75)
 			card.rotation = clampf(event.velocity.x * 0.0002, -0.25, 0.25)

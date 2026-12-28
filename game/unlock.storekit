@@ -9,7 +9,7 @@
       "localizations" : [
         { "description" : "Placeholder for the one-off unlock", "displayName" : "Full game", "locale" : "en_GB" }
       ],
-      "productID" : "com.jim0thy.deadair.unlock",
+      "productID" : "com.jim0thy.nervewreck.unlock",
       "referenceName" : "Full game",
       "type" : "NonConsumable"
     }

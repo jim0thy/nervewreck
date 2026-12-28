@@ -6,7 +6,7 @@ extends Node
 const Types := preload("res://addons/godot-iap/types.gd")
 const PurchaseFlow := preload("res://addons/godot-iap/purchase_flow.gd")
 ## Placeholder. It has to match unlock.storekit, and later App Store Connect.
-const PRODUCT := "com.jim0thy.deadair.unlock"
+const PRODUCT := "com.jim0thy.nervewreck.unlock"
 
 signal changed
 

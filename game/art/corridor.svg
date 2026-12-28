@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="2000" height="1500">
-    <defs><radialGradient id="fog" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#c3ddd2"/><stop offset=".35" stop-color="#6f9a91"/><stop offset="1" stop-color="#3c625d"/></radialGradient></defs>
-    <path fill="#1f3b38" d="M0 0h400v300H0z"/><path fill="#2f5551" d="M0 0l120 70v120L0 300zM400 0L280 70v120l120 110z"/><path fill="#1b3431" d="M0 300l120-110h160l120 110z"/>
-    <path fill="url(#fog)" d="M120 70h160v120H120z"/><path fill="#2c4e49" d="M172 104h56v86h-56z"/><path fill="#e6f3ea" d="M199 104h2v86h-2z"/>
-    <path fill="none" stroke="#0a1615" stroke-width="14" d="M20 304V30l28-22h304l28 22v274"/><path fill="none" stroke="#0e1d1b" stroke-width="10" d="M70 246V56l18-14h224l18 14v190"/><path fill="none" stroke="#132724" stroke-width="7" d="M102 212V70l10-9h176l10 9v142"/>
-    <path fill="none" stroke="#33564f" stroke-width="1.5" d="M28 300V34l22-18h300l22 18v266M76 246V59l14-11h220l14 11v187"/>
-    <path stroke="#3c6a62" stroke-width="2" d="M200 190v110M160 190L90 300M240 190l70 110M112 200h176M88 222h224M52 254h296"/>
-    <path fill="#dff0e4" d="M176 52h48l8-8h-64zM150 26h100l14-14H136z" opacity=".75"/>
-    <path fill="none" stroke="#0a1615" stroke-width="5" d="M0 60l112 26M0 78l112 20M400 66l-112 24"/></svg>

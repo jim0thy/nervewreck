@@ -1,33 +1,84 @@
-extends ColorRect
-## The panel that slides up with a title, some text and one or more buttons.
+extends Control
+## The panel that rises from the bottom with a title, some content and its buttons.
+
+var go: Button ## the main button of what is open now
+var above := 0.0 ## covered by the phone
+var below := 0.0
+var _intro := false
+var _wait := 0
+var _list := VBoxContainer.new()
+var _scroll := ScrollContainer.new()
 
 
-## actions is a list of [label, Callable]. The first one is the main button.
-func open(title: String, body: String, actions: Array) -> void:
-	%Title.text = title
-	%Body.text = body
-	for old in %Buttons.get_children():
-		%Buttons.remove_child(old)
+func _ready() -> void:
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_scroll.scroll_deadzone = 12
+	add_child(_scroll)
+	_list.size_flags_horizontal = SIZE_EXPAND_FILL
+	_list.add_theme_constant_override("separation", 10)
+	_scroll.add_child(_list)
+
+
+## parts are the controls between the title and the buttons. actions is a list of
+## [label, Callable]. The first one is the main button.
+func open(title: String, parts: Array, actions: Array, intro := false) -> void:
+	_intro = intro
+	for old in _list.get_children():
+		_list.remove_child(old)
 		old.queue_free()
+	var head := Look.label(title, 74 if intro else 50)
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD
+	head.add_theme_constant_override("line_spacing", -10)
+	head.add_theme_constant_override("shadow_offset_x", 4 if intro else 3)
+	head.add_theme_constant_override("shadow_offset_y", 4 if intro else 3)
+	head.add_theme_color_override("font_shadow_color", Color("8f1a14") if intro else Look.INK)
+	_list.add_child(head)
+	for part: Control in parts:
+		_list.add_child(part)
 	for i in actions.size():
-		var button := Button.new()
-		button.text = actions[i][0]
-		button.custom_minimum_size.y = 50 if i == 0 else 46
-		if i == 0:
-			var white := button.get_theme_stylebox("normal", "Button").duplicate() as StyleBoxFlat
-			white.bg_color = Color.WHITE
-			for state in ["normal", "hover"]:
-				button.add_theme_stylebox_override(state, white)
-			for colour in ["font_color", "font_hover_color", "font_focus_color"]:
-				button.add_theme_color_override(colour, Color("17110d"))
+		var button := Look.button(actions[i][0], "alt" if i else "go")
+		button.mouse_filter = MOUSE_FILTER_PASS
 		button.pressed.connect(func() -> void:
 			hide()
 			actions[i][1].call())
-		%Buttons.add_child(button)
+		_list.add_child(button)
+		if i == 0:
+			go = button
+	_scroll.scroll_vertical = 0
+	_scroll.modulate.a = 0
+	_wait = 2 # long paragraphs need a moment to find their height
+	_fit()
 	show()
-	# Shrink to the new text, from the bottom edge up.
-	$Panel.offset_top = 0
 
 
-func set_body(body: String) -> void:
-	%Body.text = body
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	_fit()
+	_wait -= 1
+	if _wait < 0:
+		_scroll.modulate.a = 1
+	queue_redraw()
+
+
+func _fit() -> void:
+	var wide := minf(480, size.x)
+	var full := _list.get_combined_minimum_size().y
+	var tall := minf(full, size.y - maxf(20, above) - maxf(14, below) - 26)
+	_scroll.clip_contents = full > tall # otherwise a tilted card may poke out
+	_scroll.size = Vector2(wide - 36, tall)
+	_scroll.position = Vector2((size.x - wide) / 2 + 18, size.y - tall - maxf(14, below))
+
+
+func _draw() -> void:
+	var y := _scroll.position.y - 24
+	if _intro:
+		for band: Array in [[-10, 20, 0.44], [10, 20, 0.7], [30, size.y, 1.0]]:
+			draw_rect(Rect2(0, y + band[0], size.x, band[1]), Color(Look.INK, band[2]))
+		return
+	draw_rect(Rect2(Vector2.ZERO, size), Color(Look.INK, 0.63))
+	var panel := Rect2(_scroll.position.x - 18, y, _scroll.size.x + 36, size.y - y)
+	draw_rect(panel, Color(Look.PANEL, 0.97))
+	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 4)), Look.LINE)
+	draw_rect(Rect2(panel.position + Vector2(0, 4), Vector2(panel.size.x, 4)), Look.INK)

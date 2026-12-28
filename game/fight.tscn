@@ -1,252 +1,201 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=13 format=3]
 
-[ext_resource type="Script" path="res://fight.gd" id="1"]
-[ext_resource type="Theme" path="res://theme.tres" id="2"]
-[ext_resource type="Texture2D" path="res://art/corridor.svg" id="3"]
-[ext_resource type="Shader" path="res://corridor.gdshader" id="4"]
-[ext_resource type="Shader" path="res://tunnel.gdshader" id="5"]
-[ext_resource type="Texture2D" path="res://art/marine.svg" id="6"]
-[ext_resource type="Texture2D" path="res://art/medic.svg" id="7"]
-[ext_resource type="Script" path="res://gauge.gd" id="8"]
-[ext_resource type="Script" path="res://hand.gd" id="9"]
-[ext_resource type="Script" path="res://sounds.gd" id="10"]
-[ext_resource type="Script" path="res://sheet.gd" id="11"]
-[ext_resource type="Script" path="res://store.gd" id="12"]
-[ext_resource type="FontFile" path="res://fonts/BarlowCondensed-Bold.ttf" id="13"]
-[ext_resource type="Script" path="res://status.gd" id="14"]
+[ext_resource type="Script" path="res://fight.gd" id="fight"]
+[ext_resource type="Script" path="res://stage.gd" id="stage"]
+[ext_resource type="Script" path="res://crew.gd" id="crew"]
+[ext_resource type="Script" path="res://intel.gd" id="intel"]
+[ext_resource type="Script" path="res://gauge.gd" id="gauge"]
+[ext_resource type="Script" path="res://vitals.gd" id="vitals"]
+[ext_resource type="Script" path="res://hand.gd" id="hand"]
+[ext_resource type="Script" path="res://fire.gd" id="fire"]
+[ext_resource type="Script" path="res://air.gd" id="air"]
+[ext_resource type="Script" path="res://effects.gd" id="effects"]
+[ext_resource type="Shader" path="res://shaders/tunnel.gdshader" id="tunnel_shader"]
 
-[sub_resource type="ShaderMaterial" id="corridor"]
-shader = ExtResource("4")
-
-[sub_resource type="ShaderMaterial" id="tunnel"]
-shader = ExtResource("5")
-
-[sub_resource type="StyleBoxFlat" id="panel"]
-bg_color = Color(0.05, 0.047, 0.047, 0.96)
-content_margin_left = 20.0
-content_margin_top = 22.0
-content_margin_right = 20.0
-content_margin_bottom = 14.0
+[sub_resource type="ShaderMaterial" id="tunnel_mat"]
+shader = ExtResource("tunnel_shader")
+shader_parameter/reach = 1.1
 
 [node name="Fight" type="Control"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-theme = ExtResource("2")
-script = ExtResource("1")
-
-[node name="Game" type="Control" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
 mouse_filter = 2
+script = ExtResource("fight")
 
-[node name="Column" type="VBoxContainer" parent="Game"]
+[node name="Column" type="VBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 theme_override_constants/separation = 0
+mouse_filter = 2
 
-[node name="Room" type="Control" parent="Game/Column"]
+[node name="Scene" type="Control" parent="Column"]
 clip_contents = true
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 
-[node name="Corridor" type="TextureRect" parent="Game/Column/Room"]
-material = SubResource("corridor")
+[node name="Stage" type="Control" parent="Column/Scene"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
-texture = ExtResource("3")
-expand_mode = 1
+script = ExtResource("stage")
 
-[node name="Threats" type="HBoxContainer" parent="Game/Column/Room"]
+[node name="Threats" type="HBoxContainer" parent="Column/Scene"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
-anchor_bottom = 0.87
-offset_left = 16.0
-offset_top = 50.0
-offset_right = -16.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = 40.0
+offset_right = -6.0
+offset_bottom = -44.0
 mouse_filter = 2
 theme_override_constants/separation = 0
+alignment = 1
 
-[node name="Tunnel" type="ColorRect" parent="Game/Column/Room"]
-material = SubResource("tunnel")
+[node name="Tunnel" type="ColorRect" parent="Column/Scene"]
+material = SubResource("tunnel_mat")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 
-[node name="Marine" type="TextureRect" parent="Game/Column/Room"]
+[node name="Crew" type="Control" parent="Column/Scene"]
 layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = -12.0
-offset_top = -84.0
-offset_right = 100.0
-offset_bottom = 11.0
-mouse_filter = 2
-texture = ExtResource("6")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="Medic" type="TextureRect" parent="Game/Column/Room"]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -100.0
-offset_top = -84.0
-offset_right = 12.0
-offset_bottom = 11.0
 mouse_filter = 2
-texture = ExtResource("7")
-expand_mode = 1
-stretch_mode = 5
+script = ExtResource("crew")
 
-[node name="Status" type="Control" parent="Game/Column/Room"]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_bottom = 46.0
-mouse_filter = 2
-script = ExtResource("14")
-
-[node name="Menu" type="Button" parent="Game/Column/Room/Status"]
-layout_mode = 1
-anchors_preset = 11
-anchor_left = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -84.0
-text = "Menu"
-flat = true
-
-[node name="Gauge" type="Control" parent="Game/Column"]
-custom_minimum_size = Vector2(0, 68)
-layout_mode = 2
-mouse_filter = 2
-script = ExtResource("8")
-
-[node name="Info" type="MarginContainer" parent="Game/Column"]
-layout_mode = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 4
-
-[node name="Lines" type="VBoxContainer" parent="Game/Column/Info"]
-layout_mode = 2
-theme_override_constants/separation = 0
-
-[node name="Top" type="Label" parent="Game/Column/Info/Lines"]
-layout_mode = 2
-theme_override_fonts/font = ExtResource("13")
-theme_override_font_sizes/font_size = 20
-text = " "
-
-[node name="Sub" type="Label" parent="Game/Column/Info/Lines"]
-layout_mode = 2
-text = " "
-
-[node name="Hand" type="Control" parent="Game/Column"]
-custom_minimum_size = Vector2(0, 150)
-layout_mode = 2
-script = ExtResource("9")
-
-[node name="Footer" type="MarginContainer" parent="Game/Column"]
-layout_mode = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 12
-
-[node name="Row" type="HBoxContainer" parent="Game/Column/Footer"]
-layout_mode = 2
-theme_override_constants/separation = 14
-
-[node name="Oxygen" type="Control" parent="Game/Column/Footer/Row"]
-custom_minimum_size = Vector2(118, 0)
-layout_mode = 2
-mouse_filter = 2
-
-[node name="End" type="Button" parent="Game/Column/Footer/Row"]
-custom_minimum_size = Vector2(0, 50)
-layout_mode = 2
-size_flags_horizontal = 3
-text = "End turn"
-
-[node name="Gone" type="ColorRect" parent="."]
+[node name="Intel" type="Control" parent="Column/Scene"]
 visible = false
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-color = Color(0, 0, 0, 1)
-
-[node name="Text" type="Label" parent="Gone"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-theme_override_fonts/font = ExtResource("13")
-theme_override_font_sizes/font_size = 34
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="Sheet" type="ColorRect" parent="."]
-visible = false
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-color = Color(0, 0, 0, 0.4)
-script = ExtResource("11")
-
-[node name="Panel" type="PanelContainer" parent="Sheet"]
 layout_mode = 1
 anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-grow_vertical = 0
-theme_override_styles/panel = SubResource("panel")
+offset_top = -150.0
+mouse_filter = 2
+script = ExtResource("intel")
 
-[node name="Lines" type="VBoxContainer" parent="Sheet/Panel"]
-layout_mode = 2
-theme_override_constants/separation = 11
+[node name="Head" type="Control" parent="Column/Scene"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 48.0
+mouse_filter = 2
 
-[node name="Title" type="Label" parent="Sheet/Panel/Lines"]
-unique_name_in_owner = true
+[node name="Relics" type="HBoxContainer" parent="Column/Scene/Head"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 300.0
+offset_bottom = 40.0
+mouse_filter = 2
+theme_override_constants/separation = -6
+
+[node name="Menu" type="Button" parent="Column/Scene/Head"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -74.0
+offset_top = 2.0
+offset_right = -14.0
+offset_bottom = 46.0
+theme_override_font_sizes/font_size = 22
+text = "Menu"
+alignment = 2
+
+[node name="Gauge" type="Control" parent="Column"]
+custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
-theme_override_constants/line_spacing = -4
-theme_override_fonts/font = ExtResource("13")
-theme_override_font_sizes/font_size = 38
+mouse_filter = 2
+script = ExtResource("gauge")
+
+[node name="Vitals" type="Control" parent="Column"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("vitals")
+
+[node name="Info" type="MarginContainer" parent="Column"]
+z_index = 1
+custom_minimum_size = Vector2(0, 58)
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 7
+theme_override_constants/margin_right = 16
+
+[node name="Lines" type="VBoxContainer" parent="Column/Info"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = -2
+
+[node name="Top" type="Label" parent="Column/Info/Lines"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 25
 autowrap_mode = 2
 
-[node name="Body" type="Label" parent="Sheet/Panel/Lines"]
-unique_name_in_owner = true
+[node name="Sub" type="Label" parent="Column/Info/Lines"]
+custom_minimum_size = Vector2(300, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
 autowrap_mode = 2
 
-[node name="Buttons" type="VBoxContainer" parent="Sheet/Panel/Lines"]
-unique_name_in_owner = true
+[node name="Table" type="Control" parent="Column"]
+custom_minimum_size = Vector2(0, 174)
 layout_mode = 2
-theme_override_constants/separation = 6
+mouse_filter = 2
 
-[node name="Sounds" type="Node" parent="."]
-script = ExtResource("10")
+[node name="Fire" type="Control" parent="Column/Table"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = -20.0
+offset_bottom = 20.0
+mouse_filter = 2
+script = ExtResource("fire")
 
-[node name="Store" type="Node" parent="."]
-script = ExtResource("12")
+[node name="Hand" type="Control" parent="Column/Table"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("hand")
+
+[node name="Footer" type="MarginContainer" parent="Column"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="Row" type="HBoxContainer" parent="Column/Footer"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Air" type="Control" parent="Column/Footer/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+script = ExtResource("air")
+
+[node name="Effects" type="Control" parent="."]
+z_index = 10
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("effects")
