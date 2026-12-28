@@ -100,7 +100,7 @@ static func outlook(s: Dictionary, cast: Dictionary) -> Dictionary:
 	var words := ""
 	var bad := false
 	if s.status in ["cleared", "won"]:
-		words = "That clears the room"
+		words = {"left": "You got out", "driven": "She drove you out"}.get(s.out, "That clears the room")
 	elif s.status == "lost":
 		words = "That ends the run"
 		bad = true

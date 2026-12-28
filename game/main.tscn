@@ -1,8 +1,9 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="main"]
 [ext_resource type="Script" path="res://screens/swirl.gd" id="swirl"]
 [ext_resource type="Script" path="res://screens/map.gd" id="map"]
+[ext_resource type="Script" path="res://screens/title.gd" id="title"]
 [ext_resource type="Script" path="res://screens/sheet.gd" id="sheet"]
 [ext_resource type="Script" path="res://screens/toast.gd" id="toast"]
 [ext_resource type="Script" path="res://screens/panels.gd" id="panels"]
@@ -40,6 +41,15 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("map")
+
+[node name="Title" type="Control" parent="."]
+z_index = 10
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("title")
 
 [node name="Sheet" type="Control" parent="."]
 z_index = 20

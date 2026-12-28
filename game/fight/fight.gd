@@ -20,7 +20,6 @@ var _drawn := [] # the fight and threats that are on the screen
 var _pulse := 0.0
 var _jolt := 0.0
 var _jolt_power := 0.0
-var _intro := false
 var _shape := Look.PHONE
 var _safe := Rect2()
 var _near := 0.0 # how close the threats have come, from 0 to 1
@@ -144,18 +143,6 @@ func _fill_table() -> void:
 	fire.size.x = hand.size.x
 
 
-## The first screen shows only the corridor and what is waiting in it.
-func set_intro(on: bool) -> void:
-	_intro = on
-	for part: Control in column.get_children():
-		part.visible = not on or part == scene
-	$Column/Scene/Head.visible = not on
-	for t in threats:
-		t.bare = on
-		t.tag.queue_redraw()
-	_layout()
-
-
 ## Stands the threats in the room, side by side, with the crew's heads in the corner. When one
 ## falls the others close up.
 func _layout() -> void:
@@ -163,21 +150,21 @@ func _layout() -> void:
 	stage.size = scene.size
 	stage.front.size = scene.size
 	var area := Rect2(_safe.position.x + 4, 0, minf(_safe.size.x, size.x) - 8, scene.size.y - 8)
-	_strip.visible = not _rule.is_empty() and not _intro and area.end.y - _safe.position.y > 150 # with less, walking in has to do
+	_strip.visible = not _rule.is_empty() and area.end.y - _safe.position.y > 150 # with less, walking in has to do
 	_strip.position = Vector2(area.position.x, _safe.position.y + SCENE_HEAD + 2)
 	_strip.size = Vector2(area.size.x, RULE_H)
 	_strip.queue_redraw()
-	var top := _safe.position.y + (12.0 if _intro else SCENE_HEAD + 14 + (RULE_H if _strip.visible else 0.0))
+	var top := _safe.position.y + SCENE_HEAD + 14 + (RULE_H if _strip.visible else 0.0)
 	area.position.y = top
 	area.size.y -= top
 	if area.size.x < 50 or area.size.y < 50:
 		return
-	crew.visible = not _intro and area.size.y > 190 # on a short screen the threats need the room
+	crew.visible = area.size.y > 190 # on a short screen the threats need the room
 	if crew.visible:
 		var tall := clampf(area.size.y * 0.17, 42, 76)
 		area.size.y -= tall + 4
 		crew.lay(Rect2(area.position.x + 4, area.end.y + 4, tall * 3.9, tall))
-	var raid := not _intro and _raid()
+	var raid := _raid()
 	_out.visible = raid
 	_haul.visible = raid
 	if raid: # the way out, in the other corner
@@ -191,7 +178,7 @@ func _layout() -> void:
 		_haul.queue_redraw()
 		_lay_brood(area)
 		return
-	var here := threats.filter(func(t: Threat) -> bool: return t.alive() or _intro)
+	var here := threats.filter(func(t: Threat) -> bool: return t.alive())
 	if here.is_empty():
 		return
 	var total: float = here.reduce(func(sum: float, t: Threat) -> float: return sum + Page.weight(t.id), 0.0)
@@ -232,12 +219,12 @@ func _draw_haul() -> void:
 		_haul.draw_texture_rect(Look.picture("mark-haul-" + state.haul[i]), Rect2(_haul.size.x - 6 - side - step * (n - 1 - i), (_haul.size.y - side) / 2, side, side), false)
 
 
-## Follows the shaking stage. On the first screen it leaves room for the words.
+## Follows the shaking stage.
 func _place_column() -> void:
 	column.offset_left = stage.position.x
 	column.offset_right = stage.position.x
 	column.offset_top = stage.position.y
-	column.offset_bottom = stage.position.y - (size.y * [0.68, 0.5, 0.46][_shape] if _intro else 0.0)
+	column.offset_bottom = stage.position.y
 
 
 func can_act() -> bool:
@@ -294,7 +281,6 @@ func _place_threats() -> void:
 	for i: int in state.threats.size():
 		var t := Threat.new(state.threats[i].id, i)
 		t.tapped.connect(_tap_threat.bind(i))
-		t.bare = _intro
 		t.brood = _raid()
 		row.add_child(t)
 		_tags.add_child(t.tag)

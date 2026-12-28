@@ -12,7 +12,6 @@ const RIM := {"shell": Color("4ab8f0"), "aimed": Look.GOLD, "dark": Look.INK}
 
 const LIFT := {"crawler": 34.0} ## faces that sit low in the drawing
 
-var bare := false ## on the first screen: without labels
 var id := ""
 var body := Control.new()
 var tag := Control.new() ## its labels, kept apart so that no other creature covers them
@@ -197,7 +196,7 @@ func _draw_body() -> void:
 
 
 func _draw_labels() -> void:
-	if not alive() or bare:
+	if not alive():
 		return
 	if brood and id == "egg":
 		_draw_egg()
@@ -278,7 +277,7 @@ func _short() -> bool:
 
 
 func _charging() -> bool:
-	return alive() and _t.charge > 0 and not bare
+	return alive() and _t.charge > 0
 
 
 ## How much damage still stops the attack. A picked card shows what it would leave.

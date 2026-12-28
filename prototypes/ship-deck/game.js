@@ -721,7 +721,7 @@
     const why = won ? 'The Captain is down, and the lift to the next deck is open.' : state.health <= 0 ? 'The threats got you.' : state.crew.length ? 'Only the Android is left to file the report.' : 'Nobody is left to hold the line.';
     const next = UNLOCKS.find(u => !open.includes(u.id));
     const earned = fresh.map(id => `<li class="got">${Art.mini(id)}<span><b>Unlocked: ${prize(id).name}</b>${prize(id).text || sentence(prize(id))}</span></li>`).join('') || (next ? `<li>${Art.mini(next.id)}<span><b>Next to unlock</b>${next.text}</span></li>` : '');
-    sheet(`<h1>${won ? 'Deck cleared' : 'Dead air'}</h1><p>${why}</p>${earned && `<ul class="locker">${earned}</ul>`}
+    sheet(`<h1>${won ? 'Deck cleared' : 'Nervewrecked'}</h1><p>${why}</p>${earned && `<ul class="locker">${earned}</ul>`}
       <dl><dt>Threat level</dt><dd>${LEVELS[played - 1].name}, ${played} of ${LEVELS.length}</dd><dt>Reached</dt><dd>${ROOMS[Engine.room(state).type].name}, room ${state.at[0] + 1} of ${state.map.length}</dd><dt>Playing time</dt><dd>${Math.max(1, Math.round(playtime / 60000))} min</dd>
       <dt>Biggest hit</dt><dd>${st.best ? `${st.best}, ${st.bestName}` : 'none'}</dd><dt>Your record</dt><dd>${best.hit ? `${best.hit}, ${best.name}` : 'none'}</dd><dt>Longest chain</dt><dd>${st.chain || 0} cards</dd>
       <dt>Turns ended at 90 or more</dt><dd>${st.turnsHigh} of ${state.turns}</dd><dt>Turns ended below 40</dt><dd>${st.turnsLow} of ${state.turns}</dd>

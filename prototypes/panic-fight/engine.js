@@ -1,4 +1,4 @@
-// Dead Air, panic fight prototype: all rules and numbers. No DOM in here.
+// Nervewreck, panic fight prototype: all rules and numbers. No DOM in here.
 // play() and endTurn() are pure: they take a state and return a list of steps,
 // each { text, kind, state, by }. The last step holds the new state; by is the
 // index of the threat that acted, if one did.

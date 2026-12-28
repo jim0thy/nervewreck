@@ -299,7 +299,7 @@ const LEVELS := [
 	{"name": "Static", "damage": 1.0, "panic": 0, "hp": 1.2, "text": "For a first run."},
 	{"name": "Mayday", "damage": 1.12, "panic": 1, "hp": 1.25, "text": "They hit harder and frighten more."},
 	{"name": "Last Words", "damage": 1.32, "panic": 2, "hp": 1.32, "text": "A mistake costs you someone."},
-	{"name": "Dead Air", "damage": 1.55, "panic": 4, "hp": 1.38, "text": "Nobody should come back from this."},
+	{"name": "Nervewreck", "damage": 1.55, "panic": 4, "hp": 1.38, "text": "Nobody should come back from this."},
 ]
 
 ## What a rest or a signal's choice does. base is the panic every fight starts at, next the panic
