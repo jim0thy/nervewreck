@@ -6,6 +6,7 @@ const RULES := {
 	"healAfterFight": 6,
 	"patch": 8, # health for taking no card after a fight
 	"team": 3, # when all three crew act in one turn, every threat takes this for each card played so far
+	"partner": 0.35, # how often the missing half of a weld is among the cards you find, if neither half is a starting card
 	"rare": 0.125, # how often a found card is its rare version
 	"hazard": 0.65, # how often a corridor has a hazard
 	"runner": 0.22, # how often a fight has a Runner in it, if there is space
