@@ -131,19 +131,32 @@ def captain(open_=False):
     o+=form(curve([(-41,-34,1),(0,-45),(41,-34,1),(42,-46,1),(0,-58),(-42,-46,1)]),gd,4,2.8)
     o+=form('M0 -88L6 -76L19 -75L9 -66L13 -53L0 -60L-13 -53L-9 -66L-19 -75L-6 -76Z',gd,3.4,2.6,hatch=False)
     return o
-def egg():
-    """Something is folded up inside, and it is awake."""
+def egg(holds=''):
+    """Something is folded up inside, and it is awake. In a nest it is wrapped around a prize."""
     sh=('#6a4a10','#d8a83a','#fff0b0'); rt=('#3a1a3a','#7a3a72','#d08ac0'); o=''
     for q in([(-30,132),(-70,142),(-104,176),(-140,186)],[(-24,140),(-56,184),(-50,236),(-88,300)],[(-10,140),(-18,190),(-4,240),(-22,300)]):
         for p in(q,mir(q,0)): o+=form(limb(p,[34,26,20,15]),rt,5,3)
     o+=form(curve([(0,-86),(44,-58),(66,6),(68,76),(44,130),(0,148),(-44,130),(-68,76),(-66,6),(-44,-58)]),sh,20,4)
     w=curve([(0,-54),(28,-34),(44,12),(46,68),(28,104),(0,116),(-28,104),(-46,68),(-44,12),(-28,-34)]); o+=path(w,'#e8702a',stroke=K,stroke_width=3)
-    c=path(oval(0,52,30,36),K)
+    c='' if holds else path(oval(0,52,30,36),K)
     for q in([(-10,40),(-34,0),(-30,-26),(-6,-34)],[(-14,60),(-46,50),(-40,14),(-18,2)],[(-10,76),(-40,90),(-22,108),(4,104)]): c+=''.join(path(limb(p,[11,9,6,1]),K) for p in(q,mir(q,0)))
-    o+=clip(w,path(oval(0,40,52,46),'#ffa83a')+c); o+=eye(-11,44,6,None,'#fff6c0')+eye(11,44,6,None,'#fff6c0')
+    o+=clip(w,path(oval(0,40,52,46),'#fff0a8' if holds else '#ffa83a')+('' if holds else c))
+    if holds: o+=clip(w,burstrays(0,42,'#ffffff',14,16,90))+PRIZES[holds]()+clip(w,g(c,'translate(0 58) scale(1 .62)',opacity=.85))
+    else: o+=eye(-11,44,6,None,'#fff6c0')+eye(11,44,6,None,'#fff6c0')
     o+=ln([(-26,-50),(-14,-36),(-20,-22),(-8,-8)],[.6,4,3,.6])+ln([(-14,-36),(-2,-34),(4,-22)],[2.6,2.4,.5])+ln([(50,60),(40,76),(46,92)],[.6,3.4,.6])
     o+=path(limb([(-38,-30),(-50,2),(-52,40)],[2,6,1]),'#fff6d0')
     for x,y,r in((-86,150,17),(90,158,20),(-40,166,14),(34,172,16)): o+=form(oval(x,y,r,r*1.2),sh,r*.34,3)
+    return o
+def _nut(): return form(poly([(math.cos(k*math.pi/3+.2)*34,38+math.sin(k*math.pi/3+.2)*34) for k in range(6)]),('#4a5868','#a8b8c8','#f0f8ff'),9,4)+path(oval(0,38,14),K)
+def _cross(): return form('M-11 4H11V27H34V49H11V72H-11V49H-34V27H-11Z',('#0e6a42','#2fd08c','#c8ffe0'),7,4)
+def _tank(): return form(box(-19,8,38,66,16),('#0c4a78','#4ab8f0','#e0f6ff'),9,4)+form(box(-8,-6,16,14,3),('#30363e','#8a98a8','#e0e8f0'),3,3.4)+path(box(-19,34,38,9),'#fffaf0',stroke=K,stroke_width=2.6)
+def _gem(): return form(poly([(-24,6),(24,6),(38,28),(0,76),(-38,28)]),('#7a1a6a','#e05ad0','#ffe0ff'),10,4)+path('M-38 28H38M-24 6L-12 28L0 76L12 28L24 6M-12 28L0 6L12 28','none',stroke=K,stroke_width=2.4,stroke_linejoin='round')
+PRIZES=dict(scrap=_nut,heal=_cross,air=_tank,relic=_gem)
+def shell():
+    """What is left of an egg that has been broken open."""
+    sh=('#6a4a10','#d8a83a','#fff0b0'); o=path(curve([(-60,96),(0,78),(60,96),(44,128),(0,140),(-44,128)]),'#3a1408',stroke=K,stroke_width=4)
+    o+=form(poly([(-68,76),(-48,98),(-34,80),(-14,104),(4,86),(24,106),(40,82),(56,98),(68,76),(58,118),(34,140),(0,148),(-34,140),(-58,118)]),sh,14,4)
+    for p in([(-98,120),(-74,112),(-82,136)],[(84,132),(110,122),(104,146)],[(-24,158),(-4,150),(-6,170)]): o+=form(poly(p),sh,5,3)
     return o
 def hatchling():
     """New, wet and hungry: too many legs, one eye, a mouth that is most of it."""
@@ -222,4 +235,8 @@ def choir(split=False):
     for s in(-1,1):
         o+=form(limb([(s*92,206),(s*70,186),(s*40,196),(s*20,214)],[24,20,14,12]),sk,5,3)+''.join(form(limb([(s*20,212+i*5),(s*8,204+i*8),(s*-4,200+i*9)],[7,6,.8]),sk,2,2,hatch=False) for i in(-1,0,1))
     return o
-THREATS=dict(stalker=stalker,screamer=screamer,crawler=crawler,bloom=bloom,captain=captain,runner=runner,matron=matron,choir=choir,egg=egg,hatchling=hatchling,captain2=lambda:captain(True),matron2=lambda:matron(True),choir2=lambda:choir(True))
+def shade():
+    """The Matron on her way back: nothing to see of her yet but her eyes."""
+    e=''.join(path(curve([(s*9,1,1),(s*31,-13,1),(s*25,1)]),'#d8ff5a')+path(oval(s*14,-25,4),'#d8ff5a') for s in(-1,1))
+    return g(matron(),style='filter:brightness(0)')+e
+THREATS=dict(shade=shade,stalker=stalker,screamer=screamer,crawler=crawler,bloom=bloom,captain=captain,runner=runner,matron=matron,choir=choir,egg=egg,hatchling=hatchling,captain2=lambda:captain(True),matron2=lambda:matron(True),choir2=lambda:choir(True),**{'egg-'+p:(lambda p=p:egg(p)) for p in PRIZES},**{'egg-empty':shell})

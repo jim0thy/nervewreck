@@ -58,6 +58,8 @@ func _check_rules() -> void:
 	# Every card, relic, rest, threat and attack mark has its picture.
 	for id: String in Data.CARDS.keys() + Data.RELICS.keys() + Data.RESTS.keys() + Data.UPGRADES.keys() + ["bandage"]:
 		same(ResourceLoader.exists("res://art/card-%s.png" % id.trim_suffix("+")), true, "picture of " + id)
+	for id: String in ["relic", "scrap", "heal", "air"]:
+		same(ResourceLoader.exists("res://art/egg-%s.png" % id) and ResourceLoader.exists("res://art/mark-haul-%s.png" % id), true, "picture of an egg with " + id)
 	for id: String in Data.THREATS:
 		same(ResourceLoader.exists("res://art/%s.png" % id), true, "picture of " + id)
 		same(ResourceLoader.exists("res://sounds/%s.wav" % id), true, "sound of " + id)

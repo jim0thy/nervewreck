@@ -156,6 +156,24 @@ func write(at: Vector2, words: String, font_size: int, colour: Color) -> Label:
 	return label
 
 
+## A prize jumps out of its egg and flies to what has been taken so far.
+func fetch(from: Vector2, to: Vector2, picture: Texture2D) -> void:
+	var icon := TextureRect.new()
+	icon.texture = picture
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.mouse_filter = MOUSE_FILTER_IGNORE
+	icon.size = Vector2(64, 64)
+	icon.pivot_offset = icon.size / 2
+	icon.position = from - global_position - icon.size / 2
+	add_child(icon)
+	var t := icon.create_tween()
+	t.tween_property(icon, "scale", Vector2(1.7, 1.7), 0.14).set_ease(Tween.EASE_OUT)
+	t.tween_interval(0.16)
+	t.tween_property(icon, "position", to - global_position - icon.size / 2, 0.26).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.parallel().tween_property(icon, "scale", Vector2(0.5, 0.5), 0.26)
+	t.tween_callback(icon.queue_free)
+
+
 ## The multiplier flies from its box into the hit.
 func fly(from: Vector2, to: Vector2, words: String, colour: Color) -> void:
 	var label := write(from, words, 46, colour)

@@ -6,6 +6,7 @@ var hazard := ""
 var alarm := 0.0 ## how red the light is
 var reach := 1.0 ## how far the dark at the edges leaves clear
 var drained := false ## the last breath
+var shade := 0.0 ## how near the Matron is: 0 when she isn't coming, 1 when she is here
 var target := Vector2.ZERO ## where the rays meet
 var front := Control.new() ## goes over the threats
 var _impact := 0.0
@@ -20,7 +21,7 @@ func _init() -> void:
 
 func _process(delta: float) -> void:
 	_impact = maxf(0, _impact - delta)
-	refresh([setting, hazard, snappedf(alarm, 0.04), size, drained, _impact > 0, target])
+	refresh([setting, hazard, snappedf(alarm, 0.04), size, drained, _impact > 0, target, snappedf(shade, 0.01)])
 	var now := [snappedf(reach, 0.015), size, _impact > 0]
 	if now != _front:
 		_front = now
@@ -62,6 +63,9 @@ func _draw() -> void:
 	for name_: String in [setting, hazard]:
 		if name_:
 			Page.through(self, PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]), Look.picture("scene-" + name_), Rect2(box.get_center() - Vector2(300, 170) * k, Vector2(600, 340) * k))
+	if shade > 0: # she rises behind the eggs as time runs out
+		var big := size.y * lerpf(0.5, 1.5, shade) / 390
+		draw_texture_rect(Look.picture("shade"), Rect2(Vector2(size.x / 2 - 140 * big, size.y * lerpf(0.42, 0.3, shade) - 128 * big), Vector2(280, 390) * big), false, Color(1, 1, 1, lerpf(0.35, 0.95, shade)))
 	# Dark towards the floor, so what stands there comes forward.
 	var y := size.y * 0.55
 	draw_polygon(PackedVector2Array([Vector2(box.position.x, y), Vector2(box.end.x, y), box.end, Vector2(box.position.x, box.end.y)]), PackedColorArray([Color(Look.INK, 0), Color(Look.INK, 0), Color(Look.INK, 0.75), Color(Look.INK, 0.75)]))
