@@ -54,4 +54,4 @@ func _draw_front() -> void:
 	Look.text(_front, Vector2(middle, size.y - 15), face.small, 16, Look.INK)
 	_front.draw_circle(Vector2(6, 8), 14, Look.INK, true, -1, true)
 	_front.draw_circle(Vector2(6, 8), 11.4, Look.AIR, true, -1, true)
-	Look.text(_front, Vector2(5.5, 8), str(c.cost), 20, Look.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
+	Look.text(_front, Vector2(5.5, 8), str(face.cost), 20, Look.GOLD if face.cost > c.cost else Look.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0, true)

@@ -20,11 +20,13 @@ func _open(title: String, parts: Array, buttons: Array, big := false) -> void:
 
 
 func intro() -> void:
-	_open("Nervewreck", [Look.prose("**Fear makes you stronger, until it breaks you.**", 25), Look.prose("Turn your ringer and your sound on.")] + _about(), [["Start", board]], true)
+	_open("Nervewreck", [Look.prose("**Fear makes you stronger, until it breaks you.**", 25), Look.prose("Turn your ringer and your sound on.")] + _about(["**Panic", "**At", "Hold"]), [["Start", board]], true)
 
 
-func _about() -> Array:
-	return Array(Words.ABOUT.format({"limit": Rules.limit(main.state)}).split("\n")).map(func(line: String) -> Control: return Look.prose(line))
+## Every rule, or only the lines that start one of these ways.
+func _about(only: Array = [""]) -> Array:
+	return Array(Words.ABOUT.format({"limit": Rules.limit(main.state)}).split("\n")).filter(func(line: String) -> bool:
+		return only.any(func(start: String) -> bool: return line.begins_with(start))).map(func(line: String) -> Control: return Look.prose(line))
 
 
 ## Boarding: pick three of the four crew, and how dangerous the ship is.
@@ -70,7 +72,10 @@ func board() -> void:
 			_tick()
 			refresh.call())
 		levels.add_child(b)
-	_open("Who goes in?", [Look.prose("Take three. Each brings four cards."), grid, levels, about], [
+	var parts := [Look.prose("Take three. Each brings four cards."), grid, levels, about]
+	if main.carry:
+		parts.append(_line(main.carry, true, "You bring " + Words.prize(main.carry).name, Words.about(main.carry)))
+	_open("Who goes in?", parts, [
 		["", func() -> void: main.begin(Data.CREW.keys().filter(func(who: String) -> bool: return who in on))],
 		["Unlocks: %d of %d" % [main.open.size(), Data.UNLOCKS.size()], locker.bind(board)]])
 	refresh.call()
@@ -94,7 +99,7 @@ func _row(gap: int) -> HBoxContainer:
 	return row
 
 
-## Prizes, rests and signals: cards on the table, take one.
+## Prizes, rests and signals: cards on the table, take one, or go through one more door.
 func choose() -> void:
 	var s: Dictionary = main.state
 	var type: String = Rules.room(s).type
@@ -123,32 +128,139 @@ func choose() -> void:
 		Sounds.play("weld" if taken[0].kind == "weld" else "relic")
 		Sounds.buzz(60, 0.5)
 		_leave(taken[0])]]
-	var hurt: int = Data.RULES.health - s.health
+	var hurt: int = s.max - s.health
 	if patch and hurt > 0:
 		buttons.append(["Patch up instead: +%d health" % mini(Data.RULES.patch, hurt), func() -> void:
 			Sounds.play("calm")
 			_leave(patch)])
 	elif patch:
 		buttons.append(["Leave them", _leave.bind({})])
+	if Rules.can_push(s):
+		buttons.append(["One more door", func() -> void:
+			Sounds.play("door")
+			Sounds.buzz(60, 0.4)
+			main.show_run(Rules.push(s))])
 	var words := _room_words(s)
-	_open(words[0], [Look.prose(words[1]), gap, row, why], buttons)
+	var parts := [Look.prose(words[1]), gap, row, why]
+	if s.pot and type in ["fight", "nest", "bridge"]:
+		parts.insert(1, Look.prose(Words.pay(s)))
+		Sounds.play("scrap")
+	_open(words[0], parts, buttons)
 	sheet.go.disabled = true
-	if type in ["fight", "nest", "salvage"] and not Look.still:
+	if Rules.can_push(s):
+		sheet.explain("A tough %s, and panic stays at %d. Win it for rare cards and a relic instead." % [Data.THREATS[Rules.beyond(s)].name, s.panic])
+	if type in ["fight", "nest", "salvage", "bridge"] and not Look.still:
 		_deal(row)
 
 
 ## The title and the text for the room's choices.
 func _room_words(s: Dictionary) -> Array:
-	var health := "Health is %d of %d." % [s.health, Data.RULES.health]
+	var health := "Health is %d of %d." % [s.health, s.max]
 	var rested := "You catch your breath and recover %d. %s" % [Data.RULES.healAfterFight, health]
 	var gone := " The %s is still gone." % " and the ".join(s.stats.breaks) if s.stats.breaks else ""
 	match Rules.room(s).type:
+		"fight" when s.pushed: return ["You made it back", "Rare cards and a relic, as promised. %s%s" % [health, gone]]
+		"fight" when s.caught: return ["Runner caught", "It dropped everything it was carrying. %s%s" % [health, gone]]
+		"bridge": return [Data.DECKS[s.floor - 1].name + " cleared", "The %s is down. Take something for the next deck. The lift ride gives you time to recover %d more.%s" % [Data.THREATS[Data.DECKS[s.floor - 1].boss].name, Data.RULES.liftHeal, gone]]
 		"fight": return ["Room cleared", "%s Add a card, or use the time to patch up.%s" % [rested, gone]]
 		"nest": return ["Nest cleared", "%s Take a relic.%s" % [rested, gone]]
 		"salvage": return ["Salvage", "There is a workbench here. Weld two cards into one, or take what was left behind."]
 		"airlock": return ["Airlock", "The doors hold. You have a few quiet minutes. " + health]
 	var signal_: Dictionary = Data.SIGNALS[Rules.room(s).signal]
 	return [signal_.title, signal_.text.format({"who": s.edge})]
+
+
+## The Trader. Tap something to see what it does and what it costs, then buy it.
+func trader() -> void:
+	var s: Dictionary = main.state
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.set_meta("wide", 6)
+	grid.add_theme_constant_override("h_separation", 9)
+	grid.add_theme_constant_override("v_separation", 9)
+	var why := Look.prose("Tap something to see what it does. If you are short of scrap you can pay with nerve.")
+	why.custom_minimum_size.y = 80
+	var chosen := [-1]
+	for i: int in s.shop.items.size():
+		var item: Dictionary = s.shop.items[i]
+		if item.kind == "remove":
+			continue
+		var look := Words.dress(s, item)
+		var cost := Shop.price(s, item)
+		look.merge({"tag": "Sold" if item.sold else "%d scrap" % cost, "from": [], "price": true, "sold": item.sold}, true)
+		var p := Pick.new(look)
+		p.pressed.connect(func() -> void:
+			chosen[0] = i
+			for other: Pick in grid.get_children():
+				other.on = other == p
+			var no := Shop.refusal(s, item)
+			var words: String = look.why
+			if no:
+				words += " **%s.**" % no
+			elif cost > s.scrap:
+				words += " **You are %d short. Take it anyway, and your next fight starts at %d panic, not %d.**" % [cost - s.scrap, Shop.next_panic(s, item), s.next if s.next >= 0 else s.base]
+			why.text = _headed(look.name, Look.prose(words).text, 27)
+			sheet.go.disabled = no != ""
+			sheet.go.text = no if no and no.length() < 22 else "Can't buy it" if no else "Pay with nerve" if cost > s.scrap else "Buy for %d scrap" % cost
+			_tick())
+		grid.add_child(p)
+	var buttons := [["Choose something", func() -> void:
+		var item: Dictionary = s.shop.items[chosen[0]]
+		Sounds.play("fear" if Shop.price(s, item) > s.scrap else "scrap")
+		Sounds.play("weld" if item.kind == "weld" else "relic")
+		Sounds.buzz(60, 0.5)
+		main.show_run(Shop.buy(s, chosen[0]))]]
+	buttons.append(["Leave", _leave.bind({})])
+	var shedding: int = s.shop.items.find_custom(func(item: Dictionary) -> bool: return item.kind == "remove")
+	if not Shop.refusal(s, s.shop.items[shedding]) and Shop.price(s, s.shop.items[shedding]) <= s.scrap:
+		buttons.append(["Lose a card: %d scrap" % Shop.price(s, s.shop.items[shedding]), shed.bind(shedding)])
+	if Shop.can_reroll(s):
+		buttons.append(["New stock: %d scrap" % Shop.reroll_price(s), func() -> void:
+			Sounds.play("flip")
+			main.show_run(Shop.reroll(s))])
+	_open("Trader", [Look.prose("[font_size=27][color=#ffde7a]%d scrap[/color][/font_size]   Health %d of %d" % [s.scrap, s.health, s.max]), grid, why], buttons)
+	sheet.go.disabled = true
+
+
+## Pay to lose one card for good, so the good ones come up more often.
+func shed(at: int) -> void:
+	var s: Dictionary = main.state
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.set_meta("wide", 4)
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	var why := Look.prose("Fewer cards means the good ones come up more often.")
+	why.custom_minimum_size.y = 74
+	var chosen := [""]
+	var ids := []
+	for id: String in s.cards:
+		if id in ids:
+			continue
+		ids.append(id)
+		var n: int = s.cards.count(id)
+		var b := Look.button(("Rare " if Data.CARDS[id].rare else "") + Data.CARDS[id].name + (" ×%d" % n if n > 1 else ""), "go")
+		b.custom_minimum_size.y = 42
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 21)
+		_paint_level(b, false)
+		b.pressed.connect(func() -> void:
+			chosen[0] = id
+			for other: Button in grid.get_children():
+				_paint_level(other, other == b)
+			why.text = _headed(Data.CARDS[id].name, Words.about(id), 24)
+			sheet.go.disabled = false
+			sheet.go.text = "Lose " + Data.CARDS[id].name
+			_tick())
+		grid.add_child(b)
+	_open("Lose a card", [Look.prose("Pick one to leave behind for good."), grid, why], [
+		["Choose a card", func() -> void:
+			Sounds.play("choke")
+			Sounds.play("scrap")
+			main.show_run(Shop.buy(s, at, chosen[0]))],
+		["Back", trader]])
+	sheet.go.disabled = true
 
 
 func _leave(offer: Dictionary) -> void:
@@ -219,7 +331,7 @@ func finish() -> void:
 	if harder and main.level == s.level:
 		main.level += 1 # a win offers the next level up
 		main.save()
-	var why := "The Captain is down, and the lift to the next deck is open." if won else "The threats got you." if s.health <= 0 \
+	var why := "The Captain is down. The ship is quiet, and you walk out of it." if won else "The threats got you." if s.health <= 0 \
 		else "Only the Android is left to file the report." if s.crew else "Nobody is left to hold the line."
 	var parts: Array = [Look.prose(why)] + main.fresh.map(_prize.bind("Unlocked: "))
 	if not main.fresh:
@@ -228,16 +340,51 @@ func finish() -> void:
 			parts.append(_line(left[0].id, false, "Next to unlock", left[0].text))
 	parts.append(_table({
 		"Threat level": "%s, %d of %d" % [Data.LEVELS[s.level - 1].name, s.level, Data.LEVELS.size()],
-		"Reached": "%s, room %d of %d" % [Data.ROOMS[Rules.room(s).type].name, s.at[0] + 1, s.map.size()],
+		"Reached": "%s, room %d" % [Data.DECKS[s.floor - 1].name, s.at[0] + 1],
 		"Playing time": "%d min" % maxi(1, roundi(main.playtime / 60)),
 		"Biggest hit": "%d, %s" % [st.best, st.bestName] if st.best else "none",
 		"Your record": "%d, %s" % [best.hit, best.name] if best.hit else "none",
-		"Longest chain": "%d cards" % st.chain,
+		"Longest chain": "%d card%s" % [st.chain, "" if st.chain == 1 else "s"],
 		"Turns ended at 90 or more": "%d of %d" % [st.turnsHigh, s.turns],
 		"Turns ended below 40": "%d of %d" % [st.turnsLow, s.turns],
+		"Attacks broken": str(st.broken),
 		"Crew broken": ", ".join(st.breaks) if st.breaks else "none",
 	}))
-	_open("Deck cleared" if won else "Dead air", parts, [["Try %s" % Data.LEVELS[s.level].name if harder else "Go again", board]])
+	_open("You made it out" if won else "Dead air", parts, [["Take one thing with you", keep]])
+
+
+## Every run leaves something for the next one.
+func keep() -> void:
+	var s: Dictionary = main.state
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.set_meta("wide", 6)
+	grid.add_theme_constant_override("h_separation", 9)
+	grid.add_theme_constant_override("v_separation", 9)
+	var why := Look.prose("Tap one to see what it does.")
+	why.custom_minimum_size.y = 74
+	var chosen := [""]
+	for id: String in Rules.keepsakes(s):
+		var p := Pick.new(Words.dress(s, {"kind": "upgrade" if Data.UPGRADES.has(id) else "relic", "id": id}))
+		p.pressed.connect(func() -> void:
+			chosen[0] = id
+			for other: Pick in grid.get_children():
+				other.on = other == p
+			why.text = _headed(p.look.name, Words.about(id), 27)
+			sheet.go.disabled = false
+			sheet.go.text = "Take " + p.look.name
+			_tick())
+		grid.add_child(p)
+	var words := "Your next run starts with it."
+	if s.carried:
+		words += " The %s you brought is worn out." % Words.prize(s.carried).name
+	_open("Take one thing", [Look.prose(words), grid, why], [["Choose one", func() -> void:
+		main.carry = chosen[0]
+		main.save()
+		Sounds.play("rare")
+		Sounds.buzz(200, 0.7)
+		board()], ["Back", finish]])
+	sheet.go.disabled = true
 
 
 func _table(lines: Dictionary) -> GridContainer:
@@ -265,6 +412,7 @@ func menu() -> void:
 		if not line in cards:
 			cards.append(line)
 	var owned: Array = s.relics.map(func(id: String) -> Control: return Look.prose("**%s.** %s" % [Data.RELICS[id].name, Data.RELICS[id].text]))
+	owned += s.upgrades.map(func(id: String) -> Control: return Look.prose("**%s.** %s" % [Data.UPGRADES[id].name, Data.UPGRADES[id].text]))
 	owned.append(Look.prose("**Your cards.** %s." % ", ".join(cards)))
 	_open("Paused", owned, [
 		["Keep playing", func() -> void: pass],

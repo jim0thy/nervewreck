@@ -6,6 +6,7 @@ signal over ## the room is finished
 signal menu_pressed
 
 const SCENE_HEAD := 40.0 ## the strip with the relics and the menu button
+const RULE_H := 30.0 ## the caption that says what is special about this room
 ## By multiplier: how red the panels are, and how strongly the cards burn.
 const ALARM := {1: 0.0, 2: 0.0, 3: 0.5, 5: 1.0}
 const FIRE := {1: 0.0, 2: 0.0, 3: 0.55, 5: 1.0}
@@ -22,6 +23,8 @@ var _intro := false
 var _shape := Look.PHONE
 var _safe := Rect2()
 var _reach := 1.0
+var _rule := {}
+var _strip := Control.new()
 
 @onready var column: Control = $Column
 @onready var scene: Control = $Column/Scene
@@ -49,6 +52,9 @@ var end := Look.button("End turn", "end")
 
 func _ready() -> void:
 	fire.hand = hand
+	_strip.mouse_filter = MOUSE_FILTER_IGNORE
+	_strip.draw.connect(_draw_rule)
+	scene.add_child(_strip)
 	hand.picked.connect(_pick)
 	hand.aimed.connect(_aim)
 	hand.played.connect(func(i: int) -> void: _run(Rules.play(state, i)))
@@ -139,17 +145,21 @@ func _layout() -> void:
 	_place_column()
 	stage.size = scene.size
 	var area := Rect2(_safe.position.x + 8, 0, minf(_safe.size.x, size.x) - 16, scene.size.y - 8)
-	var top := _safe.position.y + (12.0 if _intro else SCENE_HEAD + 14)
+	_strip.visible = not _rule.is_empty() and not _intro and area.end.y - _safe.position.y > 150 # with less, walking in has to do
+	_strip.position = Vector2(area.position.x, _safe.position.y + SCENE_HEAD + 2)
+	_strip.size = Vector2(area.size.x, RULE_H)
+	_strip.queue_redraw()
+	var top := _safe.position.y + (12.0 if _intro else SCENE_HEAD + 14 + (RULE_H if _strip.visible else 0.0))
 	area.position.y = top
 	area.size.y -= top
 	if area.size.x < 50 or area.size.y < 50:
 		return
 	var foes := area
-	crew.visible = not _intro
-	if not _intro and _shape == Look.WIDE:
+	crew.visible = not _intro and (_shape == Look.WIDE or area.size.y > 190) # on a short screen the threats need the room
+	if crew.visible and _shape == Look.WIDE:
 		foes.size.x -= 170 + Page.GAP * 2
 		crew.lay(Rect2(foes.end.x + Page.GAP * 2, area.position.y, 170, area.size.y), true)
-	elif not _intro:
+	elif crew.visible:
 		var tall := clampf(area.size.y * 0.21, 44, 130)
 		foes.size.y -= tall + Page.GAP
 		crew.lay(Rect2(area.position.x, foes.end.y + Page.GAP, area.size.x, tall), false)
@@ -200,6 +210,7 @@ func render(thrown_to := Vector2.INF) -> void:
 	var drawn := [state.fights, state.threats.map(func(t: Dictionary) -> String: return t.id)]
 	if drawn != _drawn:
 		_drawn = drawn
+		_rule = Rules.house_rule(state)
 		_place_threats()
 	if relics.get_children().map(func(x: Node) -> String: return x.name) != state.relics:
 		_place_relics()
@@ -216,11 +227,31 @@ func _place_threats() -> void:
 		var t := Threat.new(state.threats[i].id, i)
 		t.tapped.connect(_tap_threat.bind(i))
 		t.setting = stage.setting
-		t.hazard = Rules.room(state).get("hazard", "")
+		t.hazard = Rules.hazard(state)
 		t.bare = _intro
 		row.add_child(t)
 		threats.append(t)
 	_layout()
+
+
+## A caption, as a comic would have it.
+func _draw_rule() -> void:
+	if _rule.is_empty():
+		return
+	var title: String = _rule.name
+	var gap := 9.0
+	var full := Look.measure(title, 18, true) + gap + Look.measure(_rule.text, 17) + 20
+	var k := minf(1, _strip.size.x / full)
+	_strip.draw_set_transform(Vector2((_strip.size.x - full * k) / 2, RULE_H / 2 - 2), 0, Vector2(k, k))
+	Look.draw_shape(_strip, Look.cut(Rect2(0, -12, full, 24)), Look.GOLD, Look.INK, 2.6, 2)
+	var x := 10 + gap + Look.text(_strip, Vector2(10, 0), title, 18, Look.EMBER, HORIZONTAL_ALIGNMENT_LEFT, 0, true)
+	Look.text(_strip, Vector2(x, 0), _rule.text, 17, Look.INK, HORIZONTAL_ALIGNMENT_LEFT, 0)
+
+
+## Walking in: what is special about this room, in big letters.
+func announce() -> void:
+	if _rule:
+		effects.banner(gauge.global_position.y - 60, _rule.name, _rule.text, Look.RED if Rules.room(state).type == "bridge" else Look.ORANGE)
 
 
 func _place_relics() -> void:
@@ -235,6 +266,8 @@ func _place_relics() -> void:
 		icon.custom_minimum_size = Vector2(42.5, 34)
 		icon.mouse_filter = MOUSE_FILTER_IGNORE
 		relics.add_child(icon)
+	# They overlap once there are too many for the strip.
+	relics.add_theme_constant_override("separation", mini(-2, int(260.0 / maxi(1, state.relics.size() - 1)) - 42))
 
 
 ## Everything that also changes while a card is only being looked at.
@@ -249,10 +282,12 @@ func view(warning := "") -> void:
 	air.show_state(state, then, busy)
 	var times := Rules.mult(then)
 	for i in threats.size():
-		threats[i].show_state(state.threats[i], then.threats[i].hp, i == state.target, times)
+		var ahead_of: Dictionary = then.threats[i] if then.threats[i].id == state.threats[i].id else {"hp": 0, "charge": 0} # something else has taken its place
+		threats[i].show_state(state.threats[i], ahead_of, i == state.target, times)
 	var actor: String = Data.CARDS[state.hand[hand.pick]].crew if picked else state.edge
 	crew.show_state(state, state.edge if actor == "" or Data.CREW[actor].immune else actor)
 	hand.modulate = Color(0.6, 0.6, 0.6) if busy else Color.WHITE
+	end.modulate = Color(1.0, 0.35, 0.3) if state.last else Color.WHITE # the last breath
 	end.modulate.a = 0.45 if busy else 1.0
 	if busy:
 		_say(playback.said)
@@ -278,9 +313,10 @@ func _process(delta: float) -> void:
 		return
 	# The mood of the room follows panic alone, whatever relics do to the multiplier.
 	var mood := Rules.curve(state.panic)
-	crew.alarm = move_toward(crew.alarm, ALARM[mood], delta * 1.6)
+	crew.alarm = move_toward(crew.alarm, 1.0 if state.last else ALARM[mood], delta * 1.6)
+	stage.drained = state.last and state.status == "play"
 	_pulse = move_toward(_pulse, 0, delta * 3)
-	_reach = lerpf(_reach, 1.1 - state.panic * 0.0035, 1 - exp(-delta * 4))
+	_reach = lerpf(_reach, 0.7 if state.last else 1.1 - state.panic * 0.0035, 1 - exp(-delta * 4))
 	for t in threats:
 		t.set_mood(crew.alarm, _reach - (_pulse * 0.08 if state.panic >= 65 else 0.0))
 	hand.enabled = can_act()

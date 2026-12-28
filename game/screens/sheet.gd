@@ -43,14 +43,15 @@ func open(title: String, parts: Array, actions: Array, intro := false) -> void:
 	_list.add_child(head)
 	for part: Control in parts:
 		_list.add_child(part)
-	var buttons := GridContainer.new()
-	buttons.add_theme_constant_override("h_separation", 10)
-	buttons.add_theme_constant_override("v_separation", 10)
-	buttons.set_meta("wide", mini(3, actions.size()))
-	_list.add_child(buttons)
+	var many := actions.size() > 3 # then the lesser ones share rows, to stay on a phone's screen
+	var buttons := _button_grid(1, 1 if many else mini(3, actions.size()))
 	for i in actions.size():
+		if many and i == 1:
+			buttons = _button_grid(2, 3)
 		var button := Look.button(actions[i][0], "alt" if i else "go")
 		button.mouse_filter = MOUSE_FILTER_PASS
+		if many and i:
+			button.add_theme_font_size_override("font_size", 18)
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		button.pressed.connect(func() -> void:
 			hide()
@@ -64,6 +65,28 @@ func open(title: String, parts: Array, actions: Array, intro := false) -> void:
 	set_process(true)
 	_layout()
 	show()
+
+
+func _button_grid(columns: int, wide: int) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = columns
+	grid.set_meta("wide", wide)
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	_list.add_child(grid)
+	return grid
+
+
+## A line under the last button, for a choice that needs weighing up. It also makes the button stand out.
+func explain(words: String) -> void:
+	var buttons: GridContainer = _list.get_child(-1)
+	var last: Button = buttons.get_child(-1)
+	last.add_theme_color_override("font_color", Look.GOLD)
+	last.add_theme_color_override("font_hover_color", Look.GOLD)
+	last.add_theme_font_size_override("font_size", 27)
+	var line := Look.prose(words)
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_list.add_child(line)
 
 
 func _process(_delta: float) -> void:
@@ -91,9 +114,9 @@ func _spread() -> void:
 		if not grid.has_meta("narrow"):
 			grid.set_meta("narrow", grid.columns)
 		grid.columns = grid.get_meta("wide" if wide else "narrow")
-	for pick in _list.find_children("*", "Control", true, false):
-		if pick is Pick:
-			pick.zoom = 1.4 if wide else 1.0
+	var picks := _list.find_children("*", "Control", true, false).filter(func(part: Control) -> bool: return part is Pick)
+	for pick: Pick in picks:
+		pick.zoom = 1.4 if wide else 0.76 if picks.size() > 4 and _safe.size.y < 720 else 1.0
 
 
 func _draw() -> void:

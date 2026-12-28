@@ -153,16 +153,16 @@ func say(at: Vector2, title: String, words: String) -> Control:
 	return box
 
 
-func banner(at_y: float, title: String, words: String) -> void:
+func banner(at_y: float, title: String, words: String, edge := Look.GREEN) -> void:
 	var bar := Control.new()
 	bar.mouse_filter = MOUSE_FILTER_IGNORE
 	bar.size = Vector2(size.x, 96)
 	bar.position = Vector2(0, at_y - global_position.y - 96)
 	bar.pivot_offset = bar.size / 2
 	bar.draw.connect(func() -> void:
-		Look.draw_shape(bar, PackedVector2Array([Vector2(-Look.BLEED, 14), Vector2(bar.size.x + Look.BLEED, 0), Vector2(bar.size.x + Look.BLEED, 84), Vector2(-Look.BLEED, 96)]), Look.INK, Look.GREEN, 4)
+		Look.draw_shape(bar, PackedVector2Array([Vector2(-Look.BLEED, 14), Vector2(bar.size.x + Look.BLEED, 0), Vector2(bar.size.x + Look.BLEED, 84), Vector2(-Look.BLEED, 96)]), Look.INK, edge, 4)
 		Look.text(bar, Vector2(bar.size.x / 2, 35), title, 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 3)
-		Look.text(bar, Vector2(bar.size.x / 2, 71), words, 26, Look.MINT))
+		Look.text(bar, Vector2(bar.size.x / 2, 71), words, mini(26, int(26 * (bar.size.x - 20) / Look.measure(words, 26))), Look.MINT if edge == Look.GREEN else Look.CREAM))
 	add_child(bar)
 	bar.scale.y = 0
 	var t := bar.create_tween()

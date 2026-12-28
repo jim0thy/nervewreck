@@ -3,7 +3,7 @@ extends Node
 
 const NOTES := [0, 0, 3, 5, 7, 10, 12, 15, 17, 19] ## each link of a chain sounds higher
 const RELIC_NOTES := [0, 3, 5, 7, 10, 12]
-const PAUSES := {"close": 1.2, "hit": 0.42, "card": 0.42, "relic": 0.42, "team": 0.42} ## after a step, in seconds
+const PAUSES := {"close": 1.2, "last": 1.3, "fled": 1.1, "stunned": 0.5, "hit": 0.42, "card": 0.42, "relic": 0.42, "team": 0.42} ## after a step, in seconds
 const PAUSE := 0.8
 
 var busy := false
@@ -85,7 +85,7 @@ func _strike(step: Dictionary, before: Dictionary) -> void:
 	fight.render(thrown_to)
 	if _surge(mood):
 		await _hold(0.2)
-	var struck := range(now.threats.size()).filter(func(i: int) -> bool:
+	var struck := _still_there(now, before).filter(func(i: int) -> bool:
 		return now.threats[i].hp < before.threats[i].hp or now.threats[i].shell < before.threats[i].shell)
 	var aimed := struck.filter(func(i: int) -> bool: return hit.at in [Turn.EVERYONE, i])
 	if hit.times > 1 and aimed and not hurry:
@@ -98,6 +98,11 @@ func _strike(step: Dictionary, before: Dictionary) -> void:
 		await get_tree().create_timer(0.09 if now.status == "play" else 0.19).timeout
 	landing = {}
 	fight.state = before
+
+
+## The threats that are in both states. One that hatched or turned up in between is new.
+func _still_there(now: Dictionary, before: Dictionary) -> Array:
+	return range(before.threats.size()).filter(func(i: int) -> bool: return now.threats[i].id == before.threats[i].id)
 
 
 func _count_up(hit: Dictionary, aimed: Array, team: bool) -> void:
@@ -199,13 +204,28 @@ func _show(step: Dictionary, before: Dictionary) -> void:
 	elif step.kind == "card":
 		Sounds.play("calm" if now.panic < before.panic else "guard" if now.block > before.block else "fear" if now.panic > before.panic else "calm")
 		Sounds.buzz(20, 0.4)
+	_show_charges(step, before)
+	if step.kind == "last":
+		effects.banner(_in_scene(0, 0.62).y, "Last breath", "+%d oxygen. Win this turn" % Data.RULES.lastOxygen, Look.RED)
+		effects.flash(_scene_box(), Color.WHITE, 0.9)
+		fight.shake(1)
+		Sounds.play("last")
+		Sounds.buzz(500, 1.0)
 	if step.kind in ["device", "relic"]:
 		Sounds.play("device")
 		fight.gauge.work()
 	if step.kind == "close":
-		effects.banner(_in_scene(0, 0.76).y, "Close call", "+1 oxygen")
+		effects.banner(_in_scene(0, 0.62).y, "Close call", "+1 oxygen")
 		Sounds.play("close")
 		Sounds.buzz(300, 0.4)
+	if step.kind == "leak":
+		Sounds.play("choke")
+		effects.flash(_scene_box(), Look.AIR_LIGHT, 0.6)
+		effects.pop(fight.vitals.global_position + Vector2(fight.vitals.size.x * 0.5, 0), "−%d" % (before.health - now.health), 46)
+		fight.vitals.hurt()
+	if before.last and now.status in ["cleared", "won"]:
+		effects.banner(_in_scene(0, 0.62).y, "Back from the edge", "You live")
+		Sounds.play("close")
 	if step.kind != "turn":
 		if now.oxygen > before.oxygen:
 			effects.pop(tank, "+%d" % (now.oxygen - before.oxygen), 34)
@@ -217,16 +237,46 @@ func _show(step: Dictionary, before: Dictionary) -> void:
 		_show_attack(step, before, tank)
 
 
+## Attacks that were broken, the Runner caught, and attacks that have begun to charge.
+func _show_charges(step: Dictionary, before: Dictionary) -> void:
+	var effects: Control = fight.effects
+	for i: int in _still_there(step.state, before):
+		var t: Dictionary = step.state.threats[i]
+		var was: Dictionary = before.threats[i]
+		if t.id == "runner" and t.hp <= 0 and was.hp > 0 and not t.fled:
+			Sounds.play("caught")
+			effects.banner(_in_scene(0, 0.62).y, "Runner caught", "Rare prizes when you clear the room", Look.ORANGE)
+		if t.phase > was.phase:
+			var second: Dictionary = Data.THREATS[t.id].second
+			Sounds.play("form")
+			Sounds.buzz(500, 1.0)
+			effects.flash(_scene_box(), Look.RED, 0.9)
+			effects.sparks(fight.threats[i].heart(), Look.HOT, 40, 260)
+			fight.shake(1)
+			effects.banner(_in_scene(0, 0.62).y, second.title, "It loses a turn, then fights a new way", Look.RED)
+		elif t.stunned and not was.stunned:
+			var at: Vector2 = fight.threats[i].heart()
+			Sounds.play("broke")
+			Sounds.buzz(180, 0.8)
+			effects.flash(_scene_box(), Look.GOLD, 0.6)
+			effects.sparks(at + Vector2(0, 40), Look.GOLD, 26, 170)
+			fight.threats[i].flinch()
+			fight.shake(0.8)
+			effects.banner(_in_scene(0, 0.62).y, Rules.move(was).name + " broken", "The %s loses its turn" % Data.THREATS[t.id].name, Look.ORANGE)
+		elif t.charge > 0 and not was.charge and t.hp > 0:
+			Sounds.play("charge")
+
+
 ## The threats that were hurt. Returns the biggest hit.
 func _show_wounds(step: Dictionary, before: Dictionary) -> int:
 	var now: Dictionary = step.state
 	var effects: Control = fight.effects
 	var biggest := 0
-	for i in now.threats.size():
+	for i: int in _still_there(now, before):
 		var t: Dictionary = now.threats[i]
 		var lost: int = before.threats[i].hp - t.hp
 		var soaked: int = maxi(0, before.threats[i].shell - t.shell) if step.by < 0 else 0
-		if lost <= 0 and not soaked:
+		if t.fled or (lost <= 0 and not soaked):
 			continue
 		var threat: Threat = fight.threats[i]
 		var at := threat.heart()
@@ -254,6 +304,20 @@ func _show_attack(step: Dictionary, before: Dictionary, tank: Vector2) -> void:
 	var foe: Dictionary = step.state.threats[step.by]
 	var was: Dictionary = before.threats[step.by]
 	var m: Dictionary = step.move
+	if step.kind == "fled":
+		Sounds.play("fled")
+		t.leave()
+		effects.banner(_in_scene(0, 0.62).y, "It got away", "And took its prizes with it", Look.LINE)
+		return
+	if step.kind == "hatch":
+		Sounds.play("hatch")
+		Sounds.buzz(120, 0.6)
+		effects.sparks(t.heart(), Look.HEAL, 20, 150)
+		effects.pop(t.heart(), "It hatches", 32, Look.HEAL, 0.3)
+		return
+	if step.kind == "stunned":
+		effects.pop(t.heart(), "Stunned", 30, Look.GOLD, 0.2)
+		return
 	if was.step != foe.step: # the first step of this attack
 		Sounds.play(foe.id)
 		effects.pop(t.heart(), m.name, 30, Color.WHITE, 0.2)
@@ -265,7 +329,7 @@ func _show_attack(step: Dictionary, before: Dictionary, tank: Vector2) -> void:
 		if m.choke:
 			Sounds.play("choke")
 			effects.pop(tank + Vector2(30, 0), "−%d next turn" % m.choke, 26)
-	if step.kind != "hurt":
+	if not step.kind in ["hurt", "last"]:
 		t.lunge(0.12, 0.52)
 		return
 	# Each hit of the attack lands on its own.

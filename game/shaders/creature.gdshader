@@ -4,6 +4,7 @@ uniform float clock = 0.0;
 uniform float sway = 0.008;
 uniform bool shell = false;
 uniform bool white = false;
+uniform bool stunned = false;
 
 varying vec4 tint;
 
@@ -22,6 +23,7 @@ void fragment() {
 	at.y += sin(clock * 2.3) * sway * 0.7 * up;
 	vec4 c = texture(TEXTURE, at);
 	c.a = seen(TEXTURE, at);
+	if (stunned) c.rgb = mix(vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), c.rgb, 0.2) * 0.85;
 	if (white) c.rgb = vec3(1.0);
 	if (shell && c.a < 0.99) {
 		float near = 0.0;

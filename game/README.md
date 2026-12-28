@@ -1,6 +1,6 @@
 # Nervewreck
 
-One full deck of the ship: the map, four crew, the Captain, four threat levels, relics, welds, rare cards, records and unlocks. The same Godot 4.8 project makes the iPhone app and the web page.
+A whole run: three decks of the ship, each with its own boss, four crew, a Trader, corridor hazards, nests, four threat levels, relics, upgrades, welds, rare cards, records, unlocks, and one thing carried over from run to run. The same Godot 4.8 project makes the iPhone app and the web page.
 
 Open this folder in Godot and press Play. To build:
 
@@ -21,12 +21,13 @@ Run the iPhone version from Xcode, not from the phone's home screen, when testin
 
 ## What is where
 
-- `rules/`: the game itself, with no drawing or sound. `data.gd` has every number and name. `rules.gd` reads a run and moves it from room to room. `turn.gd` plays a card or ends a turn. `words.gd` puts sentences together from the numbers.
+- `rules/`: the game itself, with no drawing or sound. `data.gd` has every number and name. `rules.gd` reads a run and moves it from room to room. `turn.gd` plays a card or ends a turn. `shop.gd` is the Trader. `words.gd` puts sentences together from the numbers.
 - `fight/`: `fight.gd` shows a fight and takes input, and `playback.gd` plays the steps the rules return. The rest are the pieces of that screen.
 - `screens/`: the map, the panels and what they say, the notices, and the look: colours, lettering and boxes.
 - `main.gd`: which screen a run is on, records, unlocks and saving.
 - `sounds.gd`: sound and vibration. `tools/make_sounds.gd` makes the sound files from code.
 - `store.gd`: the one-off purchase. Nothing is locked yet.
+- `tools/bots.gd`: simple players that play whole runs, to check the balance.
 - `web/`: the page around the web version.
 - `addons/godot-iap`: version 4.7.3 of [godot-iap](https://github.com/hyodotdev/openiap/tree/main/libraries/godot-iap), MIT licence, unmodified.
 
@@ -34,7 +35,7 @@ The screens have three shapes, chosen by `Look.shape()`: a phone, an opened fold
 
 A piece of the screen that extends `Part` draws itself again only when something it shows has changed. That is most of what keeps the game light on a phone.
 
-To change a number, change it in `rules/data.gd`. A new card, relic or rest also needs a picture, `art/card-<id>.png`.
+To change a number, change it in `rules/data.gd`. A new card, relic, upgrade or rest also needs a picture, `art/card-<id>.png`. A new threat needs `art/<id>.png` and `sounds/<id>.wav`, and a boss also needs `art/<id>2.png` for its second form.
 
 The look is an ink comic. Every picture is drawn in code: `python3 art-source/make.py`, from the top of the repository, writes them all into `art/`. Threats are in `threats.py`, crew in `crew.py`, cards and symbols in `cards.py`, and rooms and decks in `scenes.py`. `fight/page.gd` cuts a fight into slanted panels, and gives each kind of room its setting, paper and colours. Lettering is Bangers for names and numbers, and Barlow Condensed for sentences, both under the SIL Open Font Licence in `fonts/`.
 
@@ -42,6 +43,12 @@ The look is an ink comic. Every picture is drawn in code: `python3 art-source/ma
 
     godot --headless --path game -s tests/rules.gd
 
-This includes 400 whole recorded runs from the first web version, which have to go exactly the same way. A deliberate change to the rules or numbers will fail them. Add `-- record` to write new checksums, and say so in the commit.
+This includes 400 whole recorded runs (`tests/runs.txt`), which have to go exactly the same way. A deliberate change to the rules or numbers will fail them. Add `-- record` to write new checksums, and say so in the commit. The rules no longer match the first web version (`prototypes/ship-deck`), which stays as it was.
+
+After changing numbers, see how whole runs go: threat level, hot or cold style, first run, how many.
+
+    godot --headless --path game -s tools/bots.gd -- 1 hot 0 20
+
+The aim is about 45, 30, 12 and 3% wins on the four levels, half of the runs with something carried over, and 100 to 110 turns in a won run, which should be about 40 minutes for a person.
 
 The app ID, product ID, price and icon are placeholders.

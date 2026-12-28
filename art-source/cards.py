@@ -120,7 +120,8 @@ MARKS=dict(
  shell=lambda: path('M0 -11L10 -7Q10 6 0 11Q-10 6 -10 -7Z','#2a6a8a'),
  choke=lambda: path(curve([(0,-11,1),(7,1),(6,8),(0,11),(-6,8),(-7,1)]),'#1f86c4')+path('M-10 9L10 -9','none',stroke='#fffaf0',stroke_width=5)+path('M-10 9L10 -9','none',stroke=K,stroke_width=2.6),
  heal=lambda: path('M-3.6 -10H3.6V-3.6H10V3.6H3.6V10H-3.6V3.6H-10V-3.6H-3.6Z','#1f9a62'),
- grow=lambda: path('M0 -11L10 0H4V10H-4V0H-10Z','#8a2a9a'))
+ grow=lambda: path('M0 -11L10 0H4V10H-4V0H-10Z','#8a2a9a'),
+ egg=lambda: path('M0 -11Q9 -4 9 3Q8 11 0 11Q-8 11 -9 3Q-9 -4 0 -11Z','#d98200')+path('M-7 1L-3 -2L0 3L4 -2L7 1','none',stroke=K,stroke_width=2.2))
 # what is in a room, drawn in 26 by 26 for the map
 def rib(): return path('M-9 11V-3Q-9 -11 0 -11Q9 -11 9 -3V11','none',stroke='#fffaf0',stroke_width=3.4)
 W='#fffaf0'

@@ -26,6 +26,8 @@ func _init(what: Dictionary) -> void:
 func _process(_delta: float) -> void:
 	if look.has("role"):
 		modulate = modulate.lerp(Color.WHITE if on else Color(0.5, 0.5, 0.5), 0.3)
+	elif look.get("sold"):
+		modulate = Color(0.45, 0.45, 0.45)
 	refresh([on, down, glare, Look.shine() if look.get("rare") else 0.0])
 
 
@@ -85,6 +87,8 @@ func _draw() -> void:
 		draw_texture_rect(Look.card_picture(look.from[0]), Rect2(middle - 46, 131, 40, 32), false)
 		draw_texture_rect(Look.card_picture(look.from[1]), Rect2(middle + 6, 131, 40, 32), false)
 		Look.text(self, Vector2(middle, 147), "+", 22, Look.INK, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
+	elif look.has("price"):
+		Look.text(self, Vector2(middle, 148), look.tag, 22, Look.CREW[look.crew][1], HORIZONTAL_ALIGNMENT_CENTER, 0, true)
 	else:
 		_lines(look.tag, 18, 147, 16, Look.CREW[look.crew][1])
 	if glare > 0:

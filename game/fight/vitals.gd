@@ -4,6 +4,7 @@ extends Part
 
 var bleed := Vector2.ZERO ## how far the panel runs on to the left and right
 var _now := 40
+var _max := 40
 var _solid := 40.0
 var _striped := 40.0
 var _solid_to := 40.0
@@ -21,16 +22,18 @@ func show_state(s: Dictionary, view: Dictionary, looking: bool, cast: Dictionary
 	var safe: int = maxi(0, view.health - loss)
 	queue_redraw()
 	_now = s.health
+	_max = s.max
 	_striped_to = maxi(view.health, s.health) if looking else s.health
 	_solid_to = mini(safe, s.health) if looking else s.health
-	_dying = cast.get("dead", false)
+	var last: bool = cast.get("last", false)
+	_dying = cast.get("dead", false) or last
 	_notes.clear()
 	if healed: _notes.append("+%d now" % healed)
-	if _dying: _notes.append("Kills you")
+	if _dying: _notes.append("Leaves 1" if last else "Kills you")
 	elif loss: _notes.append("−%d next" % loss)
 	if not healed and s.block: _notes.append("Block %d" % s.block)
 	# Keep the word off the stripes.
-	_word = "left" if safe >= Data.RULES.health * 0.35 else "right" if s.health <= Data.RULES.health * 0.64 else "none"
+	_word = "left" if safe >= _max * 0.35 else "right" if s.health <= _max * 0.64 else "none"
 
 
 func hurt() -> void:
@@ -45,7 +48,7 @@ func _process(delta: float) -> void:
 
 
 func _pulsing() -> bool:
-	return (_dying or _now <= Data.RULES.health * 0.3) and not Look.still and Look.blink(800, 400)
+	return (_dying or _now <= _max * 0.3) and not Look.still and Look.blink(800, 400)
 
 
 func _draw() -> void:
@@ -58,7 +61,7 @@ func _draw() -> void:
 
 	var bar := Rect2(104, y - 17, size.x - 200, 34)
 	draw_rect(bar, Look.RAISE)
-	var wide: float = bar.size.x / Data.RULES.health
+	var wide: float = bar.size.x / _max
 	draw_rect(Rect2(bar.position, Vector2(_striped * wide, bar.size.y)), Look.TEAL)
 	var end := bar.position.x + _striped * wide
 	for x in range(-24, int(_striped * wide), 13): # slanted stripes, kept inside the bar
@@ -73,7 +76,7 @@ func _draw() -> void:
 
 	var tall := 34.0 if _notes.size() == 1 else 19.0
 	for i in _notes.size():
-		var kills := _notes[i] == "Kills you"
+		var kills := _notes[i] in ["Kills you", "Leaves 1"]
 		var note := Rect2(bar.end.x + 8, y + (i - _notes.size() / 2.0) * (tall if i == 0 else tall + 1), 80, tall - 1)
 		Look.draw_shape(self, Look.cut(note), Look.GOLD if kills else Look.RAISE)
 		Look.text(self, note.get_center(), _notes[i], 21 if _notes.size() == 1 else 17, Look.INK if kills else Look.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0, true)

@@ -1,17 +1,16 @@
 extends SceneTree
 ## Rule checks: godot --headless --path game -s tests/rules.gd
-## They include 400 whole runs that have to go exactly as they did in the first web
-## version. original.js says how those were recorded. After a change to the rules that is
-## meant, add -- record to write new ones.
+## They include 400 whole runs that have to go exactly as they did when they were recorded.
+## After a change to the rules that is meant, add -- record to record them again.
 
 const CREW := ["Marine", "Medic", "Engineer"]
-const RECORDED := "res://tests/original.txt"
+const RECORDED := "res://tests/runs.txt"
 var failed := 0
 
 
 func _init() -> void:
 	_check_rules()
-	_check_original()
+	_check_runs()
 	print("All rule checks passed." if failed == 0 else "%d checks failed." % failed)
 	quit(1 if failed else 0)
 
@@ -24,7 +23,7 @@ func same(got: Variant, want: Variant, what: String) -> void:
 
 
 func foe(id: String, over := {}) -> Dictionary:
-	var t := {"id": id, "hp": 100, "max": 100, "power": 1, "fright": 0, "step": 0, "shell": 0}
+	var t := {"id": id, "hp": 100, "max": 100, "power": 1, "fright": 0, "step": 0, "phase": 1, "heard": 0, "shell": 0, "charge": 0, "guard": 1.0, "stunned": false, "turned": false, "fled": false}
 	t.merge(over, true)
 	return t
 
@@ -52,17 +51,120 @@ func _check_rules() -> void:
 	same(Rules.forecast(fight({"panic": 95, "threats": [foe("stalker")]}, [])).damage, 20, "the Stalker uses your multiplier")
 	s = last(Rules.end_turn(fight({"panic": 92, "threats": [foe("stalker")]}, [])))
 	same([s.oxygen, s.called], [4, true], "close call")
+	_check_tension()
+	_check_run()
 	for u: Dictionary in Data.UNLOCKS:
 		same((Data.CARDS if Data.CARDS.has(u.id) else Data.RELICS)[u.id].extra, true, u.id + " is locked at first")
 	# Every card, relic, rest, threat and attack mark has its picture.
-	for id: String in Data.CARDS.keys() + Data.RELICS.keys() + Data.RESTS.keys():
+	for id: String in Data.CARDS.keys() + Data.RELICS.keys() + Data.RESTS.keys() + Data.UPGRADES.keys() + ["bandage"]:
 		same(ResourceLoader.exists("res://art/card-%s.png" % id.trim_suffix("+")), true, "picture of " + id)
 	for id: String in Data.THREATS:
 		same(ResourceLoader.exists("res://art/%s.png" % id), true, "picture of " + id)
 		same(ResourceLoader.exists("res://sounds/%s.wav" % id), true, "sound of " + id)
 
 
-func _check_original() -> void:
+func _check_tension() -> void:
+	# Damage in time stops a charging attack. Too little and it lands.
+	var pounce := foe("crawler", {"step": 2, "charge": 18})
+	var s := last(Rules.play(fight({"panic": 60, "threats": [pounce]}, ["burst"]), 0))
+	same([s.threats[0].charge, s.threats[0].stunned, Rules.forecast(s).damage, s.pot], [0, true, 0, {"break": 1}], "an attack broken")
+	s = last(Rules.end_turn(s))
+	same([s.threats[0].stunned, s.threats[0].step, s.health], [false, 3, 40], "the stunned threat loses its turn")
+	s = last(Rules.play(fight({"panic": 0, "threats": [pounce.duplicate()]}, ["burst"]), 0))
+	same([s.threats[0].charge, Rules.forecast(s).damage], [12, 14], "an attack not broken")
+	# Last breath: once a run, one turn, and only a win gets you out.
+	var steps := Rules.end_turn(fight({"health": 3, "threats": [foe("crawler")]}, []))
+	s = last(steps)
+	same(steps.map(func(x: Dictionary) -> String: return x.kind), ["hurt", "last"], "last breath")
+	same([s.health, s.status, s.oxygen, Rules.forecast(s).dead], [1, "play", 5, true], "one turn left")
+	same(last(Rules.end_turn(s)).status, "lost", "the last breath runs out")
+	s.merge({"panic": 0, "hand": ["burst"], "threats": [foe("crawler", {"hp": 1})], "target": 0}, true)
+	s = last(Rules.play(s, 0))
+	same([s.status, s.last, s.health], ["cleared", false, 7], "back from the edge")
+	# The Runner leaves after three turns, or leaves better prizes.
+	s = fight({"threats": [foe("runner", {"hp": 26})]}, [])
+	for _i in 3:
+		s = last(Rules.end_turn(s))
+	same([s.status, s.caught, s.threats[0].fled, s.health], ["cleared", false, true, 40], "the Runner escapes")
+	s = last(Rules.play(fight({"panic": 0, "threats": [foe("runner", {"hp": 1})]}, ["burst"]), 0))
+	same([s.caught, Rules.can_push(s), Rules.offers(s).map(func(o: Dictionary) -> String: return o.kind)], [true, false, ["card", "card", "relic", "patch"]], "the Runner caught")
+	# Rooms with a rule of their own.
+	var at := func(type: String, over: Dictionary, hand: Array) -> Dictionary:
+		var x := fight(over, hand)
+		x.map = [[{"type": type, "to": [0]}.merged(over.get("room", {}))]]
+		x.at = [0, 0]
+		return x
+	s = last(Rules.end_turn(at.call("fight", {"room": {"hazard": "steam"}, "panic": 50, "threats": [foe("egg")]}, [])))
+	same(s.panic, 58, "steam")
+	s = last(Rules.end_turn(at.call("fight", {"room": {"hazard": "cold"}, "panic": 50, "threats": [foe("egg")]}, [])))
+	same(s.panic, 38, "cold")
+	s = last(Rules.play(at.call("fight", {"room": {"hazard": "thin"}, "oxygen": 2, "threats": [foe("egg", {"hp": 1}), foe("egg")]}, ["burst"]), 0))
+	same([s.oxygen, last(Rules.end_turn(s)).oxygen], [3, 2], "thin air")
+	s = last(Rules.play(at.call("fight", {"room": {"hazard": "fuel"}, "panic": 60, "threats": [foe("stalker"), foe("egg")]}, ["shotgun"]), 0))
+	same([s.threats[0].hp, s.threats[1].hp], [67, 94], "fuel")
+	s = last(Rules.end_turn(at.call("fight", {"room": {"hazard": "breach"}, "turn": 4, "threats": [foe("egg")]}, [])))
+	same(s.health, 36, "a hull breach")
+	s = at.call("nest", {"threats": [foe("egg"), foe("egg", {"hp": 0})]}, [])
+	for _i in 2:
+		s = last(Rules.end_turn(s))
+	same(s.threats.map(func(t: Dictionary) -> String: return t.id), ["hatchling", "egg"], "an egg hatches")
+	# Bosses: a rule each, and a second form at half health.
+	s = last(Rules.end_turn(at.call("bridge", {"room": {"threats": ["matron"]}, "threats": [foe("matron", {"step": 1})]}, [])))
+	same(s.threats.map(func(t: Dictionary) -> String: return t.id), ["matron", "egg"], "the Matron lays")
+	s = last(Rules.play(at.call("bridge", {"room": {"threats": ["choir"]}, "panic": 0, "threats": [foe("choir", {"hp": 53})]}, ["burst", "brace"]), 1))
+	same([s.threats[0].heard, Rules.move(s.threats[0]).damage], [1, 7], "the Choir listens")
+	s = last(Rules.play(s, 0))
+	same([s.threats.size(), s.threats[0].phase, s.kills, Rules.forecast(s).damage], [3, 2, 0, 0], "the Choir splits")
+	same(Rules.move(last(Rules.end_turn(s)).threats[0]).name, "Discord", "its second form starts from the top")
+	s = last(Rules.end_turn(at.call("bridge", {"room": {"threats": ["captain"]}, "threats": [foe("captain")], "turn": 1}, [])))
+	same([s.barred, Rules.cost(s, "sedate"), Rules.cost(s, "burst")], ["Medic", 2, 1], "the Captain's orders")
+	# What carries over into the next run.
+	s = Rules.new_run(1, CREW, 1, [], "vest")
+	same([s.upgrades, s.max, s.health], [["vest"], 50, 50], "carried over")
+	s.relics = ["ice", "tags", "skin"]
+	same(Rules.keepsakes(s), ["skin", "tags", "ice"], "something else next time")
+	same(Rules.keepsakes(Rules.new_run(1, CREW)).size(), 3, "always three")
+	# One more door keeps your panic, once a room.
+	s = fight({"panic": 77, "status": "cleared"}, [])
+	var behind := Rules.beyond(s)
+	s = Rules.push(s)
+	same([s.status, s.panic, s.threats.size(), s.threats[0].id], ["play", 77, 1, behind], "one more door")
+	s.status = "cleared"
+	same([Rules.can_push(s), Rules.offers(s)[0].id.ends_with("+")], [false, true], "behind the door")
+
+
+func _check_run() -> void:
+	# Scrap: a fight pays, boldness pays more, and savings pay up to 3.
+	var s := last(Rules.play(fight({"panic": 95, "scrap": 40, "threats": [foe("crawler", {"hp": 5})]}, ["butt"]), 0))
+	same([s.pot, s.scrap], [{"fight": Data.SCRAP.fight, "savings": 3}, 43 + Data.SCRAP.fight], "pay")
+	s = last(Rules.play(fight({"panic": 80, "threats": [foe("crawler", {"hp": 5})]}, ["shotgun"]), 0))
+	same(s.pot, {"overkill": 1, "fight": Data.SCRAP.fight}, "overkill pays")
+	# The Trader.
+	s = fight({"status": "map"}, [])
+	while not s.shop:
+		s = Rules.take(Rules.enter(s, Rules.exits(s)[0][1]), {}) if Rules.exits(s)[0][0] != 3 else Rules.enter(s, 0)
+	same(s.shop.items.map(func(o: Dictionary) -> String: return o.kind), ["card", "card", "weld", "relic", "upgrade", "heal", "remove"], "on the shelves")
+	s.merge({"scrap": 10, "health": 10}, true)
+	var relic := Shop.buy(s, 3)
+	same([relic.scrap, relic.next, relic.relics.size(), relic.shop.items[3].sold], [0, s.base + (Data.PRICES.relic - 10) * Data.PRICES.nerve, 1, true], "paying with nerve")
+	same(Shop.refusal(relic, relic.shop.items[3]), "Sold", "sold once")
+	same([Shop.buy(s, 5).health, Shop.buy(s, 5).scrap], [10 + Data.PRICES.bandage, 10 - Data.PRICES.heal], "bandages")
+	same(Shop.buy(s, 6, "flare").cards.has("flare"), false, "a card lost")
+	var again := Shop.reroll(s)
+	same([again.scrap, Shop.reroll_price(again), again.shop.items.slice(4) == s.shop.items.slice(4)], [8, 3, true], "a reroll")
+	same(Shop.price(s.merged({"upgrades": ["deal"]}, true), s.shop.items[3]), ceili(Data.PRICES.relic * 0.75), "Old Friends")
+	# Three decks. The lift heals and forgets what a rest changed on the last one.
+	s = Rules.new_run(5, CREW)
+	s.merge({"at": [8, 0], "status": "cleared", "health": 20, "base": 65, "rush": 1}, true)
+	s = Rules.take(s, {})
+	same([s.floor, s.at, s.path, s.base, s.rush, s.health, s.status], [2, [], [], 40, 0, 32, "map"], "the lift")
+	same(s.map[8][0].threats, ["choir"], "the second boss")
+	for floor in [1, 3]:
+		s = fight({"floor": floor, "at": [8, 0], "threats": [foe("captain", {"hp": 1})]}, ["burst"])
+		same(last(Rules.play(s, 0)).status, "won" if floor == 3 else "cleared", "deck %d ends" % floor)
+
+
+func _check_runs() -> void:
 	var goals: Array = Data.UNLOCKS.map(func(u: Dictionary) -> String: return u.id)
 	var luck := [9]
 	var rand := func(k: int) -> int:
@@ -77,7 +179,7 @@ func _check_original() -> void:
 		var s := Rules.new_run(i * 7919, crew, 1 + (i >> 2) % 4, goals if i % 3 else [])
 		var log_ := PackedStringArray([_flat(s.map)])
 		while not s.status in ["won", "lost"]:
-			if i % 2:
+			if i % 2 and s.turns < 250:
 				s.health = 400 # lets half of them get far
 			var before := s
 			var held := s.duplicate(true)
@@ -99,6 +201,20 @@ func _check_original() -> void:
 					log_.append("|".join([f.damage, f.panic, f.dead, f.clears, ",".join(f.breaks), f.close]))
 					log_.append_array(steps.map(_step))
 					s = steps[-1].state
+				"shop":
+					var shelf: Array = range(s.shop.items.size()).filter(func(k: int) -> bool: return not Shop.refusal(s, s.shop.items[k]))
+					var n: int = rand.call(shelf.size() + 2)
+					log_.append(_flat(s.shop))
+					if n < shelf.size():
+						s = Shop.buy(s, shelf[n], s.cards[rand.call(s.cards.size())])
+					elif n == shelf.size() and Shop.can_reroll(s):
+						s = Shop.reroll(s)
+					else:
+						s = Rules.take(s, {})
+					log_.append(_key(s))
+				"cleared" when Rules.can_push(s) and rand.call(3) == 0:
+					s = Rules.push(s)
+					log_.append(_key(s))
 				_:
 					var list := Rules.offers(s)
 					log_.append(_flat(list))
@@ -134,10 +250,11 @@ func _flat(v: Variant) -> String:
 func _key(s: Dictionary) -> String:
 	var parts := [s.status, s.seed, s.health, s.block, s.oxygen, s.panic, s.edge, s.target, s.debt, s.bonus, s.base, s.rush, s.next,
 		s.turn, s.turns, s.fights, s.chain, s.felled, s.called, s.teamed, s.winded, ",".join(s.acted),
-		",".join(s.threats.map(func(t: Dictionary) -> String: return "%s:%d:%d:%d" % [t.id, t.hp, t.step, t.shell]))]
-	for k: String in ["crew", "hand", "deck", "discard", "played", "spent", "devices", "cards", "relics", "path"]:
+		",".join(s.threats.map(func(t: Dictionary) -> String: return "%s:%d:%d:%d:%d:%d:%d:%s:%s" % [t.id, t.hp, t.step, t.shell, t.charge, t.phase, t.heard, t.stunned, t.fled])),
+		s.floor, s.max, s.scrap, s.pushed, s.caught, s.saved, s.last, s.barred]
+	for k: String in ["crew", "hand", "deck", "discard", "played", "spent", "devices", "cards", "relics", "upgrades", "path"]:
 		parts.append(",".join(s[k]))
 	parts.append(",".join(s.stats.breaks))
-	for k: String in ["best", "bestName", "peak", "turnsHigh", "turnsLow", "multi", "team", "chain", "close"]:
+	for k: String in ["best", "bestName", "peak", "turnsHigh", "turnsLow", "multi", "team", "chain", "close", "broken"]:
 		parts.append(s.stats[k] if s.stats[k] else 0)
 	return "|".join(parts)

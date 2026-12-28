@@ -24,9 +24,11 @@ const COLOURS := {
 
 ## The setting for the room a run is in.
 static func setting(s: Dictionary) -> String:
+	if not s.at: # still outside
+		return "corridor"
 	var type: String = Rules.room(s).type
 	if type == "bridge":
-		return ["cargo", "quarters", "command"][s.get("floor", 3) - 1]
+		return ["cargo", "quarters", "command"][s.floor - 1]
 	return "nest" if type == "nest" else "corridor"
 
 
