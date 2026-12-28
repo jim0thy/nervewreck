@@ -232,7 +232,7 @@ const Engine = (() => {
     });
     s.deck = shuffle(s, s.cards.slice());
     s.hand = []; s.discard = []; s.played = []; s.spent = []; s.devices = has(s, 'battery') ? ['drone'] : [];
-    s.turn = 0; s.target = 0; s.debt = 0; s.bonus = s.rush;
+    s.turn = 0; s.target = 0; s.debt = 0; s.bonus = s.rush; s.called = false;
     s.panic = clampStart(s.next ?? s.base); s.next = null;
     s.edge = humans(s).includes(s.edge) ? s.edge : humans(s)[0];
     s.status = 'play';
@@ -330,7 +330,7 @@ const Engine = (() => {
   function recorder(s) {
     const steps = [];
     s.played ||= []; // runs saved before this pile existed
-    return [steps, (text, kind, by) => steps.push({ text, kind, state: copy(s), by })];
+    return [steps, (text, kind, by, hit) => steps.push({ text, kind, state: copy(s), by, hit })];
   }
 
   const canPlay = (s, i) => s.status === 'play' && !!s.hand[i] && CARDS[s.hand[i]].cost <= s.oxygen;
@@ -386,14 +386,19 @@ const Engine = (() => {
     if (c.heal) s.health = Math.min(RULES.health, s.health + c.heal);
     if (c.fire && s.status === 'play') runDevices(s);
     if (c.draw) draw(s, c.draw);
-    log(said, c.damage ? 'hit' : 'card');
+    // The parts of the hit, so the page can count it up.
+    log(said, c.damage ? 'hit' : 'card', undefined, c.damage ? { base: c.damage, times: w.damage / c.damage, damage: w.damage } : undefined);
     return steps;
   }
+
+  // Once a fight, ending a turn at 90 or more and getting through it unbroken gives one extra oxygen.
+  const closeCall = s => s.panic >= 90 && !s.called;
 
   function endTurn(prev) {
     const s = copy(prev), [steps, log] = recorder(s);
     if (s.status !== 'play') return steps;
     if (s.panic >= 90) s.stats.turnsHigh++;
+    const close = closeCall(s), broken = s.stats.breaks.length;
     if (s.panic < RULES.calm) { s.stats.turnsLow++; if (has(s, 'quiet')) s.bonus = 1; }
     s.discard.push(...s.hand, ...s.played); s.hand = []; s.played = [];
     if (s.devices.length) {
@@ -420,6 +425,7 @@ const Engine = (() => {
         if (s.status !== 'play') return steps;
       }
     }
+    if (close && s.stats.breaks.length === broken) { s.called = true; s.bonus++; log('Close call. One extra oxygen.', 'close'); }
     startTurn(s);
     log('Your turn.', 'turn');
     return steps;
@@ -432,7 +438,7 @@ const Engine = (() => {
     const end = steps[steps.length - 1].state, over = end.status === 'cleared' || end.status === 'won';
     return {
       damage: over ? 0 : s.health - end.health, panic: end.panic, dead: end.health <= 0, clears: over,
-      breaks: end.stats.breaks.slice(s.stats.breaks.length),
+      breaks: end.stats.breaks.slice(s.stats.breaks.length), close: steps.some(x => x.kind === 'close'),
     };
   }
 

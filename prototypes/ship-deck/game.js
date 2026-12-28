@@ -8,7 +8,8 @@
   let chosen = -1, playtime = 0, level = 1, lastTouch = 0;
   let drawnFight = null, lastBeat = 0, flat = false, warnTimer = 0;
 
-  const saved = () => ({ state, runs, muted, playtime, level });
+  let real = null; // the true state while a hit is still counting up on screen
+  const saved = () => ({ state: real || state, runs, muted, playtime, level });
   function save() { try { localStorage.setItem(KEY, JSON.stringify(saved())); } catch {} }
   const last = steps => steps[steps.length - 1].state;
   const signed = n => (n > 0 ? '+' + n : '−' + -n);
@@ -89,7 +90,7 @@
     $('healthbar').className = safe < RULES.health * .35 ? 'right' : ''; // keep the word off the stripes
     $('next').innerHTML = [healed ? `+${healed} now` : '', cast && cast.dead ? '<b>Kills you</b>' : loss ? `−${loss} next` : '', !healed && s.block ? `Block ${s.block}` : ''].filter(Boolean).map(t => `<span>${t}</span>`).join('');
     $('vitals').className = cast && cast.dead ? 'dying' : s.health <= RULES.health * .3 ? 'low' : '';
-    $('oxygen').innerHTML = Array.from({ length: RULES.oxygen }, (_, i) => `<i class="${i < s.oxygen ? 'full' : ''}"></i>`).join('') + ` ${s.oxygen} oxygen`;
+    $('oxygen').innerHTML = Array.from({ length: Math.max(RULES.oxygen, s.oxygen) }, (_, i) => `<i class="${i < s.oxygen ? 'full' : ''}"></i>`).join('') + ` ${s.oxygen} oxygen`;
     $('red').style.opacity = [0, 0, .12, .5, 0, .95][mood];
     if (!still) $('tunnel').style.transform = `scale(${1.25 - s.panic * 0.0042})`;
     for (const el of $('threats').children) {
@@ -124,7 +125,7 @@
     sub.className = bad && !busy ? 'bad' : '';
     if (busy) { top.textContent = said; sub.textContent = ''; }
     else if (picked >= 0) { top.textContent = `${CARDS[s.hand[picked]].name}: ${effect(picked).long}`; sub.textContent = next; }
-    else { top.textContent = next; sub.textContent = bad ? '' : `If panic reaches ${top100}, the ${s.edge} breaks.`; }
+    else { top.textContent = next; sub.textContent = bad ? '' : next.startsWith('Threats') && Engine.forecast(view).close ? 'End the turn here for a close call: +1 oxygen.' : `If panic reaches ${top100}, the ${s.edge} breaks.`; }
     for (const el of $('hand').children) el.classList.toggle('sel', +el.dataset.c === picked);
   }
   function render() { buildThreats(); drawHand(); drawView(); }
@@ -139,29 +140,122 @@
     $('flash').style.background = colour;
     $('flash').animate([{ opacity: still ? level / 3 : level }, { opacity: 0 }], { duration: 260 });
   }
-  function pop(el, text, size) {
+  function pop(el, text, size, cls = '') {
     const p = document.createElement('span');
-    p.className = 'pop'; p.textContent = text; p.style.fontSize = size + 'px';
+    p.className = 'pop ' + cls; p.textContent = text; p.style.fontSize = size + 'px';
     el.append(p);
     p.animate([{ transform: 'scale(1.7)', opacity: 1 }, { transform: 'scale(1)', opacity: 1, offset: .2 }, { transform: 'translateY(-46px)', opacity: 0 }], { duration: 950 }).onfinish = () => p.remove();
+  }
+  function banner(title, text) {
+    $('banner').innerHTML = `<b>${title}</b><span>${text}</span>`;
+    $('banner').animate([{ opacity: 1, transform: 'scaleY(0)' }, { opacity: 1, transform: 'scaleY(1)', offset: .1 }, { opacity: 1, transform: 'scaleY(1)', offset: .85 }, { opacity: 0, transform: 'scaleY(1)' }], { duration: 1500 });
+  }
+  // The multiplier has stepped up: the meter bursts and the cards jump. Returns whether it did.
+  function surge(from) {
+    const n = +document.body.dataset.m;
+    if (n <= from) return false;
+    Sound.play('surge', n);
+    if (still) return true;
+    $('mult').animate([{ scale: '1' }, { scale: '1.7', rotate: '-7deg', offset: .25 }, { scale: '1' }], { duration: 480, easing: 'steps(12)' });
+    $('gauge').animate([{ filter: 'brightness(2.6)' }, { filter: 'brightness(1)' }], { duration: 420, easing: 'steps(6)' });
+    const box = $('mult').getBoundingClientRect(), colour = getComputedStyle(document.body).getPropertyValue('--mood');
+    for (let i = 0; i < 8 + n * 4; i++) {
+      const bit = document.createElement('i'), a = Math.random() * 2 * Math.PI, far = 50 + Math.random() * 40 * n;
+      bit.className = 'spark'; bit.style.cssText = `left:${box.left + box.width / 2}px;top:${box.top + box.height / 2}px;background:${i % 3 ? colour : '#fff'}`;
+      document.body.append(bit);
+      bit.animate([{ transform: 'none' }, { transform: `translate(${Math.cos(a) * far}px,${Math.sin(a) * far}px) scale(.3)` }], { duration: 350 + Math.random() * 350, easing: 'ease-out' }).onfinish = () => bit.remove();
+    }
+    [...$('hand').children].forEach((el, i) => el.querySelector('.big').animate([{ scale: '1' }, { scale: '1.7', offset: .3 }, { scale: '1' }], { duration: 340, delay: i * 45 }));
+    heat = Math.max(heat, 1);
+    return true;
+  }
+  // A dead creature flies apart in blocks of its own pixels.
+  function shatter(el, id) {
+    Sound.play('die'); Sound.play('shatter');
+    const fig = el.querySelector('.fig'), pic = pictures.find(p => p.src.endsWith(`${id}-${document.body.dataset.m === '5' ? 'alarm' : 'cold'}.png`));
+    if (still || !pic.naturalWidth) return;
+    const w = pic.naturalWidth / 4, h = pic.naturalHeight, size = 6, wide = w * 2, tall = Math.round(h * 1.5);
+    const c = document.createElement('canvas'), at = c.getContext('2d'), bits = [];
+    c.width = wide; c.height = tall; c.className = 'shatter';
+    for (let y = 0; y < h; y += size) for (let x = 0; x < w; x += size) {
+      const dx = (x - w / 2) / w, dy = (y - h * .5) / h;
+      bits.push([x, y, dx * 170 + (Math.random() - .5) * 90, dy * 90 - 60 - Math.random() * 90]);
+    }
+    fig.append(c);
+    const t0 = performance.now();
+    (function draw(now) {
+      const t = Math.max(0, now - t0) / 1000;
+      if (t > .9) return c.remove();
+      at.clearRect(0, 0, wide, tall);
+      const keep = Math.max(1, Math.ceil(size * (1 - t / .9)));
+      for (const [x, y, vx, vy] of bits) at.drawImage(pic, x, y, keep, keep, Math.round(w / 2 + x + vx * t), Math.round(tall - h + y + vy * t + 260 * t * t), keep, keep);
+      requestAnimationFrame(draw);
+    })(t0);
+  }
+  // Waits, unless the player taps to hurry things along.
+  async function hold(ms) { for (const end = performance.now() + ms; performance.now() < end && !hurry;) await pause(16); }
+  // A card's hit before it lands: panic moves, the base number appears, the multiplier slams into it, and it counts up.
+  async function strike(step, before) {
+    const now = step.state, { base, times, damage } = step.hit, mood = +document.body.dataset.m;
+    real = now;
+    said = step.text.split(' hits for')[0]; // the number is still a surprise
+    state = { ...now, threats: before.threats, target: before.target, health: before.health, block: before.block, status: 'play' };
+    render();
+    if (surge(mood)) await hold(200);
+    const struck = [...$('threats').children].filter((_, i) => now.threats[i].hp < before.threats[i].hp);
+    if (times > 1 && struck.length && !hurry) {
+      const counts = struck.map(el => { const c = document.createElement('span'); c.className = 'count'; c.textContent = base; c.style.fontSize = '56px'; el.append(c); return c; });
+      Sound.play('tick', 0);
+      await hold(110);
+      if (!still && !hurry) {
+        const a = $('mult').getBoundingClientRect();
+        for (const c of counts) {
+          const b = c.getBoundingClientRect(), fly = document.createElement('span');
+          fly.className = 'fly'; fly.textContent = '×' + times; fly.style.cssText = `left:${a.left + a.width / 2}px;top:${a.top + a.height / 2}px`;
+          document.body.append(fly);
+          fly.animate([{ transform: 'translate(-50%,-50%) scale(1)' }, { transform: `translate(calc(-50% + ${b.left + b.width / 2 - a.left - a.width / 2}px),calc(-50% + ${b.top + b.height / 2 - a.top - a.height / 2}px)) scale(1.5)` }], { duration: 140, easing: 'ease-in', fill: 'forwards' });
+          setTimeout(() => fly.remove(), 150);
+        }
+        await hold(140);
+      }
+      Sound.play('slam', times); jolt(.05 * times);
+      const time = 130 + 50 * times, t0 = performance.now(), peak = 56 + Math.min(48, damage * .6);
+      for (let k = 0, heard = 0; k < 1 && !hurry;) {
+        await new Promise(requestAnimationFrame);
+        k = Math.min(1, (performance.now() - t0) / time);
+        for (const c of counts) { c.textContent = Math.round(base + (damage - base) * k); c.style.fontSize = 56 + (peak - 56) * k + 'px'; c.dataset.hot = times >= 5 && k > .5 ? 5 : k > .3 ? 3 : 1; }
+        if (k * 10 >= heard) { Sound.play('tick', k); heard += 1.6; }
+      }
+      await hold(80);
+      for (const c of counts) c.remove();
+    }
+    // Everything stops for a moment on a killing blow, and for longer on the last one.
+    const dead = struck.filter(el => now.threats[+el.dataset.t].hp <= 0);
+    if (dead.length && !still) {
+      for (const el of dead) el.classList.add('struck');
+      await pause(now.status === 'play' ? 90 : 190);
+    }
+    real = null; state = before;
   }
   function show(step, before) {
     const now = step.state, bodies = [...$('threats').children];
     let hit = 0;
     now.threats.forEach((t, i) => {
-      const lost = before.threats[i] ? before.threats[i].hp - t.hp : 0;
+      const had = before.threats[i] ? before.threats[i].hp : 0, lost = had - t.hp;
       if (lost <= 0 || !bodies[i]) return;
-      hit = Math.max(hit, lost);
-      pop(bodies[i], lost, 30 + Math.min(44, lost));
-      if (!still) bodies[i].children[3].animate([{ translate: '0' }, { translate: '7px -9px' }, { translate: '-5px 0' }, { translate: '0' }], { duration: 260 });
-      if (t.hp <= 0) Sound.play('die');
+      const full = step.hit ? Math.max(step.hit.damage, lost) : lost;
+      hit = Math.max(hit, full);
+      pop(bodies[i], full, 40 + Math.min(64, full * .8), full >= 60 ? 'huge' : '');
+      if (t.hp <= 0) { shatter(bodies[i], t.id); if (full > lost) pop(bodies[i], `Overkill +${full - lost}`, 27, 'over'); }
+      else if (!still) bodies[i].children[3].animate([{ translate: '0' }, { translate: '7px -9px' }, { translate: '-5px 0' }, { translate: '0' }], { duration: 260 });
     });
-    if (hit) { const p = Math.min(1, hit / 50); Sound.play('shot', p); flash('#fff6dc', .25 + p * .6); jolt(p); }
+    if (hit) { const p = Math.min(1, hit / 70); Sound.play('shot', p); flash('#fff6dc', .2 + p * .35); jolt(p); }
     else if (step.kind === 'card') Sound.play(now.panic < before.panic ? 'calm' : now.block > before.block ? 'guard' : now.panic > before.panic ? 'fear' : 'calm');
     if (step.kind === 'device') {
       Sound.play('device');
       if (!still) for (const el of $('devices').children) el.animate([{ transform: 'scale(1.6)', background: '#fff' }, { transform: 'scale(1)' }], { duration: 450 });
     }
+    if (step.kind === 'close') { banner('Close call', '+1 oxygen'); Sound.play('close'); }
     if (step.by === undefined && step.kind !== 'turn') {
       // Show which relic just did something.
       const lit = !before.winded && now.winded ? 'wind' : now.relics.includes('exhale') && now.threats.some((t, i) => t.hp <= 0 && before.threats[i].hp > 0) ? 'exhale' : '';
@@ -172,7 +266,7 @@
       const b = bodies[step.by], hurt = before.health - now.health;
       Sound.play(before.threats[step.by].id);
       if (!still) b.children[3].animate([{ scale: '1' }, { scale: step.kind === 'hurt' ? '1.45' : '1.12', offset: .35 }, { scale: '1' }], { duration: 520, easing: 'ease-out' });
-      if (hurt > 0) { flash(getComputedStyle(document.documentElement).getPropertyValue('--red'), .7); jolt(Math.min(1, hurt / 20)); pop($('vitals'), '−' + hurt, 46); if (!still) $('vitals').animate([{ background: '#e4f6ee' }, { background: '#142029' }], { duration: 500, easing: 'steps(5)' }); }
+      if (hurt > 0) { flash(getComputedStyle(document.documentElement).getPropertyValue('--red'), .7); jolt(Math.min(1, hurt / 20)); pop($('vitals'), '−' + hurt, 46, 'lost'); if (!still) $('vitals').animate([{ background: '#e4f6ee' }, { background: '#142029' }], { duration: 500, easing: 'steps(5)' }); }
     }
   }
 
@@ -194,7 +288,7 @@
   let points = [], lastDraw = 0;
   function trace(now) {
     requestAnimationFrame(trace);
-    if (now - lastSwirl > 80 && !document.hidden) { lastSwirl = now; swirl(still ? 0 : now / 1000); }
+    if (now - lastSwirl > 80 && !document.hidden) { lastSwirl = now; swirl(still ? 0 : now / 1000); if (!still) burn(now / 1000); }
     if (now - lastDraw < 30) return;
     lastDraw = now;
     const c = $('trace'), w = Math.ceil(c.clientWidth / 2), h = Math.ceil(c.clientHeight / 2); // drawn at pixel-art size
@@ -231,12 +325,35 @@
     pool.putImageData(pic, 0, 0);
   }
 
+  // Fire behind the hand from x3 up: a row of flickering tongues, hottest at the root.
+  const FLAME = [0, '#570f10', '#8f1a14', '#cc2f1a', '#f2562b', '#ff8f52', '#ffde7a'].map(c => c && (0xff000000 | parseInt(c.slice(5), 16) << 16 | parseInt(c.slice(3, 5), 16) << 8 | parseInt(c.slice(1, 3), 16)));
+  const stove = $('fire').getContext('2d');
+  let heat = 0;
+  function burn(t) {
+    const c = $('fire'), w = Math.ceil(c.clientWidth / 4), h = Math.ceil(c.clientHeight / 4), mood = +document.body.dataset.m, cards = [...$('hand').children];
+    heat += ((state && state.status === 'play' && cards.length ? { 3: .55, 5: 1 }[mood] || 0 : 0) - heat) * .15;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    if (heat < .05 || !cards.length) { stove.clearRect(0, 0, w, h); return; }
+    const pic = stove.createImageData(w, h), out = new Uint32Array(pic.data.buffer);
+    for (const el of cards) {
+      const from = Math.ceil(el.offsetLeft / 4) + 1, to = Math.floor((el.offsetLeft + el.offsetWidth) / 4) - 1, top = 10;
+      for (let x = Math.max(0, from); x < Math.min(w, to); x++) {
+        const tall = heat * 10 * Math.max(.12, .5 + .3 * Math.sin(x * 1.1 + t * 6) + .3 * Math.sin(x * .53 - t * 9) + (Math.random() - .5) * .25);
+        for (let y = Math.max(0, Math.round(top - tall)); y < h; y++) out[y * w + x] = FLAME[Math.min(6, 2 + Math.floor((y - top + tall) / Math.max(2, tall) * 4))];
+      }
+    }
+    stove.putImageData(pic, 0, 0);
+  }
+
   async function run(steps) {
     if (!steps.length) return;
     picked = -1; busy = true; hurry = false;
     for (const [i, step] of steps.entries()) {
       const before = state;
-      state = step.state; said = step.text;
+      said = step.text;
+      if (step.hit) { await strike(step, before); said = step.text; }
+      const mood = +document.body.dataset.m;
+      state = step.state;
       if (step.kind === 'break') {
         // Dead air: no picture, no sound, no heartbeat.
         flat = true;
@@ -249,14 +366,14 @@
         $('gone').hidden = true; flat = false;
         continue;
       }
-      render(); show(step, before);
-      const wait = i < steps.length - 1 ? 800 : 0;
+      render(); show(step, before); surge(mood);
+      const wait = i < steps.length - 1 ? (step.kind === 'close' ? 1200 : 800) : 0;
       for (let t = 0; t < wait && !hurry; t += 50) await pause(50);
       hurry = false;
     }
     busy = false;
     save(); render();
-    if (state.status !== 'play') setTimeout(go, 900);
+    if (state.status !== 'play') setTimeout(go, 1200);
   }
 
   function sheet(html, actions) {
@@ -269,6 +386,7 @@
   const RULE_TEXT = `
     <p><b>Panic multiplies your damage</b>, up to ×5 at 90. A card's panic lands before its hit.</p>
     <p><b>At 100 someone breaks.</b> It is whoever acted last, and all their cards are gone for the rest of the run. The Android can’t break.</p>
+    <p><b>Close call:</b> once a fight, end a turn at 90 or more and get through it unbroken for +1 oxygen.</p>
     <p>Hold a card to see what it does. Swipe it up to play it, or tap it twice. Pick your way up through the ship to the bridge.</p>`;
   // Boarding: pick three of the four crew.
   function board() {

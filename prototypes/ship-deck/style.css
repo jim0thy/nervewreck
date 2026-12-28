@@ -53,10 +53,18 @@ header{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:10px
 @container (max-height:165px){.fig{--px:1}}
 @container (max-height:112px){.fig{--px:.75}}
 .alarm{opacity:0;transition:opacity .6s steps(4)}body[data-m="3"] .alarm{opacity:.5}body[data-m="5"] .alarm{opacity:1}
-.threat.dead{pointer-events:none}.threat.dead>*:not(.body){visibility:hidden}
-.threat.dead .body{transform:translateY(40%) scale(1.1,.2);opacity:0;filter:brightness(4);transition:transform .5s steps(7),opacity .6s steps(6),filter .2s}
+.threat.dead{pointer-events:none}.threat.dead>*:not(.body,.pop){visibility:hidden}
+.threat.dead .fig i,.threat.dead .fig::before{opacity:0!important;transition:none}
+.threat.struck .fig i{filter:brightness(9) saturate(0);animation-play-state:paused}
+.shatter{position:absolute;left:-50%;bottom:0;width:200%;height:150%;image-rendering:pixelated;pointer-events:none}
 .threat.solo{flex-basis:250px}
 .threat .grow{font-size:19px}
+.pop.lost{top:-14px;left:45%}.pop.huge{color:#ffde7a}.threat .over{top:68%;color:#ff8f52;white-space:nowrap}
+.count,.fly{line-height:1;color:#fff7d0;text-shadow:3px 3px #05080c,-2px 0 #05080c,0 -2px #05080c;pointer-events:none;white-space:nowrap}
+.count{position:absolute;top:44%;translate:0 -50%;z-index:3}.count[data-hot="3"]{color:#ffde7a}.count[data-hot="5"]{color:#ff8f52}
+.fly{position:fixed;z-index:8;font-size:46px;color:var(--mood)}
+.spark{position:fixed;z-index:8;width:8px;height:8px;margin:-4px;pointer-events:none}
+#banner{position:absolute;inset:auto 0 24%;opacity:0;display:grid;justify-items:center;padding:10px 0 12px;background:#05080cd9;box-shadow:inset 0 4px #46b096,inset 0 -4px #46b096;pointer-events:none;z-index:2;font-size:26px;line-height:1;color:#b8f5dc}#banner b{font-size:52px;line-height:.9;color:#fff;text-shadow:3px 3px #14473d}
 .pop{position:absolute;top:40%;font-size:46px;color:#fff7d0;text-shadow:3px 3px #05080c,-2px 0 #05080c,0 -2px #05080c;pointer-events:none;z-index:2}
 
 /* Crew, seen from behind */
@@ -95,11 +103,12 @@ body[data-m="5"] #mult{background:var(--red)}
 #next b{background:var(--text);color:var(--ink);padding:1px 5px 2px;margin-inline-start:-5px;text-shadow:none}
 #vitals.low #heart,#vitals.dying #heart{animation:warn .8s steps(1) infinite}
 @keyframes warn{50%{color:#fff;translate:0 -2px}}
-#info{padding:7px 16px 2px;min-height:54px;font-size:19px;color:var(--soft);text-shadow:2px 2px #05080c}
+#info{position:relative;z-index:1;padding:7px 16px 2px;min-height:54px;font-size:19px;color:var(--soft);text-shadow:2px 2px #05080c}
 #info b{display:block;font-size:25px;line-height:1;color:var(--text)}#info .bad{color:#ff8f52}
 
 /* Cards: thick pale border, flat colour, a dark window for the picture */
-#hand{display:flex;gap:4px;padding:14px 8px 8px;height:174px;justify-content:center;touch-action:none}
+#table{position:relative}#fire{position:absolute;inset:-20px 0 auto;width:100%;height:80px;image-rendering:pixelated;pointer-events:none}
+#hand{position:relative;display:flex;gap:4px;padding:14px 8px 8px;height:174px;justify-content:center;touch-action:none}
 .card,.pick{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;color:#fff;transition:transform .14s cubic-bezier(.3,1.7,.5,1);text-shadow:2px 2px #05080c;filter:drop-shadow(0 4px 0 #05080c99)}
 .card::before,.card::after,.pick::before,.pick::after{content:"";position:absolute;inset:0;z-index:-1;clip-path:var(--cut);background:var(--text)}
 .card::after,.pick::after{inset:3px;background:
@@ -127,7 +136,7 @@ footer{display:flex;align-items:center;gap:12px;padding:0 14px 12px}
 .go{background:#1b8dc0;box-shadow:inset 0 3px #4fd2f2,inset 0 -6px #0e4a6e}
 #end:active,.go:active{transform:translateY(3px);filter:brightness(1.2)}
 .alt{min-height:48px;font-size:23px;color:var(--soft)}
-.busy #hand,.busy footer{opacity:.45}
+.busy .card{filter:brightness(.6)}.busy footer{opacity:.45}
 
 /* Panels */
 #gone,#sheet{position:fixed;inset:0;display:flex;z-index:5}
@@ -157,7 +166,7 @@ footer{display:flex;align-items:center;gap:12px;padding:0 14px 12px}
 #levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:19px;text-align:center;color:var(--soft)}#levels span{grid-column:1/-1}
 #levels button{height:44px;clip-path:var(--cut);background:var(--raise);box-shadow:inset 0 -5px #0b1219;color:var(--text);font-size:22px;padding-bottom:4px;white-space:nowrap}#levels button[aria-pressed=true]{background:var(--red);box-shadow:inset 0 3px #ff8f52,inset 0 -5px #570f10;text-shadow:2px 2px #05080c}
 /* First screen: the corridor, and what is waiting in it */
-.intro #scene{position:absolute;inset:0 0 34%}.intro #scene header,.intro .threat>:not(.body),.intro #gauge,.intro #vitals,.intro #info,.intro #hand,.intro footer{visibility:hidden}
+.intro #scene{position:absolute;inset:0 0 34%}.intro #scene header,.intro .threat>:not(.body),.intro #gauge,.intro #vitals,.intro #info,.intro #table,.intro footer{visibility:hidden}
 .intro #threats{inset:0 0 12%}.intro .fig{--px:3}.intro #sheet{background:none}.intro #sheet>div{background:linear-gradient(#0000 0 30px,#05080c70 0 50px,#05080cb0 0 70px,#05080c 0);box-shadow:none;padding-top:46px}
 .intro #sheet h1{font-size:74px;line-height:.75;text-shadow:4px 4px #8f1a14}.intro #sheet h1+p b{font-size:25px}
 

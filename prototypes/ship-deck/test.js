@@ -60,6 +60,16 @@ assert.equal(E.mult(fight({ relics: ['ice'] }), 39), 4); assert.equal(E.mult(fig
 s = last(E.endTurn(fight({ panic: 10, relics: ['quiet'], threats: [foe('crawler')] })));
 assert.equal(s.oxygen, 4);
 
+// Close call: once a fight, for ending a turn at 90 or more and not breaking.
+s = E.endTurn(fight({ panic: 92, threats: [foe('stalker')] }));
+assert(s.some(x => x.kind === 'close')); assert.equal(last(s).oxygen, 4);
+assert(!E.endTurn({ ...last(s), panic: 92 }).some(x => x.kind === 'close'));
+assert.equal(last(E.endTurn(fight({ panic: 89, threats: [foe('stalker')] }))).oxygen, 3);
+s = E.endTurn(fight({ panic: 99, threats: [foe('screamer')] }));
+assert(s.some(x => x.kind === 'break') && !s.some(x => x.kind === 'close'));
+// A hit says what it is made of.
+assert.deepEqual(E.play(fight({ panic: 60 }, ['burst']), 0)[0].hit, { base: E.CARDS.burst.damage, times: 3, damage: E.CARDS.burst.damage * 3 });
+
 // Healing: a dressing works once a fight, and every route offers it.
 s = last(E.play(fight({ health: 10 }, ['dress']), 0));
 assert.equal(s.health, 18); assert.deepEqual(s.spent, ['dress']); assert(!s.discard.includes('dress'));

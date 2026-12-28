@@ -20,7 +20,7 @@ function score(s, start, feel) {
   const f = E.forecast(s);
   if (f.clears) return v + 480 + s.health * 2;
   if (f.dead || E.humans(s).length === f.breaks.length) return -5000 + v;
-  return v - f.damage * 1.6 - BREAK_COST * f.breaks.length + feel(f.panic);
+  return v - f.damage * 1.6 - BREAK_COST * f.breaks.length + feel(f.panic) + (f.close ? 8 : 0);
 }
 function plan(s, start, feel) {
   let best = { v: score(s, start, feel), first: null };

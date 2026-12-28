@@ -54,9 +54,16 @@ const Sound = (() => {
     src.start(t, type === 'noise' ? Math.random() : 0); src.stop(t + time + 0.05);
   }
 
+  let bar = 0;
   // Called on every heartbeat, so breathing and the ringing in the ears follow it.
   function beat(panic) {
     if (!ctx) return;
+    // A bass line that gains a layer at each step of the multiplier.
+    const step = panic >= 90 ? 3 : panic >= 65 ? 2 : panic >= 40 ? 1 : 0, gap = 60 / Math.min(155, 50 + panic);
+    const root = [55, 55, 65.4, 49][bar++ >> 2 & 3];
+    if (step) hit({ type: 'triangle', from: root, time: gap * .8, level: 0.2 });
+    if (step > 1) for (const d of [.5, .75]) hit({ type: 'square', from: root * 2, time: 0.09, level: 0.05, delay: gap * d });
+    if (step > 2) for (const [d, n] of [[0, 4], [.25, 4.76], [.5, 6], [.75, 4.76]]) hit({ type: 'square', from: root * n, time: 0.08, level: 0.035, delay: gap * d });
     const v = 0.12 + 0.8 * Math.min(1, panic / 100) ** 2, now = ctx.currentTime;
     hit({ type: 'sine', from: 78, to: 38, time: 0.16, level: v });
     hit({ type: 'sine', from: 62, to: 34, time: 0.18, level: v * 0.7, delay: 0.17 });
@@ -85,6 +92,15 @@ const Sound = (() => {
     captain() { for (const f of [58, 87, 116.500]) hit({ type: 'sawtooth', from: f, to: f * 0.94, time: 1, level: 0.16, attack: 0.08 }); hit({ from: 500, to: 60, time: 0.8, level: 0.7 }); },
     relic() { for (const [f, d] of [[196, 0], [233, .09], [294, .18]]) hit({ type: 'triangle', from: f, time: 1.1, level: 0.2, delay: d, attack: 0.05 }); },
     weld() { for (let i = 0; i < 9; i++) hit({ from: 7000, to: 3000, time: 0.05 + (i % 3) * 0.03, level: 0.3, delay: i * 0.07, filter: 'highpass' }); hit({ type: 'sawtooth', from: 100, to: 97, time: 0.75, level: 0.12 }); },
+    tick(k) { hit({ type: 'square', from: 262 * 2 ** (Math.round(k * 10) * 2.4 / 12), time: 0.05, level: 0.09 }); }, // k runs from 0 to 1 as a hit counts up
+    slam(n) { hit({ type: 'sine', from: 190, to: 45, time: 0.22, level: 0.7 }); hit({ from: 3500, to: 500, time: 0.1, level: 0.3 }); hit({ type: 'square', from: 110 * n, time: 0.12, level: 0.08 }); },
+    surge(n) { // crossing up into x2, x3 or x5
+      const notes = [220, 262, 330, 440, 523, 659].slice(0, n === 5 ? 6 : n + 1);
+      notes.forEach((f, i) => hit({ type: 'square', from: f, time: 0.16, level: 0.1, delay: i * 0.05 }));
+      hit({ from: 200, to: 5000, time: 0.35, level: 0.3, filter: 'bandpass', attack: 0.2 }); hit({ type: 'sine', from: 120, to: 36, time: 0.6, level: 0.7, delay: 0.05 });
+    },
+    shatter() { hit({ type: 'sine', from: 130, to: 28, time: 0.7, level: 0.9 }); for (let i = 0; i < 12; i++) hit({ type: 'square', from: 2400 - i * 150, to: 900 - i * 50, time: 0.06, level: 0.07, delay: 0.03 + i * 0.035 }); hit({ from: 6000, to: 700, time: 0.5, level: 0.35, filter: 'highpass' }); },
+    close() { for (const [f, d] of [[330, 0], [392, .09], [494, .18], [659, .3]]) hit({ type: 'triangle', from: f, time: 0.9, level: 0.22, delay: d }); hit({ from: 2400, to: 300, time: 1.1, level: 0.25, filter: 'bandpass', attack: 0.3 }); },
     pick() { hit({ from: 2600, to: 1800, time: 0.03, level: 0.08 }); },
   };
   // A break: everything stops at once, then the ship fades back in.
