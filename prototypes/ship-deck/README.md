@@ -21,3 +21,8 @@ Choices made here that the brief leaves open:
 - Four threat levels: Static, Mayday, Last Words and Dead Air. Higher ones mostly raise damage and panic, so fights don't get much longer. Bots that pick prizes at random win about 62, 50, 20 and 5% of runs.
 - Each threat has three named attacks, five for the Captain, in a fixed order. The next one shows over its head and a tap lists them all. An attack can hit several times, leave a shell that lasts a turn, take an oxygen from your next turn, heal the threat, or grow.
 - Red Line: panic can reach 130, with no extra multiplier. Dog Tags: a break also deals 35 damage to every threat.
+- Break the attack: each threat's strongest attack charges for a turn. Dealing the shown damage while it charges stops it and the threat loses its turn.
+- One more door: after a corridor fight you can fight one tougher threat, shown first, with panic as it stands, for two rare cards or a relic. Once a room.
+- Last breath: once a run, a killing hit leaves 1 health and one turn with 2 extra oxygen. Win the fight in it or the run ends.
+- The Runner: in about one corridor fight in five. It never attacks and escapes after three turns. Caught, it upgrades the room's prizes.
+- `replay.js` and `replay.txt` record 400 runs, for checking the Godot version against these rules.

@@ -41,6 +41,12 @@ header{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:10px
 .pop.soak{color:#a5cfcd;top:20%;white-space:nowrap}.pop.mend{color:#93e6c4;top:56%}.threat .tag span{white-space:nowrap}.threat .tag .mark{display:inline-block;width:16.5px;height:16.5px;margin:0 1px 0 4px;vertical-align:-2px;filter:none}.pop.called{top:42%;color:#fff;white-space:nowrap}
 #slash{position:absolute;inset:8% 12%;opacity:0;pointer-events:none;background:linear-gradient(105deg,#0000 22%,#ff8f52 22% 24%,#fff 24% 26%,#0000 26% 44%,#ff8f52 44% 46%,#fff 46% 49%,#0000 49% 68%,#ff8f52 68% 70%,#fff 70% 72%,#0000 72%)}
 #intel{position:absolute;inset:auto 0 0;z-index:3;background:#0b1219f2;box-shadow:inset 0 4px var(--line);padding:12px 16px 10px;display:grid;gap:5px;color:var(--soft);line-height:1}#intel[hidden]{display:none}#intel>b{font-size:26px;color:var(--text)}#intel p{margin:0;display:grid;grid-template-columns:42px 1fr}#intel p b{color:var(--text)}#intel .now b{color:#ffde7a}
+.charge{position:absolute;bottom:26%;left:50%;translate:-50%;z-index:1;width:min(112px,92%);height:26px;background:#0b1219;box-shadow:0 0 0 3px #ffde7a;pointer-events:none}.charge:empty{display:none}.charge i{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(90deg,#d9632b 0 6px,#f2862f 6px 12px)}.charge b{position:relative;display:block;text-align:center;font-weight:400;font-size:20px;line-height:26px;color:#fff;text-shadow:2px 2px #05080c;white-space:nowrap}
+.threat.charging .next b{color:#ffde7a}.threat.dead .charge{display:none}.threat.stunned .fig{filter:grayscale(.8) brightness(.7)}.shard{position:absolute;left:50%;top:55%;background:#ffde7a;z-index:3;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){.threat.charging .charge{animation:charging .7s steps(4) infinite alternate}@keyframes charging{to{box-shadow:0 0 0 3px #f2562b,0 0 18px 4px #f2862f99}}}
+@media(max-height:690px){.charge{height:22px;bottom:16%}.charge b{font-size:18px;line-height:22px}}
+.fig.runner i{filter:drop-shadow(0 0 7px #f2ae38)}.last #scene{filter:saturate(.35) contrast(1.15)}.last #scene::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 70px 26px #8f1a14}
+.last #end{background:#8f1a14}.door{display:grid!important;gap:2px;text-align:left;box-shadow:inset 0 0 0 3px #f2862f!important;padding:9px 14px!important;margin-top:8px;clip-path:none!important}.door b{font-weight:400;font-size:25px;color:#ffde7a}.door small{font-size:19px;line-height:1.05;color:var(--soft)}
 .threat .tag{background:var(--ink);padding:3px 9px 4px;margin-top:4px;white-space:nowrap;font-size:20px;clip-path:var(--cut)}
 .threat.aim .tag{background:var(--text);color:var(--ink);text-shadow:none}.threat.aim .tag .mark{filter:brightness(.4)}
 .threat .hp{width:84px;height:8px;background:var(--ink);margin-top:2px}
@@ -224,3 +230,4 @@ body:has(#deck:not([hidden])) #game{visibility:hidden}
 @media(max-width:350px){.well{font-size:19px}#condition{line-height:1}.card .name,.card .up{font-size:15px}#info b{font-size:21px}.fig{--px:1}#oxygen span{display:none}#levels{gap:4px}#levels button{font-size:18px}}
 @media(min-height:1000px){:root{--px:3}#crew,.portrait{--px:2}}
 @media(prefers-reduced-motion:reduce){.fig i,.card,.room.can,#vitals #heart,#crew .edge img{animation:none!important}#tunnel{transition:none}}
+@media(max-height:620px){#why{min-height:0!important;margin-block:4px!important}#sheet .pick{min-height:120px}.alt{min-height:40px}}

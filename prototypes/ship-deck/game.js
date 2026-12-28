@@ -51,6 +51,8 @@
     const f = Engine.forecast(s);
     if (f.clears) return ['End turn and your devices clear the room', false];
     const hurt = f.damage ? `${f.damage} damage` : 'no damage';
+    if (s.last) return ['Last breath. Win this turn or it is over', true];
+    if (f.last) return [`Threats next: ${hurt}. That leaves you one last breath.`, true];
     if (f.dead) return [`Threats next: ${hurt}. That kills you.`, true];
     if (f.breaks.length) return [`Threats next: ${hurt}, and the ${f.breaks.join(' and ')} breaks`, true];
     return [`Threats next: ${hurt}, panic to ${f.panic}`, false];
@@ -58,21 +60,23 @@
 
   // An attack in symbols, for over a threat's head, and in words, for its full list.
   function marks(m, times) {
+    if (m.name.startsWith('Escapes')) return 'Rare prize';
     const n = m.damage && m.damage * (m.fear ? times : 1);
     return [n && ['hit', m.hits > 1 ? `${n}×${m.hits}` : n], m.grow && ['grow', ''], m.panic && ['panic', '+' + m.panic], m.shell && ['shell', m.shell], m.choke && ['choke', '−' + m.choke], m.heal && ['heal', m.heal]]
       .filter(Boolean).map(([what, text]) => Art.mark(what) + text).join(' ');
   }
   function attack(m, times) {
+    if (m.name.startsWith('Escapes')) return m.flee ? 'gone, and the prize with it' : 'kill it before then for rare prizes';
     const n = m.damage && m.damage * (m.fear ? times : 1);
     return [n && (m.hits > 1 ? `${m.hits} hits of ${n}` : `${n} damage`) + (m.fear ? ' (more as panic rises)' : m.grow ? ' (more each time)' : ''), m.panic && `+${m.panic} panic`,
-      m.shell && `shell soaks up ${m.shell}`, m.choke && `you lose ${m.choke} oxygen next turn`, m.heal && `heals ${m.heal}`].filter(Boolean).join(', ');
+      m.charge && `stopped by ${m.charge} damage`, m.shell && `shell soaks up ${m.shell}`, m.choke && `you lose ${m.choke} oxygen next turn`, m.heal && `heals ${m.heal}`].filter(Boolean).join(', ');
   }
   // Everything one threat can do, starting with what it does next.
   function intel(i) {
     const t = i >= 0 && state.threats[i], box = $('intel');
     box.dataset.t = i; box.hidden = !t;
     if (!t) return;
-    box.innerHTML = `<b>${THREATS[t.id].name}</b>` + THREATS[t.id].moves.map((_, k) => {
+    box.innerHTML = `<b>${THREATS[t.id].name}</b>` + THREATS[t.id].moves.slice(0, t.id === 'runner' ? THREATS.runner.moves.length - t.step : undefined).map((_, k) => {
       const m = move(t, k);
       return `<p class="${k ? '' : 'now'}"><span>${k ? 'Then' : 'Next'}</span><span><b>${m.name}:</b> ${attack(m, mult(state))}</span></p>`;
     }).join('');
@@ -85,7 +89,7 @@
     drawnFight = key;
     $('threats').innerHTML = state.threats.map((t, i) => `<button class="threat" data-t="${i}">
       <span class="next"></span><span class="tag"></span><span class="hp"><i></i><i></i></span>
-      <span class="body">${Art.threat(t.id)}</span></button>`).join('');
+      <span class="body">${Art.threat(t.id)}</span><span class="charge"></span></button>`).join('');
   }
   function drawHand() {
     $('hand').innerHTML = state.hand.map((id, i) => {
@@ -104,6 +108,7 @@
     const mood = RULES.curve.find(([at]) => s.panic >= at)[1];
     document.body.dataset.m = mood;
     document.body.classList.toggle('busy', busy);
+    document.body.classList.toggle('last', !!s.last && s.status === 'play');
     // Health: what is safe, then what the threats' next moves (or a healing card being looked at) would change.
     const ahead = s.status === 'play' && !busy, cast = ahead && view.status === 'play' ? Engine.forecast(view) : null;
     const loss = cast ? cast.damage : 0, healed = ahead ? Math.max(0, view.health - s.health) : 0, safe = Math.max(0, view.health - loss);
@@ -112,8 +117,8 @@
     threatened.style.width = wide(ahead ? Math.max(view.health, s.health) : s.health);
     solid.style.width = wide(ahead ? Math.min(safe, s.health) : s.health);
     $('healthbar').className = safe >= RULES.health * .35 ? '' : s.health <= RULES.health * .64 ? 'right' : 'none'; // keep the word off the stripes
-    $('next').innerHTML = [healed ? `+${healed} now` : '', cast && cast.dead ? '<b>Kills you</b>' : loss ? `−${loss} next` : '', !healed && s.block ? `Block ${s.block}` : ''].filter(Boolean).map(t => `<span>${t}</span>`).join('');
-    $('vitals').className = cast && cast.dead ? 'dying' : s.health <= RULES.health * .3 ? 'low' : '';
+    $('next').innerHTML = [healed ? `+${healed} now` : '', cast && cast.last ? '<b>Last breath</b>' : cast && cast.dead ? '<b>Kills you</b>' : loss ? `−${loss} next` : '', !healed && s.block ? `Block ${s.block}` : ''].filter(Boolean).map(t => `<span>${t}</span>`).join('');
+    $('vitals').className = cast && (cast.dead || cast.last) ? 'dying' : s.health <= RULES.health * .3 ? 'low' : '';
     $('oxygen').innerHTML = Array.from({ length: Math.max(RULES.oxygen, s.oxygen) }, (_, i) => `<i class="${i < s.oxygen ? 'full' : ''}"></i>`).join('') + ` ${s.oxygen}<span> oxygen</span>`;
     $('red').style.opacity = [0, 0, .12, .5, 0, .95][mood];
     if (!still) $('tunnel').style.transform = `scale(${1.25 - s.panic * 0.0042})`;
@@ -122,7 +127,11 @@
       el.className = `threat ${s.threats.length === 1 ? 'solo ' : ''}${dead ? 'dead' : i === s.target ? 'aim' : ''}`;
       el.disabled = dead;
       const mv = move(t);
-el.children[0].innerHTML = `<b>${mv.name}</b><span>${marks(mv, mult(view))}</span>`;
+      const then = view.threats[i], stopped = then.stunned && after > 0;
+      el.children[0].innerHTML = stopped ? '<b>Stunned</b><span>No attack</span>' : `<b>${mv.name}</b><span>${marks(mv, mult(view))}</span>`;
+      // A charging attack shows how much damage stops it.
+      el.classList.toggle('charging', t.charge > 0); el.classList.toggle('stunned', !!t.stunned);
+      el.children[4].innerHTML = t.charge > 0 ? `<i style="width:${100 * (then.charge || 0) / mv.charge}%"></i><b>${stopped ? 'Breaks it' : after <= 0 ? 'Kills it' : then.charge < t.charge ? `${t.charge} → ${then.charge}` : `${t.charge} to break`}</b>` : '';
       el.children[1].innerHTML = `<span>${d.name} ${after < t.hp ? `${t.hp} → ${after}` : t.hp}${t.shell ? ` ${Art.mark('shell')}${t.shell}` : ''}</span>`;
       el.classList.toggle('shelled', t.shell > 0);
       el.children[2].children[0].style.width = 100 * t.hp / d.hp + '%';
@@ -222,6 +231,18 @@ el.children[0].innerHTML = `<b>${mv.name}</b><span>${marks(mv, mult(view))}</spa
       for (const [x, y, vx, vy] of bits) at.drawImage(pic, x, y, keep, keep, Math.round(w / 2 + x + vx * t), Math.round(tall - h + y + vy * t + 260 * t * t), keep, keep);
       requestAnimationFrame(draw);
     })(t0);
+  }
+  // The charge bursts into shards of its own light and the creature reels.
+  function broke(el) {
+    Sound.play('broke'); flash('#ffde7a', .6); jolt(.8);
+    if (still) return;
+    for (let i = 0; i < 18; i++) {
+      const bit = document.createElement('i'), turn = Math.PI * 2 * i / 18, far = 60 + Math.random() * 90, size = 6 + 3 * Math.floor(Math.random() * 4);
+      bit.className = 'shard'; bit.style.cssText = `width:${size}px;height:${size}px`;
+      el.append(bit);
+      bit.animate([{ translate: '0', opacity: 1 }, { translate: `${Math.cos(turn) * far}px ${Math.sin(turn) * far}px`, opacity: 1, offset: .7 }, { translate: `${Math.cos(turn) * far}px ${Math.sin(turn) * far + 40}px`, opacity: 0 }], { duration: 620, easing: 'steps(14)' }).onfinish = () => bit.remove();
+    }
+    el.children[3].animate([{ transform: 'none', filter: 'brightness(4)' }, { transform: 'translateY(-14px) rotate(-9deg)', filter: 'brightness(1.5)', offset: .3 }, { transform: 'none', filter: 'none' }], { duration: 560, easing: 'steps(9)' });
   }
   // Waits, unless the player taps to hurry things along.
   async function hold(ms) { for (const end = performance.now() + ms; performance.now() < end && !hurry;) await pause(16); }
@@ -326,13 +347,23 @@ el.children[0].innerHTML = `<b>${mv.name}</b><span>${marks(mv, mult(view))}</spa
     let hit = 0;
     now.threats.forEach((t, i) => {
       const was = before.threats[i] || t, lost = was.hp - t.hp, soaked = step.by === undefined ? Math.max(0, (was.shell || 0) - (t.shell || 0)) : 0;
-      if ((lost <= 0 && !soaked) || !bodies[i]) return;
+      if ((lost <= 0 && !soaked) || !bodies[i] || t.fled) return;
       if (soaked) { pop(bodies[i], `Shell −${soaked}`, 27, 'soak'); Sound.play('guard'); }
       const full = step.hit && (step.hit.at ?? i) === i ? Math.max(step.hit.damage, lost) : lost + soaked;
       hit = Math.max(hit, full);
       pop(bodies[i], full, 40 + Math.min(64, full * .8), full >= 60 ? 'huge' : '');
       if (t.hp <= 0) { shatter(bodies[i], t.id); if (full > lost + soaked) pop(bodies[i], `Overkill +${full - lost - soaked}`, 27, 'over'); }
       else if (!still) bodies[i].children[3].animate([{ translate: '0' }, { translate: '7px -9px' }, { translate: '-5px 0' }, { translate: '0' }], { duration: 260 });
+    });
+    // Damage that stopped a charging attack, and attacks that have just begun to charge.
+    now.threats.forEach((t, i) => {
+      const was = before.threats[i];
+      if (!was || !bodies[i]) return;
+      if (t.id === 'runner' && t.hp <= 0 && was.hp > 0 && !t.fled) { Sound.play('caught'); banner('Runner caught', 'Rare prizes when you clear the room'); }
+      if (t.stunned && !was.stunned) {
+        broke(bodies[i]);
+        banner(`${move(was).name} broken`, `The ${THREATS[t.id].name} loses its turn`);
+      } else if (t.charge > 0 && !(was.charge > 0) && t.hp > 0) Sound.play('charge');
     });
     if (hit) { const p = Math.min(1, hit / 70); Sound.play('shot', p); flash('#fff6dc', .2 + p * .35); jolt(p); }
     else if (step.kind === 'card') Sound.play(now.panic < before.panic ? 'calm' : now.block > before.block ? 'guard' : now.panic > before.panic ? 'fear' : 'calm');
@@ -343,9 +374,13 @@ el.children[0].innerHTML = `<b>${mv.name}</b><span>${marks(mv, mult(view))}</spa
     if (step.kind !== 'turn' && now.oxygen > before.oxygen) { pop($('oxygen'), `+${now.oxygen - before.oxygen}`, 34); Sound.play('air'); }
     if (step.kind !== 'turn' && (now.chain || 0) > 1 && now.chain > (before.chain || 0)) { pop($('team'), `Chain ${now.chain}`, 24, 'chain'); Sound.play('link', now.chain); }
     if (step.kind === 'relic') Sound.play('device');
+    if (step.kind === 'last') { banner('Last breath', `+${RULES.lastOxygen} oxygen. Win this turn`); Sound.play('last'); flash('#fff', .9); jolt(1); }
+    if (step.kind === 'fled') { if (!still) bodies[step.by].children[3].animate([{ translate: '0', opacity: 1 }, { translate: '14px -10px', opacity: 1, offset: .2 }, { translate: '260px 20px', opacity: 1 }], { duration: 420, easing: 'steps(12)' }); banner('It got away', 'The prize is gone'); Sound.play('fled'); return; }
+    if (now.status !== 'play' && before.last && now.status !== 'lost') { banner('Back from the edge', 'You live'); Sound.play('close'); }
     if (step.kind === 'close') { banner('Close call', '+1 oxygen'); Sound.play('close'); }
     if (step.by !== undefined) {
       const b = bodies[step.by], hurt = before.health - now.health, m = step.move || {}, foe = now.threats[step.by], first = before.threats[step.by].step !== foe.step;
+      if (step.kind === 'stunned') { pop(b, 'Stunned', 34, 'called'); return; }
       if (first) {
         Sound.play(before.threats[step.by].id);
         pop(b, m.name || '', 30, 'called');
@@ -470,13 +505,13 @@ el.children[0].innerHTML = `<b>${mv.name}</b><span>${marks(mv, mult(view))}</spa
       }
       render(); show(step, before); surge(mood); progress();
       if (step.fired && step.fired.length) await chain(step.fired);
-      const wait = i < steps.length - 1 ? ({ close: 1200, hit: 420, card: 420, relic: 420, team: 420 }[step.kind] || 800) : 0;
+      const wait = i < steps.length - 1 ? ({ close: 1200, last: 1300, fled: 1100, stunned: 500, hit: 420, card: 420, relic: 420, team: 420 }[step.kind] || 800) : 0;
       for (let t = 0; t < wait && !hurry; t += 50) await pause(50);
       hurry = false;
     }
     busy = false;
     save(); render();
-    if (state.status !== 'play') setTimeout(go, 1200);
+    if (state.status !== 'play') setTimeout(go, steps[0] && state.saved && state.health <= 1 + RULES.healAfterFight ? 1700 : 1200);
   }
 
   function sheet(html, actions) {
@@ -491,6 +526,9 @@ el.children[0].innerHTML = `<b>${mv.name}</b><span>${marks(mv, mult(view))}</spa
     <p><b>At 100 someone breaks.</b> It is whoever acted last, and all their cards are gone for the rest of the run. The Android can’t break.</p>
     <p><b>Close call:</b> once a fight, end a turn at 90 or more and get through it unbroken for +1 oxygen.</p>
     <p><b>All together:</b> when all three crew act in one turn, every threat takes 3 damage for each card played so far. Lose someone and you lose this too.</p>
+    <p><b>Break the attack:</b> a threat's strongest attack charges for a turn. Deal the damage shown before you end the turn and it is stopped.</p>
+    <p><b>Last breath:</b> once a run, a hit that would kill you leaves you on 1 health with one turn to win the fight.</p>
+    <p><b>The Runner</b> never attacks, but it escapes in three turns with rare prizes.</p>
     <p>A kill gives back 1 oxygen. Tap a threat to see every attack it has.</p>
     <p>Hold a card to see what it does. Swipe it up to play it, or tap it twice. Pick your way up through the ship to the bridge.</p>`;
   // Boarding: pick three of the four crew.
@@ -621,12 +659,18 @@ el.children[0].innerHTML = `<b>${mv.name}</b><span>${marks(mv, mult(view))}</spa
       : { fight: ['Room cleared', `You catch your breath and recover ${RULES.healAfterFight}. Health is ${state.health} of ${RULES.health}. Add a card, or use the time to patch up.${back}`], nest: ['Nest cleared', `You catch your breath and recover ${RULES.healAfterFight}. Health is ${state.health} of ${RULES.health}. Take a relic.${back}`],
         salvage: ['Salvage', 'There is a workbench here. Weld two cards into one, or take what was left behind.'],
         airlock: ['Airlock', `The doors hold. You have a few quiet minutes. Health is ${state.health} of ${RULES.health}.`] }[type];
+    // One more door: what is behind it, and what it is worth, are both on the button.
+    const push = Engine.canPush(state), odds = push && Engine.beyond(state);
+    const [head, body] = type === 'fight' && state.pushed ? ['You made it back', `Rare cards and a relic, as promised. Health is ${state.health} of ${RULES.health}.${back}`]
+      : type === 'fight' && state.caught ? ['Runner caught', `It dropped everything it was carrying. Health is ${state.health} of ${RULES.health}.${back}`] : [title, text];
     let taken = -1;
     const cards = looks.map((o, i) => `<button class="pick ${o.crew || ''} ${o.rare || ''}" data-p="${i}" aria-pressed="false">${Art.object(o.icon)}<span>${o.name}</span><span class="from">${o.from ? o.from.map(c => icon(c)).join('+') : o.tag}</span></button>`).join('');
     const leave = offer => { state = Engine.take(state, offer); go(); };
-    sheet(`<h1>${title}</h1><p>${text}</p><div class="choices ${list.length === 2 ? 'two' : ''}">${cards}</div><p id="why" aria-live="polite">Tap one to see what it does.</p>`,
+    sheet(`<h1>${head}</h1><p>${body}</p><div class="choices ${list.length === 2 ? 'two' : ''}">${cards}</div><p id="why" aria-live="polite">Tap one to see what it does.</p>`,
       [['Choose one', () => { Sound.play(list[taken].kind === 'weld' ? 'weld' : 'relic'); leave(list[taken]); }],
-        ...(patch && state.health < RULES.health ? [[`Patch up instead: +${Math.min(RULES.patch, RULES.health - state.health)} health`, () => { Sound.play('calm'); leave(patch); }]] : patch ? [['Leave them', () => leave(null)]] : [])]);
+        ...(patch && state.health < RULES.health ? [[`Patch up instead: +${Math.min(RULES.patch, RULES.health - state.health)} health`, () => { Sound.play('calm'); leave(patch); }]] : patch ? [['Leave them', () => leave(null)]] : []),
+        ...(push ? [[`<b>One more door</b><small>A tough ${THREATS[odds].name}, and panic stays at ${state.panic}. Win it for rare cards and a relic instead.</small>`, () => { Sound.play('door'); state = Engine.push(state); go(); }]] : [])]);
+    if (push) $('sheet').querySelector('.alt:last-child').classList.add('door');
     const button = $('sheet').querySelector('.go');
     button.disabled = true;
     if (['fight', 'nest', 'salvage'].includes(type)) deal([...$('sheet').querySelectorAll('.pick')]);

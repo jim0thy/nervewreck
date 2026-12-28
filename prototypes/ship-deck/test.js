@@ -43,18 +43,52 @@ assert.deepEqual(s.hand, []); assert.equal(last(E.endTurn(s)).hand.length, 2);
 // Threats
 assert.equal(E.forecast(fight({ panic: 95, threats: [foe('stalker')] })).damage, 20);
 assert.equal(E.forecast(fight({ panic: 20, threats: [foe('stalker')] })).damage, 4);
-assert.equal(E.forecast(fight({ threats: [foe('bloom', { step: 3 })] })).damage, 4 + 6);
+assert.equal(E.forecast(fight({ threats: [foe('bloom', { step: 4 })] })).damage, 4 + 8);
 // What each kind of attack does: two hits, a shell that lasts one turn, lost oxygen, healing.
 for (const t of Object.values(E.THREATS)) assert(t.moves.length >= 3);
-assert.equal(E.forecast(fight({ panic: 40, threats: [foe('stalker', { step: 2 })] })).damage, 2 * 2 * 2);
-s = last(E.endTurn(fight({ panic: 0, threats: [foe('crawler', { step: 2 })] })));
+assert.equal(E.forecast(fight({ panic: 40, threats: [foe('stalker', { step: 3 })] })).damage, 2 * 2 * 2);
+s = last(E.endTurn(fight({ panic: 0, threats: [foe('crawler', { step: 3 })] })));
 assert.equal(s.threats[0].shell, 8);
 let soak = last(E.play({ ...s, panic: 0, hand: ['burst'] }, 0));
 assert.equal(soak.threats[0].hp, 100); assert.equal(soak.threats[0].shell, 2);
 assert.equal(last(E.play({ ...soak, panic: 0, hand: ['burst'], oxygen: 1 }, 0)).threats[0].hp, 96);
 assert.equal(last(E.endTurn(soak)).threats[0].shell, 0);
-s = last(E.endTurn(fight({ panic: 0, threats: [foe('screamer', { step: 2 }), foe('bloom', { step: 1, hp: 50 })] })));
+s = last(E.endTurn(fight({ panic: 0, threats: [foe('screamer', { step: 3 }), foe('bloom', { step: 1, hp: 50 })] })));
 assert.equal(s.oxygen, 2); assert.equal(s.threats[1].hp, 55);
+
+// A charging attack: enough damage in time stops it and the threat loses its turn. Too little and it lands.
+const charging = () => { const t = foe('crawler', { max: 40, step: 2 }); return { ...t, charge: E.move(t).charge }; };
+s = last(E.play(fight({ panic: 60, threats: [charging()] }, ['burst']), 0));
+assert.equal(s.threats[0].charge, 0); assert(s.threats[0].stunned); assert.equal(E.forecast(s).damage, 0);
+s = last(E.endTurn(s)); assert(!s.threats[0].stunned); assert.equal(s.threats[0].step, 3); assert.equal(s.health, 40);
+s = last(E.play(fight({ panic: 0, threats: [charging()] }, ['burst']), 0));
+assert.equal(s.threats[0].charge, 12); assert.equal(E.forecast(s).damage, 14);
+assert.equal(last(E.endTurn(fight({ panic: 0, threats: [foe('crawler', { max: 40, step: 1 })] }))).threats[0].charge, 18);
+for (const t of ['crawler', 'screamer', 'stalker', 'bloom', 'captain']) assert.equal(E.THREATS[t].moves.filter(m => m.charge).length, 1);
+
+// Last breath: once a run, one turn, and only a win gets you out.
+s = E.endTurn(fight({ health: 3, threats: [foe('crawler')] }));
+assert.deepEqual(s.map(x => x.kind), ['hurt', 'last']); s = last(s);
+assert.equal(s.health, 1); assert.equal(s.status, 'play'); assert.equal(s.oxygen, 3 + E.RULES.lastOxygen);
+assert(E.forecast(s).dead); assert.equal(last(E.endTurn(s)).status, 'lost');
+let won = last(E.play({ ...s, panic: 0, hand: ['burst'], threats: [foe('crawler', { hp: 1 })], target: 0 }, 0));
+assert.equal(won.status, 'cleared'); assert(!won.last); assert.equal(won.health, 7);
+assert.equal(last(E.endTurn({ ...won, status: 'play', health: 3, threats: [foe('crawler')] })).status, 'lost');
+
+// The Runner: gone after three turns with nothing gained, or caught for better prizes.
+s = fight({ threats: [foe('runner', { hp: 26 })] });
+s = last(E.endTurn(last(E.endTurn(s)))); assert.equal(s.status, 'play'); assert.equal(s.health, 40);
+s = last(E.endTurn(s)); assert.equal(s.status, 'cleared'); assert(!s.caught); assert(s.threats[0].fled);
+s = last(E.play(fight({ panic: 0, threats: [foe('runner', { hp: 1 })] }, ['burst']), 0));
+assert(s.caught); assert(!E.canPush(s)); assert.deepEqual(E.offers(s).map(o => o.kind), ['card', 'card', 'relic', 'patch']);
+assert(E.offers(s).slice(0, 2).every(o => E.CARDS[o.id].rare));
+
+// One more door: panic stays, once a room, and the prizes are better.
+s = { ...fight({ panic: 77 }), status: 'cleared' };
+assert(E.canPush(s)); const behind = E.beyond(s); s = E.push(s);
+assert.equal(s.status, 'play'); assert.equal(s.panic, 77); assert.deepEqual(s.threats.map(t => t.id), [behind]);
+s = { ...s, status: 'cleared' }; assert(!E.canPush(s)); assert.deepEqual(E.offers(s).map(o => o.kind), ['card', 'card', 'relic', 'patch']);
+assert(!E.enter(E.take(s, null), E.exits(E.take(s, null))[0][1]).pushed);
 
 // Threat levels raise damage and panic together.
 const claw = level => E.move({ ...E.enter(E.newRun(1, M, level), 0).threats[0], id: 'screamer', step: 1 });

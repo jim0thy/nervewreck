@@ -8,6 +8,9 @@ const Engine = (() => {
     healAfterFight: 6,
     patch: 8, // health for taking no card after a fight
     team: 3, // when all three crew act in one turn, every threat takes this for each card played so far
+    runner: .22, // how often a fight has a Runner in it, if there is space
+    deeper: 1.3, // how much tougher the threat behind one more door is
+    lastOxygen: 2, // extra oxygen for the last breath
     rare: 1 / 8, // how often a found card is its rare version
     calm: 40, // below this, cards and devices marked calm count double
     curve: [[90, 5], [65, 3], [40, 2], [0, 1]], // [panic at or above, multiplier]
@@ -116,14 +119,17 @@ const Engine = (() => {
     { id: 'core', text: 'Reach the Captain with all three crew.', done: s => !!s.at && s.at[0] === DECK_PLAN.length - 1 && s.crew.length === RULES.crewSize },
   ];
 
-  // Moves repeat in order. fear: your multiplier applies to its damage. grow: hits harder each time. hits: lands that many times.
+  // Moves repeat in order. charge: dealing this much damage while it is the next move stops it, and the threat loses its turn.
+  // fear: your multiplier applies to its damage. grow: hits harder each time. hits: lands that many times.
   // shell: soaks up damage until its next move. choke: you start your next turn with less oxygen. heal: it recovers.
   const THREATS = {
-    crawler:  { name: 'Crawler',  hp: 40, moves: [{ name: 'Claw', damage: 7 }, { name: 'Skitter', damage: 5, panic: 5 }, { name: 'Shell up', damage: 3, shell: 8 }] },
-    screamer: { name: 'Screamer', hp: 34, moves: [{ name: 'Wail', panic: 8 }, { name: 'Shriek', damage: 4, panic: 13 }, { name: 'Stifle', panic: 4, choke: 1 }] },
-    stalker:  { name: 'Stalker',  hp: 60, moves: [{ name: 'Hunt', damage: 4, fear: true }, { name: 'Circle', damage: 2, fear: true, panic: 4 }, { name: 'Rend', damage: 2, hits: 2, fear: true }] },
-    bloom:    { name: 'Bloom',    hp: 46, moves: [{ name: 'Spread', damage: 4, grow: 2 }, { name: 'Spores', panic: 7, heal: 5 }, { name: 'Strangle', damage: 3, grow: 1, choke: 1 }] },
-    captain:  { name: 'Captain',  hp: 152, moves: [{ name: 'Roll call', damage: 11, grow: 1 }, { name: 'Stare', damage: 3, fear: true, panic: 8 }, { name: 'Reel in', damage: 4, hits: 3 }, { name: 'Order', damage: 6, panic: 12 }, { name: 'Close ranks', shell: 20, panic: 5 }] },
+    crawler:  { name: 'Crawler',  hp: 40, moves: [{ name: 'Claw', damage: 7 }, { name: 'Skitter', damage: 5, panic: 5 }, { name: 'Pounce', damage: 14, charge: 18 }, { name: 'Shell up', damage: 3, shell: 8 }] },
+    screamer: { name: 'Screamer', hp: 34, moves: [{ name: 'Wail', panic: 8 }, { name: 'Shriek', damage: 4, panic: 13 }, { name: 'Howl', damage: 6, panic: 22, charge: 15 }, { name: 'Stifle', panic: 4, choke: 1 }] },
+    stalker:  { name: 'Stalker',  hp: 60, moves: [{ name: 'Hunt', damage: 4, fear: true }, { name: 'Circle', damage: 2, fear: true, panic: 4 }, { name: 'Lunge', damage: 7, fear: true, charge: 22 }, { name: 'Rend', damage: 2, hits: 2, fear: true }] },
+    bloom:    { name: 'Bloom',    hp: 46, moves: [{ name: 'Spread', damage: 4, grow: 2 }, { name: 'Spores', panic: 7, heal: 5 }, { name: 'Burst', damage: 10, grow: 1, choke: 1, charge: 18 }, { name: 'Strangle', damage: 3, grow: 1, choke: 1 }] },
+    captain:  { name: 'Captain',  hp: 152, moves: [{ name: 'Roll call', damage: 11, grow: 1 }, { name: 'Stare', damage: 3, fear: true, panic: 8 }, { name: 'Reel in', damage: 8, hits: 3, charge: 34 }, { name: 'Order', damage: 6, panic: 12 }, { name: 'Close ranks', shell: 20, panic: 5 }] },
+    // Never attacks. Caught in time, it leaves better prizes behind.
+    runner:   { name: 'Runner',   hp: 26, moves: [{ name: 'Escapes in 3' }, { name: 'Escapes in 2' }, { name: 'Escapes next', flee: true }] },
   };
   const ROOMS = {
     fight:   { name: 'Threats', prize: 'a new card' },
@@ -197,6 +203,7 @@ const Engine = (() => {
       damage: m.damage && Math.round(m.damage * t.power) + (m.grow || 0) * t.step, // for each hit
       shell: m.shell && Math.round(m.shell * t.power), heal: m.heal && Math.round(m.heal * t.power),
       panic: m.panic && m.panic + (t.fright || 0),
+      charge: m.charge && Math.round(m.charge * t.max / THREATS[t.id].hp),
     };
   };
 
@@ -258,14 +265,25 @@ const Engine = (() => {
   function enter(prev, lane) {
     const s = copy(prev);
     s.at = exits(s).find(e => e[1] === lane);
-    s.path.push(lane);
+    s.path.push(lane); s.pushed = s.caught = false;
     if (room(s).threats) startFight(s); else Object.assign(s, { status: room(s).type, hand: [], devices: [], block: 0 });
     return s;
   }
   const clampStart = p => Math.max(0, Math.min(95, p));
-  function startFight(s) {
-    const { threats, type } = room(s), level = LEVELS[(s.level || 1) - 1], tough = TOUGH[s.at[0]] * level.hp;
+  // Behind the next door: one tougher threat, known before you choose. Your panic stays where it is.
+  const beyond = s => ({ early: ['stalker', 'bloom', 'crawler'], late: ['stalker', 'bloom', 'stalker'] })[s.at[0] < 2 ? 'early' : 'late'][Math.abs(s.seed) % 3];
+  const canPush = s => s.status === 'cleared' && room(s).type === 'fight' && !s.pushed && !s.caught;
+  function push(prev) {
+    const s = copy(prev);
+    if (!canPush(s)) return s;
+    s.next = s.panic; s.pushed = true;
+    startFight(s, [beyond(s)], RULES.deeper);
+    return s;
+  }
+  function startFight(s, threats = room(s).threats, extra = 1) {
+    const level = LEVELS[(s.level || 1) - 1], tough = TOUGH[s.at[0]] * level.hp * extra;
     s.fights++;
+    if (room(s).type === 'fight' && extra === 1 && threats.length < 3 && random(s) < RULES.runner) threats = [...threats, 'runner'];
     s.threats = threats.map((id, i) => {
       const max = Math.round(THREATS[id].hp * tough);
       // Two of a kind start on different moves; a Bloom always starts small.
@@ -284,6 +302,7 @@ const Engine = (() => {
     s.oxygen = RULES.oxygen - s.debt + s.bonus; s.debt = 0; s.bonus = 0;
     s.block = 0; s.winded = false; s.ending = false;
     s.chain = 0; s.acted = []; s.teamed = false; s.felled = 0;
+    for (const t of living(s)) t.charge = move(t).charge || 0;
     draw(s, RULES.hand);
   }
 
@@ -298,6 +317,8 @@ const Engine = (() => {
       const pool = Object.keys(CARDS).filter(id => !CARDS[id].from && !CARDS[id].token && !CARDS[id].rare && known(CARDS, id) && s.crew.includes(CARDS[id].crew)), have = id => s.cards.includes(id) || s.cards.includes(id + '+');
       // Cards you don't have yet come up first.
       const order = [...shuffle(s, pool.filter(id => !have(id))), ...shuffle(s, pool.filter(have))];
+      // Another door or a caught Runner: rare cards and a relic.
+      if (s.pushed || s.caught) return [...order.slice(0, 2).map(id => ({ kind: 'card', id: id + '+' })), ...relics.slice(0, 1), { kind: 'patch' }];
       return [...order.slice(0, 2), ...shuffle(s, order.slice(2)).slice(0, 1)].map(id => ({ kind: 'card', id: random(s) < RULES.rare ? id + '+' : id })).concat({ kind: 'patch' });
     }
     if (of === 'salvage') {
@@ -335,6 +356,10 @@ const Engine = (() => {
     const soaked = Math.min(t.shell || 0, amount);
     if (soaked) t.shell -= soaked;
     t.hp = Math.max(0, t.hp - amount + soaked);
+    if (t.charge > 0) {
+      t.charge = Math.max(0, t.charge - amount + soaked);
+      if (!t.charge && t.hp > 0) { t.stunned = true; s.stats.broken = (s.stats.broken || 0) + 1; }
+    }
     if (amount > s.stats.best) { s.stats.best = amount; s.stats.bestName = name; }
   }
   let fired = []; // relics that did something since the last step, in order, for the page to show
@@ -342,6 +367,7 @@ const Engine = (() => {
   function settle(s, alive) { // after anything that can kill
     const kills = alive - living(s).length;
     s.felled = (s.felled || 0) + kills;
+    if (kills && s.threats.some(t => t.id === 'runner' && t.hp <= 0 && !t.fled)) s.caught = true;
     s.stats.multi = Math.max(s.stats.multi || 0, s.felled);
     // Every kill gives back 1 oxygen, next turn if this one is over.
     if (s.ending) s.bonus += kills; else s.oxygen += kills;
@@ -350,9 +376,12 @@ const Engine = (() => {
       fire('exhale', `−${20 * kills} panic`);
       s.panic = Math.max(0, s.panic - 20 * kills); s.health = Math.min(RULES.health, s.health + 3 * kills);
     }
+    cleared(s);
+  }
+  function cleared(s) {
     if (s.threats[s.target].hp <= 0) s.target = Math.max(0, s.threats.findIndex(t => t.hp > 0));
     if (!living(s).length && s.status === 'play') {
-      s.status = room(s).type === 'bridge' ? 'won' : 'cleared';
+      s.status = room(s).type === 'bridge' ? 'won' : 'cleared'; s.last = false;
       s.health = Math.min(RULES.health, s.health + RULES.healAfterFight);
     }
   }
@@ -486,6 +515,7 @@ const Engine = (() => {
     if (s.status !== 'play') return steps;
     s.ending = true;
     if (s.panic >= 90) s.stats.turnsHigh++;
+    const last = s.last;
     const close = closeCall(s), broken = s.stats.breaks.length;
     if (s.panic < RULES.calm) { s.stats.turnsLow++; if (has(s, 'quiet')) { s.bonus++; fire('quiet', '+1 oxygen next turn'); } }
     s.discard.push(...s.hand, ...s.played); s.hand = []; s.played = [];
@@ -494,11 +524,15 @@ const Engine = (() => {
       log('Your devices act.', 'device');
       if (s.status !== 'play') return steps;
     }
+    // The last breath was the last turn.
+    if (last) { s.health = 0; s.status = 'lost'; s.last = false; log('Your last breath runs out.', 'end'); return steps; }
     for (const t of living(s)) {
       if (t.hp <= 0) continue; // Dog Tags can kill between moves
       const m = move(t), by = s.threats.indexOf(t);
-      t.step++;
+      t.step++; t.charge = 0;
+      if (t.stunned) { t.stunned = false; t.shell = 0; log(`${THREATS[t.id].name}: stunned.`, 'stunned', by); continue; }
       t.shell = m.shell || 0;
+      if (m.flee) { t.hp = 0; t.fled = true; cleared(s); log('The Runner escapes.', 'fled', by); if (s.status !== 'play') return steps; continue; }
       if (m.heal) t.hp = Math.min(t.max, t.hp + m.heal);
       if (m.choke) s.debt += m.choke;
       // Damage lands before the same move's panic, so the shown number holds.
@@ -507,9 +541,17 @@ const Engine = (() => {
         const soaked = Math.min(s.block, raw);
         s.block -= soaked;
         s.health = Math.max(0, s.health - (raw - soaked));
-        if (s.health <= 0) s.status = 'lost';
+        // Once a run, a killing hit leaves you on 1 health with one turn to win the fight.
+        const saved = s.health <= 0 && !s.saved;
+        if (saved) { s.health = 1; s.saved = s.last = true; s.stats.last = 1; } else if (s.health <= 0) s.status = 'lost';
         log(`${THREATS[t.id].name}: ${m.name}, ${raw - soaked} damage${soaked ? ` (${soaked} blocked)` : ''}.`, 'hurt', by, undefined, m);
         if (s.status !== 'play') return steps;
+        if (saved) {
+          s.bonus += RULES.lastOxygen;
+          startTurn(s);
+          log('Last breath. Win this turn or it is over.', 'last');
+          return steps;
+        }
       }
       if (m.panic) {
         if (!setPanic(s, s.panic + m.panic, log)) log(`${THREATS[t.id].name}: ${m.name}, +${m.panic} panic.`, 'fear', by, undefined, m);
@@ -528,11 +570,11 @@ const Engine = (() => {
     if (!steps.length) return null;
     const end = steps[steps.length - 1].state, over = end.status === 'cleared' || end.status === 'won';
     return {
-      damage: over ? 0 : s.health - end.health, panic: end.panic, dead: end.health <= 0, clears: over,
+      damage: over ? 0 : s.health - end.health, panic: end.panic, dead: end.health <= 0, last: !!end.last && !s.last, clears: over,
       breaks: end.stats.breaks.slice(s.stats.breaks.length), close: steps.some(x => x.kind === 'close'),
     };
   }
 
-  return { RULES, LEVELS, CREW, CARDS, RELICS, UNLOCKS, THREATS, ROOMS, RESTS, SIGNALS, mult, limit, worth, deviceWorth, move, living, humans, newRun, room, exits, enter, offers, take, canPlay, play, endTurn, forecast, copy };
+  return { RULES, LEVELS, CREW, CARDS, RELICS, UNLOCKS, THREATS, ROOMS, RESTS, SIGNALS, mult, limit, worth, deviceWorth, move, living, humans, newRun, room, exits, enter, offers, take, beyond, canPush, push, canPlay, play, endTurn, forecast, copy };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

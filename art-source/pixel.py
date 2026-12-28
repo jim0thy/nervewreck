@@ -319,6 +319,16 @@ def pose(im, t):
     return Image.fromarray(a[np.clip(sy, 0, h - 1).astype(int), np.clip(sx, 0, w - 1).astype(int)])
 
 
+def gild(im):
+    """The Runner is a Crawler with every warm colour moved onto the gold ramp, so it glows in either light."""
+    a = np.array(im.convert('RGBA'))
+    gold = np.array([PALETTE[i] for i in (17, 18, 19, 20, 21, 22, 23)])
+    body = (a[..., 3] > 0) & (a[..., :3].max(-1) > 70)
+    level = a[..., :3].max(-1)[body].astype(float)
+    a[body, :3] = gold[np.clip((level - 70) / 186 * 7.4, 0, 6).astype(int)]
+    return Image.fromarray(a)
+
+
 def main():
     renders, props, out = sys.argv[1:4]
     os.makedirs(out, exist_ok=True)
@@ -355,6 +365,9 @@ def main():
         a = np.zeros((len(rows), len(rows[0]), 4), np.uint8)
         a[np.array(rows)] = 255
         save(Image.fromarray(a), 'map-' + name)
+    for light in ('cold', 'alarm'):
+        if os.path.exists(f'{out}/crawler-{light}.png'):
+            save(gild(Image.open(f'{out}/crawler-{light}.png')), 'runner-' + light)
     for name, (colour, art) in MARKS.items():
         rows = np.array([[c == '#' for c in row] for row in art.split()])
         a = np.zeros((*rows.shape, 4), np.uint8)
