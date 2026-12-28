@@ -131,15 +131,16 @@ func choose() -> void:
 	var offers := Rules.offers(s)
 	if not offers: # out of a nest without its relic
 		var told := _room_words(s)
-		Sounds.play("scrap" if s.pot else "door")
-		_open(told[0], [Look.prose(told[1])] + ([Look.prose(Words.pay(s))] if s.pot else []), [["Go on", _leave.bind({})]])
+		if not s.pot:
+			Sounds.play("door")
+		_open(told[0], [Look.prose(told[1])] + ([Payday.new(s)] if s.pot else []), [["Go on", _leave.bind({})]])
 		return
 	var patch := {}
 	if offers[-1].kind == "patch":
 		patch = offers.pop_back()
 	var row := _row(9)
 	var why := Look.prose("Tap one to see what it does.")
-	why.custom_minimum_size.y = 96
+	why.custom_minimum_size.y = 70 if sheet.short() else 96
 	var taken := [{}]
 	for offer: Dictionary in offers:
 		var p := Pick.new(Words.dress(s, offer))
@@ -155,8 +156,9 @@ func choose() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 4
 	var buttons := [["Choose one", func() -> void:
-		Sounds.play("weld" if taken[0].kind == "weld" else "relic")
-		Sounds.buzz(60, 0.5)
+		if not _is_moment(taken[0]):
+			Sounds.play("relic")
+			Sounds.buzz(60, 0.5)
 		_leave(taken[0])]]
 	var hurt: int = s.max - s.health
 	if patch and hurt > 0:
@@ -172,15 +174,16 @@ func choose() -> void:
 			main.show_run(Rules.push(s))])
 	var words := _room_words(s)
 	var parts := [Look.prose(words[1]), gap, row, why]
+	var pay: Payday = null
 	if s.pot and type in ["fight", "nest", "bridge"]:
-		parts.insert(1, Look.prose(Words.pay(s)))
-		Sounds.play("scrap")
+		pay = Payday.new(s)
+		parts.insert(1, pay)
 	_open(words[0], parts, buttons)
 	sheet.go.disabled = true
 	if Rules.can_push(s):
 		sheet.explain("A tough %s, and panic stays at %d. Win it for rare cards and a relic instead." % [Data.THREATS[Rules.beyond(s)].name, s.panic])
 	if type in ["fight", "nest", "salvage", "bridge"] and not Look.still:
-		_deal(row)
+		_deal(row, pay)
 
 
 ## The title and the text for the room's choices.
@@ -239,9 +242,11 @@ func trader() -> void:
 	var buttons := [["Choose something", func() -> void:
 		var item: Dictionary = s.shop.items[chosen[0]]
 		Sounds.play("fear" if Shop.price(s, item) > s.scrap else "scrap")
-		Sounds.play("weld" if item.kind == "weld" else "relic")
-		Sounds.buzz(60, 0.5)
-		main.show_run(Shop.buy(s, chosen[0]))]]
+		if not _is_moment(item):
+			Sounds.play("relic")
+			Sounds.buzz(60, 0.5)
+		main.show_run(Shop.buy(s, chosen[0]))
+		_celebrate(item)]]
 	buttons.append(["Leave", _leave.bind({})])
 	var shedding: int = s.shop.items.find_custom(func(item: Dictionary) -> bool: return item.kind == "remove")
 	if not Shop.refusal(s, s.shop.items[shedding]) and Shop.price(s, s.shop.items[shedding]) <= s.scrap:
@@ -297,13 +302,63 @@ func shed(at: int) -> void:
 
 func _leave(offer: Dictionary) -> void:
 	main.show_run(Rules.take(main.state, offer))
+	_celebrate(offer)
+
+
+## Whether taking this stops everything for a moment.
+func _is_moment(offer: Dictionary) -> bool:
+	return offer.get("kind", "") in ["weld", "relic", "upgrade"] or offer.has("relic")
+
+
+func _celebrate(offer: Dictionary) -> void:
+	if not _is_moment(offer):
+		return
+	if offer.kind != "weld":
+		main.moment.relic(offer.get("relic", offer.id))
+		return
+	var stamp := ""
+	if not offer.id in main.welded:
+		main.welded.append(offer.id)
+		main.save()
+		stamp = "New weld, %d of %d" % [main.welded.size(), Data.CARDS.values().filter(func(c: Dictionary) -> bool: return c.from != []).size()]
+	main.moment.weld(offer.id, stamp)
+
+
+## Every card you have. In a fight, the ones that are still to be drawn stand out.
+func deck(leave: String, back: Callable) -> void:
+	var s: Dictionary = main.state
+	var fighting: bool = s.status == "play"
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.set_meta("wide", 8)
+	grid.add_theme_constant_override("h_separation", 7)
+	grid.add_theme_constant_override("v_separation", 7)
+	var why := Look.prose("Tap a card to see what it does.")
+	why.custom_minimum_size.y = 74
+	for id: String in Data.CARDS: # always in the same order, so it says nothing about what comes next
+		var n: int = s.cards.count(id)
+		if not n:
+			continue
+		var tile := Tile.new(id, n, s.deck.count(id) if fighting else -1)
+		tile.pressed.connect(func() -> void:
+			for other: Tile in grid.get_children():
+				other.on = other == tile
+			why.text = _headed(("Rare " if Data.CARDS[id].rare else "") + Data.CARDS[id].name, Words.about(id), 27)
+			_tick())
+		grid.add_child(tile)
+	var words := "%d cards." % s.cards.size()
+	if fighting:
+		words = "**%d of %d left to draw.** " % [s.deck.size(), s.cards.size()] + ("The dark ones are in your hand or already used." if s.deck else "Next time you draw, the used ones are shuffled back in.")
+	_open("Your deck", [Look.prose(words), grid, why], [[leave, back]])
 
 
 ## Prizes start face down and turn over one at a time.
-func _deal(row: HBoxContainer) -> void:
+func _deal(row: HBoxContainer, pay: Payday) -> void:
 	for p: Pick in row.get_children():
 		p.down = true
-	await get_tree().create_timer(0.3).timeout
+	if pay:
+		await pay.finished
+	await get_tree().create_timer(0.2 if pay else 0.3).timeout
 	for i in 3:
 		if not is_instance_valid(row) or i >= row.get_child_count():
 			return
@@ -438,17 +493,13 @@ func _table(lines: Dictionary) -> GridContainer:
 
 func menu() -> void:
 	var s: Dictionary = main.state
-	var cards := []
-	for id: String in s.cards:
-		var n: int = s.cards.count(id)
-		var line: String = ("Rare " if Data.CARDS[id].rare else "") + Data.CARDS[id].name + (" ×%d" % n if n > 1 else "")
-		if not line in cards:
-			cards.append(line)
 	var owned: Array = s.relics.map(func(id: String) -> Control: return Look.prose("**%s.** %s" % [Data.RELICS[id].name, Data.RELICS[id].text]))
 	owned += s.upgrades.map(func(id: String) -> Control: return Look.prose("**%s.** %s" % [Data.UPGRADES[id].name, Data.UPGRADES[id].text]))
-	owned.append(Look.prose("**Your cards.** %s." % ", ".join(cards)))
+	if not owned:
+		owned.append(Look.prose("No relics yet. Salvage rooms, nests and Traders have them."))
 	var buttons := [
 		["Keep playing", func() -> void: pass],
+		["Your deck", deck.bind("Back", menu)],
 		["How to play", func() -> void: _open("How to play", _about(), [["Back", menu]])],
 		["Settings", settings.bind(menu)],
 		["Unlocks", locker.bind(menu)],

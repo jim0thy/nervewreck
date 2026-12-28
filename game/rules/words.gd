@@ -30,14 +30,15 @@ static func listed(all: Array) -> String:
 	return ", ".join(all) if all.size() < 2 else "%s and %s" % [", ".join(all.slice(0, -1)), all[-1]]
 
 
-## What the last fight paid.
-static func pay(s: Dictionary) -> String:
-	var names := {"fight": "the fight", "nest": "clearing the nest", "egg": "what was in the eggs", "bridge": "the bridge", "door": "the second fight", "runner": "the Runner", "close": "a close call",
-		"break": "breaking attacks", "overkill": "overkill", "magnet": "your Magnet", "hazard": "the hazard", "savings": "savings"}
-	var total := 0
-	for what: String in s.pot:
-		total += s.pot[what]
-	return "**+%d scrap:** %s. You have %d." % [total, listed(s.pot.keys().map(func(what: String) -> String: return "%d for %s" % [s.pot[what], names[what]])), s.scrap]
+const PAID_FOR := {"fight": "Room cleared", "nest": "Nest cleared", "egg": "Eggs", "bridge": "Boss down", "door": "One more door", "runner": "Runner caught", "close": "Close call",
+	"break": "Attack broken", "overkill": "Overkill", "magnet": "Magnet", "hazard": "Hazard", "savings": "Savings"}
+
+
+## What the last fight paid, smallest first: [[what for, scrap], ...].
+static func payslip(s: Dictionary) -> Array:
+	var lines: Array = s.pot.keys().map(func(what: String) -> Array: return [PAID_FOR[what], s.pot[what]])
+	lines.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1])
+	return lines
 
 
 ## What you took out of a nest.

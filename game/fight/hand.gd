@@ -89,9 +89,15 @@ func jump() -> void:
 		_cards[i].jump(i * 0.045)
 
 
-## Where each card starts and ends, for the fire behind them.
+## Which cards would kill something, for Card.burn.
+func set_burns(burns: Array) -> void:
+	for i in _cards.size():
+		_cards[i].burn = burns[i] if i < burns.size() else 0
+
+
+## Where each card starts and ends, and how high it burns, for the fire behind them.
 func spans() -> Array:
-	return _cards.filter(func(c: Card) -> bool: return not c.dragged).map(func(c: Card) -> Vector2: return Vector2(c.position.x, c.position.x + c.size.x))
+	return _cards.filter(func(c: Card) -> bool: return not c.dragged).map(func(c: Card) -> Vector3: return Vector3(c.position.x, c.position.x + c.size.x, c.heat))
 
 
 func _at(point: Vector2) -> int:

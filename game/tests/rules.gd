@@ -118,6 +118,8 @@ func _check_cards() -> void:
 	same([s.oxygen, last(Rules.end_turn(s)).oxygen], [2, 5], "an oxygen tank")
 	s = Rules.new_run(1, CREW)
 	s.cards += ["scream", "radio", "o2"]
+	same(Words.payslip({"pot": {"fight": 3, "close": 2, "break": 1}}), [["Attack broken", 1], ["Close call", 2], ["Room cleared", 3]], "a payslip")
+	same(Data.SCRAP.keys().filter(func(id: String) -> bool: return not id in Words.PAID_FOR), ["over", "per", "most", "vault"], "everything that pays has a name")
 	same(["distress", "fireball"].map(func(id: String) -> bool: return Rules.can_weld(s, id)), [true, true], "what they weld into")
 	s = last(Rules.play(fight({"panic": 0, "health": 2, "threats": [big.call()]}, ["grit", "cry", "numb"]), 0))
 	same([s.health, s.status], [1, "play"], "never your last health")

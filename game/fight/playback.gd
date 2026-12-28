@@ -112,7 +112,7 @@ func _strike(step: Dictionary, before: Dictionary) -> void:
 func _panels(crew: Array) -> void:
 	Sounds.play("panel")
 	var box := _scene_box()
-	fight.effects.cut_in(crew, Rect2(box.position + box.size * Vector2(0, 0.62), box.size * Vector2(1, 0.32)))
+	fight.effects.cut_in(crew, Rect2(box.position + box.size * Vector2(0, 0.62), box.size * Vector2(1, 0.32)), fight.state.panic)
 
 
 ## The threats that are in both states. One that hatched or turned up in between is new.
@@ -201,7 +201,7 @@ func _surge(from: int) -> bool:
 		fight.gauge.burst()
 		fight.hand.jump()
 		fight.effects.sparks(fight.gauge.middle(), Look.MOOD[n][0], 8 + n * 4, 40.0 * n)
-		fight.fire.heat = maxf(fight.fire.heat, 1)
+		fight.fire.flare = 1.0
 	return true
 
 

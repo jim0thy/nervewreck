@@ -73,7 +73,7 @@ func sparks(at: Vector2, colour: Color, count: int, far: float) -> void:
 
 ## Slanted panels slam in across the screen, one for each of these crew members. box is the
 ## strip they fill.
-func cut_in(crew: Array, box: Rect2) -> void:
+func cut_in(crew: Array, box: Rect2, panic: int) -> void:
 	if Look.still:
 		return
 	var wide := (box.size.x + 60) / crew.size()
@@ -88,7 +88,7 @@ func cut_in(crew: Array, box: Rect2) -> void:
 			var side := wide * 1.4
 			Page.through(panel, shape, Look.picture("rays"), Rect2(panel.size / 2 - Vector2(side, side) / 2, Vector2(side, side)))
 			var k := minf(1.9, box.size.y / 78)
-			Page.through(panel, shape, Look.picture(who), Rect2(Vector2(wide * (0.5 if crew.size() > 1 else 0.3) - 64 * k, box.size.y - 92 * k), Vector2(128, 120) * k))
+			Page.through(panel, shape, Look.face(who, panic), Rect2(Vector2(wide * (0.5 if crew.size() > 1 else 0.3) - 64 * k, box.size.y - 92 * k), Vector2(128, 120) * k))
 			Look.draw_shape(panel, shape, Look.NONE, Look.TEXT, 2.4))
 		add_child(panel)
 		move_child(panel, i) # under the numbers

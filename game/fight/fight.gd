@@ -4,10 +4,11 @@ extends Control
 signal moved ## a step has been shown, or the turn's steps are all done
 signal over ## the room is finished
 signal menu_pressed
+signal deck_pressed
 
 const SCENE_HEAD := 40.0 ## the strip with the relics and the menu button
 const RULE_H := 30.0 ## the caption that says what is special about this room
-## By multiplier: how red the panels are, and how strongly the cards burn.
+## By multiplier: how red the panels are, and how strongly the table glows.
 const ALARM := {1: 0.0, 2: 0.0, 3: 0.5, 5: 1.0}
 const FIRE := {1: 0.0, 2: 0.0, 3: 0.55, 5: 1.0}
 const JOLT := [0.0, -1.0, 0.8, -0.5, 0.25, 0.0]
@@ -29,6 +30,8 @@ var _haul := Control.new() # what has been taken from a nest so far
 var _out := Look.button("Get out", "go")
 var _rule := {}
 var _strip := Control.new()
+var _pile := preload("res://fight/pile.gd").new()
+var _sure := false # End turn has been tapped once, and it would cost someone
 
 @onready var column: Control = $Column
 @onready var scene: Control = $Column/Scene
@@ -76,9 +79,15 @@ func _ready() -> void:
 	hand.aimed.connect(_aim)
 	hand.played.connect(func(i: int) -> void: _run(Rules.play(state, i), state.hand[i]))
 	end.custom_minimum_size.x = 160
-	end.pressed.connect(func() -> void:
+	end.pressed.connect(_end_turn)
+	_pile.pressed.connect(func() -> void:
 		if can_act():
-			_run(Rules.end_turn(state)))
+			_let_go()
+			view()
+			deck_pressed.emit())
+	add_child(_pile)
+	move_child(_pile, effects.get_index())
+	info.item_rect_changed.connect(_place_pile)
 	footer.get_node("Row").add_child(end)
 	$Column/Scene/Head/Menu.pressed.connect(func() -> void:
 		if not playback.busy:
@@ -139,6 +148,11 @@ func fit(safe: Rect2) -> void:
 	_layout()
 
 
+## At the end of the line that says what comes next.
+func _place_pile() -> void:
+	_pile.position = info.global_position - global_position + Vector2(info.size.x - _pile.size.x - 6, 3 if _shape != Look.WIDE else info.size.y - _pile.size.y)
+
+
 func _fill_table() -> void:
 	hand.size = table.size / hand.scale
 	fire.size.x = hand.size.x
@@ -148,6 +162,7 @@ func _fill_table() -> void:
 ## falls the others close up.
 func _layout() -> void:
 	_place_column()
+	_place_pile.call_deferred()
 	stage.size = scene.size
 	stage.front.size = scene.size
 	var area := Rect2(_safe.position.x + 4, 0, minf(_safe.size.x, size.x) - 8, scene.size.y - 8)
@@ -162,7 +177,7 @@ func _layout() -> void:
 		return
 	crew.visible = area.size.y > 190 # on a short screen the threats need the room
 	if crew.visible:
-		var tall := clampf(area.size.y * 0.17, 42, 76)
+		var tall := clampf(area.size.y * (0.17 if _raid() else 0.21), 42, 76 if _raid() else 92)
 		area.size.y -= tall + 4
 		crew.lay(Rect2(area.position.x + 4, area.end.y + 4, tall * 3.9, tall))
 	var raid := _raid()
@@ -244,8 +259,26 @@ func show_run(s: Dictionary) -> void:
 
 
 func _let_go() -> void:
+	_sure = false
 	hand.pick = -1
 	intel.close()
+
+
+## One tap ends the turn, unless that would kill you, use up the last breath or break someone.
+## Then it takes two.
+func _end_turn() -> void:
+	if not can_act():
+		return
+	var cast := Rules.forecast(state)
+	if (cast.dead or cast.last or cast.breaks) and not _sure:
+		_let_go()
+		hand.settle()
+		_sure = true
+		Sounds.play("hush")
+		Sounds.buzz(60, 0.6)
+		view()
+		return
+	_run(Rules.end_turn(state))
 
 
 func _run(steps: Array, card := "") -> void:
@@ -270,6 +303,32 @@ func render(thrown_to := Vector2.INF) -> void:
 		_place_relics()
 	hand.show_cards(state.hand, range(state.hand.size()).map(func(i: int) -> Dictionary: return Words.effect(state, i)), thrown_to)
 	view()
+	hand.set_burns(_burns())
+
+
+## For each card in the hand: 1 if it would kill a threat, whichever one it is aimed at, and 2 if
+## it would clear the room.
+func _burns() -> Array:
+	if playback.busy or state.status != "play":
+		return []
+	return range(state.hand.size()).map(func(i: int) -> int:
+		if not Rules.can_play(state, i):
+			return 0
+		var best := 0
+		for at: int in range(state.threats.size()) if Rules.aims(state.hand[i]) else [state.target]:
+			if state.threats[at].hp <= 0:
+				continue
+			var from := state.duplicate()
+			from.target = at
+			var then := Rules.after(from, i)
+			if then.stats.breaks.size() > state.stats.breaks.size() or then.status == "lost":
+				continue
+			if then.status in ["cleared", "won"]:
+				return 2
+			for n: int in state.threats.size():
+				if state.threats[n].hp > 0 and then.threats[n].hp <= 0 and not then.threats[n].fled:
+					best = 1
+		return best)
 
 
 func _place_threats() -> void:
@@ -318,8 +377,12 @@ func _place_relics() -> void:
 		icon.name = id
 		icon.texture = Look.card_picture(id)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.custom_minimum_size = Vector2(42.5, 34)
-		icon.mouse_filter = MOUSE_FILTER_IGNORE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2(44, 44)
+		icon.accessibility_name = Data.RELICS[id].name
+		icon.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.pressed and can_act():
+				_tap_relic(id))
 		relics.add_child(icon)
 	# They overlap once there are too many for the strip.
 	relics.add_theme_constant_override("separation", mini(-2, int(260.0 / maxi(1, state.relics.size() - 1)) - 42))
@@ -350,7 +413,10 @@ func view(warning := "") -> void:
 	var actor: String = Data.CARDS[state.hand[hand.pick]].crew if picked else state.edge
 	crew.show_state(state, state.edge if actor == "" or Data.CREW[actor].immune else actor)
 	hand.modulate = Color(0.6, 0.6, 0.6) if busy else Color.WHITE
-	end.modulate = Color(1.0, 0.35, 0.3) if state.last else Color.WHITE # the last breath
+	_pile.show_state(state)
+	_pile.modulate.a = 0.45 if busy else 1.0
+	end.text = "Sure?" if _sure else "End turn"
+	end.modulate = Color(1.0, 0.35, 0.3) if state.last or _sure else Color.WHITE # the last breath
 	end.modulate.a = 0.45 if busy else 1.0
 	if busy:
 		_say(playback.said)
@@ -362,6 +428,8 @@ func view(warning := "") -> void:
 		var tip := ""
 		if cast and not ahead.bad:
 			tip = "End the turn here for a close call: +1 oxygen." if cast.close else "If panic reaches %d, the %s breaks." % [Rules.limit(state), state.edge]
+		if _sure:
+			tip = "Tap again to end the turn anyway."
 		_say(warning if warning else ahead.words, tip, ahead.bad)
 
 
@@ -390,7 +458,7 @@ func _process(delta: float) -> void:
 	for t in threats:
 		t.set_mood(crew.alarm, _near + beat_ * 0.12)
 	hand.enabled = can_act()
-	fire.want = FIRE[mood] if state.status == "play" and state.hand else 0.0
+	fire.glow = move_toward(fire.glow, FIRE[mood] if state.status == "play" and state.hand else 0.0, delta * 2)
 	_jolt = move_toward(_jolt, 0, delta)
 	var x := 0.0
 	if _jolt > 0 and not Look.still:
@@ -439,6 +507,7 @@ func _input(event: InputEvent) -> void:
 func _pick(i: int) -> void:
 	if not can_act():
 		return
+	_sure = false
 	if Rules.can_play(state, i):
 		hand.pick = i
 		Sounds.play("pick")
@@ -472,6 +541,15 @@ func _single() -> bool:
 	if hand.pick < 0:
 		return false
 	return Rules.aims(state.hand[hand.pick])
+
+
+func _tap_relic(id: String) -> void:
+	var at: int = state.relics.find(id)
+	if intel.shown == intel.RELICS + at:
+		intel.close()
+	else:
+		Sounds.play("pick")
+		intel.open_relic(at, id)
 
 
 func _tap_threat(i: int) -> void:

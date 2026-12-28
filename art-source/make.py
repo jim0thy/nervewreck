@@ -16,7 +16,8 @@ OUT = HERE.parent / 'game' / 'art'
 # name: (drawing, (left, top, width, height), pixels for each unit)
 ART = {'rays': (lambda: g(burstrays(0, 0, K, 26, 34, 5), opacity=.34), (-100, -100, 200, 200), 2)}
 for n, f in THREATS.items(): ART[n] = (f, (-140, -128, 280, 390), 2.6)
-for n in SUIT: ART[n] = (lambda n=n: crew(n), (-64, -60, 128, 120), 3.5)
+for n in SUIT:
+    for mood in range(1 if n == 'Android' else 4): ART[n + ('-%d' % mood if mood else '')] = (lambda n=n, mood=mood: crew(n, mood), (-64, -60, 128, 120), 3.5)
 for n, f in CARDS.items(): ART['card-' + n] = (f, (-40, -32, 80, 64), 4)
 for n, f in MARKS.items(): ART['mark-' + n] = (f, (-12, -12, 24, 24), 5)
 for n, f in ROOMS.items(): ART['map-' + n] = (f, (-14, -14, 28, 28), 5)

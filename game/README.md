@@ -16,7 +16,7 @@ Run the iPhone version from Xcode, not from the phone's home screen, when testin
 ## What to check on the phone
 
 - **Touch:** does swiping a card up feel as good as it does on the first web page?
-- **Vibration:** the heartbeat from panic 65, hits counting up, kills, and a crew member breaking.
+- **Vibration:** the heartbeat from panic 65, hits counting up, kills, a crew member breaking, each stamp of the pay after a fight, and a weld.
 - **Sound:** through the speaker, through headphones, and after a phone call. The heartbeat should stay in time with the music.
 - **Speed:** time from tapping the icon to the first screen, and whether movement stays smooth.
 - **Opening:** it plays once, on the first launch, and a tap skips it. To see it again, delete the app and reinstall it.
@@ -28,7 +28,7 @@ Run the iPhone version from Xcode, not from the phone's home screen, when testin
 
 - `rules/`: the game itself, with no drawing or sound. `data.gd` has every number and name. `rules.gd` reads a run and moves it from room to room. `turn.gd` plays a card or ends a turn. `shop.gd` is the Trader. `words.gd` puts sentences together from the numbers.
 - `fight/`: `fight.gd` shows a fight and takes input, and `playback.gd` plays the steps the rules return. The rest are the pieces of that screen.
-- `screens/`: the opening and title screen (`title.gd`), the map, the panels and what they say, the notices, and the look: colours, lettering and boxes.
+- `screens/`: the opening and title screen (`title.gd`), the map, the panels and what they say, the pay after a fight (`payday.gd`), the full screen for a new weld or relic (`moment.gd`), the notices, and the look: colours, lettering and boxes.
 - `main.gd`: which screen a run is on, records, unlocks and saving.
 - `sounds.gd`: sound effects and vibration. `music.gd`: the music, in layers that follow panic. `main.gd`'s `_score()` says which piece plays where.
 - `store.gd`: the one-off purchase. It is off while the game is being tested, so everything is open. Set `ON` to true to bring it back.
@@ -42,7 +42,7 @@ A piece of the screen that extends `Part` draws itself again only when something
 
 To change a number, change it in `rules/data.gd`. A new card, relic, upgrade or rest also needs a picture, `art/card-<id>.png`. A new threat needs `art/<id>.png` and `sounds/<id>.wav`, and a boss also needs `art/<id>2.png` for its second form.
 
-The look is an ink comic. Every picture is drawn in code: `python3 art-source/make.py`, from the top of the repository, writes them all into `art/`. Threats are in `threats.py`, crew in `crew.py`, cards and symbols in `cards.py`, rooms and decks in `scenes.py`, and the opening and the title lettering in `title.py`. A fight is one room that fills the screen: `fight/page.gd` picks its picture and light, `stage.gd` draws it and the dark that closes in with panic, and `effects.gd` slams a crew panel in for a strong hit. Lettering is Bangers for names and numbers, and Barlow Condensed for sentences, both under the SIL Open Font Licence in `fonts/`.
+The look is an ink comic. Every picture is drawn in code: `python3 art-source/make.py`, from the top of the repository, writes them all into `art/`. Threats are in `threats.py`, crew in `crew.py`, cards and symbols in `cards.py`, rooms and decks in `scenes.py`, and the opening and the title lettering in `title.py`. A fight is one room that fills the screen: `fight/page.gd` picks its picture and light, `stage.gd` draws it and the dark that closes in with panic, and `effects.gd` slams a crew panel in for a strong hit. Each human crew member has four faces, `Marine.png` to `Marine-3.png`: calm, uneasy, terrified and broken, and `Look.face()` picks one. Only cards that would kill something burn, and they burn higher if they would clear the room. Lettering is Bangers for names and numbers, and Barlow Condensed for sentences, both under the SIL Open Font Licence in `fonts/`.
 
 All sound is made in code too, with no recordings, samples or bought music, so there is nothing to license. `python3 sound-source/make.py`, from the top of the repository, writes the effects into `sounds/` and the music into `music/`. Add names to make only those. It needs numpy, scipy and ffmpeg. Every piece of music is in D minor at 120 beats a minute and lasts 16 or 32 seconds, so that any of them can play together. Heartbeats land on the music's sixteenths, and effects with a tune use the notes D F G A C.
 

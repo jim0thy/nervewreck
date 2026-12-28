@@ -26,6 +26,11 @@ func fit(safe: Rect2) -> void:
 	_layout()
 
 
+## Little height, so what is in the panel has to be smaller.
+func short() -> bool:
+	return _safe.size.y < 720
+
+
 ## parts are the controls between the title and the buttons. actions is a list of
 ## [label, Callable]. The first one is the main button.
 func open(title: String, parts: Array, actions: Array) -> void:
@@ -113,7 +118,7 @@ func _spread() -> void:
 		grid.columns = grid.get_meta("wide" if wide else "narrow")
 	var picks := _list.find_children("*", "Control", true, false).filter(func(part: Control) -> bool: return part is Pick)
 	for pick: Pick in picks:
-		pick.zoom = 1.4 if wide else 0.76 if picks.size() > 4 and _safe.size.y < 720 else 1.0
+		pick.zoom = 1.4 if wide else (0.76 if picks.size() > 4 else 0.86) if short() else 1.0
 
 
 func _draw() -> void:

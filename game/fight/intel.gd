@@ -1,5 +1,7 @@
 extends Control
-## Everything one threat can do, starting with what it does next.
+## Everything one threat can do, starting with what it does next. Or what one relic does.
+
+const RELICS := 100 ## added to a relic's place, to tell it from a threat's
 
 var shown := -1
 
@@ -30,6 +32,31 @@ func open(index: int, t: Dictionary, times: int) -> void:
 		row.add_child(when)
 		row.add_child(words)
 		box.add_child(row)
+	_fit(box)
+	show()
+
+
+## What one relic does. at is where it is in the strip.
+func open_relic(at: int, id: String) -> void:
+	close()
+	shown = RELICS + at
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	box.position = Vector2(16, 14)
+	box.size.x = size.x - 32
+	box.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(box)
+	box.minimum_size_changed.connect(_fit.bind(box))
+	var icon := TextureRect.new()
+	icon.texture = Look.card_picture(id)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.custom_minimum_size = Vector2(75, 60)
+	icon.size_flags_vertical = SIZE_SHRINK_CENTER
+	icon.mouse_filter = MOUSE_FILTER_IGNORE
+	box.add_child(icon)
+	var words := Look.prose("[font_size=26][color=#ffd02e]%s[/color][/font_size]\n%s" % [Data.RELICS[id].name, Data.RELICS[id].text], 19)
+	words.size_flags_horizontal = SIZE_EXPAND_FILL
+	box.add_child(words)
 	_fit(box)
 	show()
 

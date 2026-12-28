@@ -67,6 +67,12 @@ static func picture(id: String) -> Texture2D:
 	return _pictures[id]
 
 
+## A crew member's face, which shows how frightened they are. The Android never is.
+static func face(who: String, panic: int, broken := false) -> Texture2D:
+	var fear: int = 3 if broken else {1: 0, 2: 1, 3: 2, 5: 2}[Rules.curve(panic)]
+	return picture(who if fear == 0 or Data.CREW[who].immune else "%s-%d" % [who, fear])
+
+
 ## Rare cards and ones picked up share their picture with the usual one.
 static func card_picture(id: String) -> Texture2D:
 	return picture("card-" + Data.plain(id))

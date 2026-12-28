@@ -75,9 +75,9 @@ mouse_filter = 2
 [node name="Relics" type="HBoxContainer" parent="Column/Scene/Head"]
 layout_mode = 0
 offset_left = 8.0
-offset_top = 8.0
+offset_top = 2.0
 offset_right = 300.0
-offset_bottom = 40.0
+offset_bottom = 46.0
 mouse_filter = 2
 theme_override_constants/separation = 0
 

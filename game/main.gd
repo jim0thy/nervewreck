@@ -3,7 +3,7 @@ extends Control
 
 const SAVE := "user://run.dat"
 const VERSION := 3 ## of a saved run
-const SAVED := ["runs", "playtime", "level", "best", "open", "carry", "seen", "over"] ## kept between runs
+const SAVED := ["runs", "playtime", "level", "best", "open", "carry", "seen", "over", "welded"] ## kept between runs
 
 var state: Dictionary:
 	get: return fight.true_state()
@@ -16,6 +16,7 @@ var open: Array = [] ## the prizes earned so far, which stay earned between runs
 var carry := "" ## what the last run left for the next one
 var seen := false ## the opening has played
 var over := false ## the run is finished with, so there is nothing to go back to
+var welded: Array = [] ## every kind of weld made so far, in any run
 var fresh: Array = [] ## earned in this run
 var _told := false # one notice for a new record is enough
 var _last_touch := 0.0
@@ -26,6 +27,7 @@ var _safe := Rect2()
 @onready var sheet: Control = $Sheet
 @onready var title: Control = $Title
 @onready var toast: Control = $Toast
+@onready var moment: Control = $Moment
 @onready var panels: Node = $Panels
 
 
@@ -40,6 +42,7 @@ func _ready() -> void:
 		save())
 	fight.over.connect(_go)
 	fight.menu_pressed.connect(panels.menu)
+	fight.deck_pressed.connect(func() -> void: panels.deck("Keep playing", func() -> void: pass))
 	map.menu_pressed.connect(panels.menu)
 	map.entered.connect(func(lane: int) -> void:
 		var s := Rules.enter(state, lane)
@@ -94,7 +97,7 @@ func _fit_phone() -> void:
 ## Pictures and panels run to every edge. Words, cards and buttons stay inside the safe area.
 func fit(safe: Rect2) -> void:
 	_safe = safe
-	for part: Control in [fight, map, title, sheet, toast]:
+	for part: Control in [fight, map, title, sheet, moment, toast]:
 		part.fit(safe)
 
 
