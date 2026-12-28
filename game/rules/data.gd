@@ -7,6 +7,10 @@ const RULES := {
 	"patch": 8, # health for taking no card after a fight
 	"team": 3, # when all three crew act in one turn, every threat takes this for each card played so far
 	"rare": 0.125, # how often a found card is its rare version
+	"runner": 0.22, # how often a fight has a Runner in it, if there is space
+	"deeper": 1.3, # how much tougher the threat behind one more door is
+	"lastOxygen": 2, # extra oxygen for the last breath
+	"liftHeal": 12, # health for the ride to the next deck
 	"calm": 40, # below this, cards and devices marked calm count double
 	"curve": [[90, 5], [65, 3], [40, 2], [0, 1]], # [panic at or above, multiplier]
 }
@@ -114,7 +118,7 @@ const UNLOCKS := [
 	{"id": "suppress", "text": "Make two close calls in one run."},
 	{"id": "defib", "text": "Clear a room with 10 health or less."},
 	{"id": "mine", "text": "Run three devices at once."},
-	{"id": "core", "text": "Reach the Captain with all three crew."},
+	{"id": "core", "text": "Reach a boss with all three crew."},
 ]
 
 ## What an attack has unless it says otherwise.
@@ -125,6 +129,8 @@ const MOVE := {
 	"panic": 0, "heal": 0,
 	"shell": 0, # soaks up damage until its next move
 	"choke": 0, # you start your next turn with less oxygen
+	"charge": 0, # dealing this much while it is the next move stops it, and the threat loses its turn
+	"flee": false, # it leaves, and takes its prize with it
 }
 
 ## Moves repeat in order.
@@ -132,25 +138,44 @@ const _THREATS := {
 	"crawler": {"name": "Crawler", "hp": 40, "moves": [
 		{"name": "Claw", "damage": 7},
 		{"name": "Skitter", "damage": 5, "panic": 5},
+		{"name": "Pounce", "damage": 14, "charge": 18},
 		{"name": "Shell up", "damage": 3, "shell": 8}]},
 	"screamer": {"name": "Screamer", "hp": 34, "moves": [
 		{"name": "Wail", "panic": 8},
 		{"name": "Shriek", "damage": 4, "panic": 13},
+		{"name": "Howl", "damage": 6, "panic": 22, "charge": 15},
 		{"name": "Stifle", "panic": 4, "choke": 1}]},
 	"stalker": {"name": "Stalker", "hp": 60, "moves": [
 		{"name": "Hunt", "damage": 4, "fear": true},
 		{"name": "Circle", "damage": 2, "fear": true, "panic": 4},
+		{"name": "Lunge", "damage": 7, "fear": true, "charge": 22},
 		{"name": "Rend", "damage": 2, "hits": 2, "fear": true}]},
 	"bloom": {"name": "Bloom", "hp": 46, "moves": [
 		{"name": "Spread", "damage": 4, "grow": 2},
 		{"name": "Spores", "panic": 7, "heal": 5},
+		{"name": "Burst", "damage": 10, "grow": 1, "choke": 1, "charge": 18},
 		{"name": "Strangle", "damage": 3, "grow": 1, "choke": 1}]},
 	"captain": {"name": "Captain", "hp": 152, "moves": [
 		{"name": "Roll call", "damage": 11, "grow": 1},
 		{"name": "Stare", "damage": 3, "fear": true, "panic": 8},
-		{"name": "Reel in", "damage": 4, "hits": 3},
+		{"name": "Reel in", "damage": 8, "hits": 3, "charge": 34},
 		{"name": "Order", "damage": 6, "panic": 12},
 		{"name": "Close ranks", "shell": 20, "panic": 5}]},
+	"matron": {"name": "Matron", "hp": 128, "moves": [
+		{"name": "Rake", "damage": 6, "hits": 2},
+		{"name": "Hiss", "damage": 5, "panic": 10},
+		{"name": "Crush", "damage": 23, "charge": 30},
+		{"name": "Harden", "damage": 4, "shell": 16}]},
+	"choir": {"name": "Choir", "hp": 140, "moves": [
+		{"name": "Hum", "damage": 7, "panic": 7},
+		{"name": "Discord", "damage": 4, "hits": 3},
+		{"name": "Crescendo", "damage": 10, "panic": 24, "charge": 32},
+		{"name": "Refrain", "damage": 5, "heal": 12, "choke": 1}]},
+	# Never attacks. Caught in time, it leaves better prizes behind.
+	"runner": {"name": "Runner", "hp": 26, "moves": [
+		{"name": "Escapes in 3"},
+		{"name": "Escapes in 2"},
+		{"name": "Escapes next", "flee": true}]},
 }
 
 const ROOMS := {
@@ -159,23 +184,58 @@ const ROOMS := {
 	"salvage": {"name": "Salvage", "prize": "weld two cards, or a relic"},
 	"airlock": {"name": "Airlock", "prize": "rest"},
 	"signal": {"name": "Signal", "prize": "unknown"},
+	"shop": {"name": "Trader", "prize": "whatever you can afford"},
 	"bridge": {"name": "Bridge", "prize": "the way out of this deck"},
 }
-## The ship, from the room you enter by up to the bridge. Each row is shuffled across three
-## lanes. tough and power scale the threats' health and damage in that row.
+## The ship is three decks. tough and power scale the threats' health and damage on each.
+const DECKS := [
+	{"name": "Cargo deck", "boss": "matron", "tough": 1.0, "power": 1.0, "packs": {"first": "early", "rest": "late"}},
+	{"name": "Crew deck", "boss": "choir", "tough": 1.3, "power": 1.15, "packs": {"first": "late", "rest": "late"}},
+	{"name": "Command deck", "boss": "captain", "tough": 1.6, "power": 1.3, "packs": {"first": "late", "rest": "deep"}},
+]
+## One deck, from the room you enter by up to the bridge. Each row is shuffled across three
+## lanes. tough and power scale the threats again by row.
 const ROWS := [
 	{"rooms": ["fight", "fight", "fight"], "tough": 0.85, "power": 1.0},
 	{"rooms": ["salvage", "signal", "fight"], "tough": 0.95, "power": 1.0},
-	{"rooms": ["fight", "nest", "fight"], "tough": 1.1, "power": 1.1},
-	{"rooms": ["airlock", "signal", "salvage"], "tough": 1.1, "power": 1.1},
+	{"rooms": ["fight", "nest", "fight"], "tough": 1.05, "power": 1.05},
+	{"rooms": ["shop", "shop", "shop"], "tough": 1.05, "power": 1.05}, # every route passes a Trader
+	{"rooms": ["fight", "fight", "nest"], "tough": 1.1, "power": 1.1},
+	{"rooms": ["airlock", "signal", "shop"], "tough": 1.1, "power": 1.1},
 	{"rooms": ["fight", "nest", "fight"], "tough": 1.2, "power": 1.15},
-	{"rooms": ["airlock", "airlock", "airlock"], "tough": 1.2, "power": 1.15}, # every route can rest before the Captain
+	{"rooms": ["airlock", "airlock", "airlock"], "tough": 1.2, "power": 1.15}, # every route can rest before the boss
 	{"rooms": ["bridge"], "tough": 1.1, "power": 1.1},
 ]
 const PACKS := {
 	"early": [["crawler", "screamer"], ["stalker"], ["bloom", "screamer"], ["crawler", "crawler"]],
 	"late": [["stalker", "screamer"], ["stalker", "bloom"], ["crawler", "bloom"], ["crawler", "screamer", "crawler"]],
+	"deep": [["stalker", "stalker"], ["stalker", "bloom", "screamer"], ["crawler", "bloom", "crawler"], ["screamer", "stalker", "screamer"]],
 	"nest": [["stalker", "screamer", "crawler"], ["stalker", "bloom", "crawler"], ["bloom", "screamer", "bloom"]],
+}
+## What can be waiting behind one more door.
+const BEYOND := ["stalker", "bloom", "crawler"]
+
+## Scrap is earned by fighting, and by fighting boldly, and spent at a Trader.
+const SCRAP := {
+	"fight": 4, "nest": 6, "bridge": 12, "door": 4, "runner": 4,
+	"close": 2, "break": 1, "overkill": 1,
+	"over": 10, # damage beyond a kill that counts as overkill
+	"per": 5, "most": 3, "vault": 6, # savings: 1 more for each 5 you hold, up to 3, or 6 with a Strongbox
+}
+const PRICES := {
+	"card": 5, "rare": 9, "relic": 14, "weld": 8, "upgrade": 16, "heal": 5, "remove": 5,
+	"reroll": 2, # and 1 more each time
+	"nerve": 4, # panic for each scrap you are short
+	"bandage": 14, # health the Trader's bandages give
+}
+## Lasting changes, one of each. icon borrows a card's picture for now.
+const UPGRADES := {
+	"tank": {"name": "Spare Tank", "icon": "airline", "text": "Every fight starts with 1 more oxygen."},
+	"vest": {"name": "Hard Suit", "icon": "bulwark", "text": "Your health can reach 10 more, and you recover 10 now."},
+	"hand": {"name": "Deep Pockets", "icon": "scan", "text": "Draw 1 more card every turn."},
+	"drill": {"name": "Weak Points", "icon": "breach", "text": "Charging attacks take a quarter less damage to break."},
+	"vault": {"name": "Strongbox", "icon": "battery", "text": "Savings pay up to 6 scrap after a fight, instead of 3."},
+	"deal": {"name": "Old Friends", "icon": "tags", "text": "Everything a Trader sells costs a quarter less."},
 }
 
 ## Higher levels hit harder and frighten more. Health moves less, so fights don't get longer.
