@@ -9,6 +9,15 @@ var _now := {}
 
 func fit(above: float, _below: float) -> void:
 	_above = above
+	if visible: # the screen changed while it was showing
+		await get_tree().process_frame
+		_place()
+
+
+func _place() -> void:
+	size.y = 62
+	var bottom: float = place.call()
+	position.y = bottom - size.y if bottom else _above
 
 
 func add(icon: String, title: String, words: String) -> void:
@@ -17,9 +26,7 @@ func add(icon: String, title: String, words: String) -> void:
 		return
 	while _queue:
 		_now = _queue[0]
-		size.y = 62
-		var bottom: float = place.call()
-		position.y = bottom - size.y if bottom else _above
+		_place()
 		show()
 		queue_redraw()
 		Sounds.play("unlock")

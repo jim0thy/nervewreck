@@ -1,6 +1,7 @@
 extends Control
 ## The panel that rises from the bottom with a title, some content and its buttons.
 
+var column := Rect2(0, 0, 390, 844) ## the part of the screen to use
 var go: Button ## the main button of what is open now
 var _above := 0.0 # covered by the phone
 var _below := 0.0
@@ -70,12 +71,12 @@ func _process(_delta: float) -> void:
 
 
 func _layout() -> void:
-	var wide := minf(480, size.x)
+	var wide := column.size.x
 	var full := _list.get_combined_minimum_size().y
 	var tall := minf(full, size.y - maxf(20, _above) - maxf(14, _below) - 26)
 	_scroll.clip_contents = full > tall # otherwise a tilted card may poke out
 	_scroll.size = Vector2(wide - 36, tall)
-	_scroll.position = Vector2((size.x - wide) / 2 + 18, size.y - tall - maxf(14, _below))
+	_scroll.position = Vector2(column.position.x + 18, size.y - tall - maxf(14, _below))
 	queue_redraw()
 
 

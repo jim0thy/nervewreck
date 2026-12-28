@@ -16,6 +16,7 @@ Run the iPhone version from Xcode, not from the phone's home screen, when testin
 - **Sound:** through the speaker, through headphones, and after a phone call.
 - **Speed:** time from tapping the icon to the first screen, and whether movement stays smooth.
 - **Leaving:** close the app mid-fight and open it again.
+- **iPhone Duo:** build with Xcode 27.1 or later, or iOS shows the game in a smaller box. Run it in the Duo simulator closed, open both ways up, and beside another app. Fold and unfold it mid-fight, with a panel open, and while holding a card. Nothing should sit under the side bar.
 - **Shop:** Menu > Try the shop. Buy, cancel, restore, then delete the app, reinstall and restore.
 
 ## What is where

@@ -1,6 +1,7 @@
 extends Control
 ## The whole game: which screen a run is on, records, unlocks and saving.
 
+const WIDEST := 480.0 ## the game never gets wider than this
 const SAVE := "user://run.dat"
 const SAVED := ["runs", "playtime", "level", "best", "open"] ## kept between runs
 
@@ -15,6 +16,7 @@ var open: Array = [] ## the prizes earned so far, which stay earned between runs
 var fresh: Array = [] ## earned in this run
 var _told := false # one notice for a new record is enough
 var _last_touch := 0.0
+var _safe := Rect2()
 
 @onready var fight: Control = $Fight
 @onready var map: Control = $Map
@@ -41,6 +43,7 @@ func _ready() -> void:
 		Sounds.buzz(60, 0.4)
 		show_run(s))
 	get_viewport().size_changed.connect(_fit_phone)
+	resized.connect(_fit_phone)
 	_fit_phone()
 
 	await get_tree().process_frame # the containers lay themselves out first
@@ -59,21 +62,32 @@ func _ready() -> void:
 	_beat()
 
 
-## Keeps text and buttons clear of the notch and the home bar.
+## The part of the screen that nothing covers: no notch, home bar or side bar. A foldable
+## phone changes it, and the size of the screen, while the game runs.
+func _safe_area() -> Rect2:
+	var all := Rect2(Vector2.ZERO, size)
+	if not OS.has_feature("mobile"):
+		return all
+	var scale_down := size.y / DisplayServer.window_get_size().y
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	return Rect2(safe.position * scale_down, safe.size * scale_down).intersection(all)
+
+
 func _fit_phone() -> void:
-	var above := 0.0
-	var below := 0.0
-	if OS.has_feature("mobile"):
-		var safe := DisplayServer.get_display_safe_area()
-		var scale_down := size.y / DisplayServer.window_get_size().y
-		above = safe.position.y * scale_down
-		below = maxf(0, size.y - safe.end.y * scale_down)
-	var side := maxf(0, (size.x - 480) / 2)
+	fit(_safe_area())
+
+
+## Puts the game in a column in the middle of the safe area. Only the backdrop runs under the rest.
+func fit(safe: Rect2) -> void:
+	_safe = safe
+	var side := maxf(0, (safe.size.x - WIDEST) / 2)
+	var column := safe.grow_individual(-side, 0, -side, 0)
 	for part: Control in [fight, map, toast]:
-		part.offset_left = side
-		part.offset_right = -side
+		part.offset_left = column.position.x
+		part.offset_right = column.end.x - size.x
+	sheet.column = column
 	for part: Control in [fight, map, toast, sheet]:
-		part.fit(above, below)
+		part.fit(column.position.y, size.y - column.end.y)
 	$Crt.material.set_shader_parameter("height", size.y)
 
 
@@ -133,6 +147,8 @@ func _progress() -> void:
 ## The heart runs on its own clock; the picture, sound and vibration all follow it.
 func _beat() -> void:
 	while is_inside_tree():
+		if OS.has_feature("mobile") and _safe_area() != _safe: # the side bar can move without the size changing
+			_fit_phone()
 		var panic: int = state.panic
 		var gap := 60.0 / minf(155, 50 + panic)
 		if not fight.gauge.flat:

@@ -17,6 +17,12 @@ var _from := Vector2.ZERO
 var _move := Vector2.ZERO
 
 
+func _ready() -> void:
+	resized.connect(func() -> void:
+		_drag = -1 # the screen changed under the thumb
+		settle())
+
+
 ## Keeps the cards that are still held, deals new ones in, and throws played ones away.
 func show_cards(ids: Array, faces: Array, thrown_to := Vector2.INF) -> void:
 	var old := _cards.duplicate()

@@ -55,6 +55,7 @@ func _ready() -> void:
 		if not playback.busy:
 			menu_pressed.emit())
 	resized.connect(_layout)
+	resized.connect(intel.close) # its lines are as wide as the screen was
 
 
 ## above and below are the parts of the screen that the phone covers.
@@ -75,11 +76,11 @@ func set_intro(on: bool) -> void:
 	for t in threats:
 		t.bare = on
 		t.queue_redraw()
-	column.offset_bottom = -size.y * 0.34 if on else 0.0
 	_layout()
 
 
 func _layout() -> void:
+	column.offset_bottom = -size.y * 0.34 if _intro else 0.0
 	row.offset_bottom = -90.0 if _intro else -44 + minf(24, row.offset_top - SCENE_HEAD)
 	for t in threats:
 		t.custom_minimum_size.x = 250.0 if threats.size() == 1 else minf(158, (size.x - 12) / threats.size())
