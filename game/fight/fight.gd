@@ -15,6 +15,7 @@ const JOLT := [0.0, -1.0, 0.8, -0.5, 0.25, 0.0]
 var state := {} ## what is on the screen
 var locked := false ## a panel is open over the fight
 var threats: Array[Threat] = []
+var _standing: Array = [] # the threats still alive when the room was last laid out
 var _drawn := [] # the fight and threats that are on the screen
 var _pulse := 0.0
 var _jolt := 0.0
@@ -22,7 +23,9 @@ var _jolt_power := 0.0
 var _intro := false
 var _shape := Look.PHONE
 var _safe := Rect2()
-var _reach := 1.0
+var _near := 0.0 # how close the threats have come, from 0 to 1
+var _punch := 0.0
+var _tags := Control.new()
 var _rule := {}
 var _strip := Control.new()
 
@@ -55,6 +58,9 @@ func _ready() -> void:
 	_strip.mouse_filter = MOUSE_FILTER_IGNORE
 	_strip.draw.connect(_draw_rule)
 	scene.add_child(_strip)
+	_tags.mouse_filter = MOUSE_FILTER_IGNORE
+	for part: Control in [_tags, stage.front]: # over the threats, under everything else
+		row.add_sibling(part)
 	hand.picked.connect(_pick)
 	hand.aimed.connect(_aim)
 	hand.played.connect(func(i: int) -> void: _run(Rules.play(state, i)))
@@ -135,16 +141,17 @@ func set_intro(on: bool) -> void:
 	$Column/Scene/Head.visible = not on
 	for t in threats:
 		t.bare = on
-		t.queue_redraw()
+		t.tag.queue_redraw()
 	_layout()
 
 
-## Lays the panels out in the scene: the threats in a strip, and the crew in one under it,
-## or beside it on a wide screen.
+## Stands the threats in the room, side by side, with the crew's heads in the corner. When one
+## falls the others close up.
 func _layout() -> void:
 	_place_column()
 	stage.size = scene.size
-	var area := Rect2(_safe.position.x + 8, 0, minf(_safe.size.x, size.x) - 16, scene.size.y - 8)
+	stage.front.size = scene.size
+	var area := Rect2(_safe.position.x + 4, 0, minf(_safe.size.x, size.x) - 8, scene.size.y - 8)
 	_strip.visible = not _rule.is_empty() and not _intro and area.end.y - _safe.position.y > 150 # with less, walking in has to do
 	_strip.position = Vector2(area.position.x, _safe.position.y + SCENE_HEAD + 2)
 	_strip.size = Vector2(area.size.x, RULE_H)
@@ -154,19 +161,20 @@ func _layout() -> void:
 	area.size.y -= top
 	if area.size.x < 50 or area.size.y < 50:
 		return
-	var foes := area
-	crew.visible = not _intro and (_shape == Look.WIDE or area.size.y > 190) # on a short screen the threats need the room
-	if crew.visible and _shape == Look.WIDE:
-		foes.size.x -= 170 + Page.GAP * 2
-		crew.lay(Rect2(foes.end.x + Page.GAP * 2, area.position.y, 170, area.size.y), true)
-	elif crew.visible:
-		var tall := clampf(area.size.y * 0.21, 44, 130)
-		foes.size.y -= tall + Page.GAP
-		crew.lay(Rect2(area.position.x, foes.end.y + Page.GAP, area.size.x, tall), false)
-	if threats:
-		var panels := Page.strip(foes, threats.map(func(t: Threat) -> float: return Page.weight(t.id)), stage.setting == "nest")
-		for i in threats.size():
-			threats[i].lay(panels[i], foes)
+	crew.visible = not _intro and area.size.y > 190 # on a short screen the threats need the room
+	if crew.visible:
+		var tall := clampf(area.size.y * 0.17, 42, 76)
+		area.size.y -= tall + 4
+		crew.lay(Rect2(area.position.x + 4, area.end.y + 4, tall * 3.9, tall))
+	var here := threats.filter(func(t: Threat) -> bool: return t.alive() or _intro)
+	if here.is_empty():
+		return
+	var total: float = here.reduce(func(sum: float, t: Threat) -> float: return sum + Page.weight(t.id), 0.0)
+	var x := area.position.x
+	for t: Threat in here:
+		var wide := area.size.x * Page.weight(t.id) / total
+		t.lay(Rect2(x, area.position.y, wide, area.size.y), scene.size.y - area.end.y)
+		x += wide
 
 
 ## Follows the shaking stage. On the first screen it leaves room for the words.
@@ -223,16 +231,17 @@ func render(thrown_to := Vector2.INF) -> void:
 
 func _place_threats() -> void:
 	for t in threats:
+		t.tag.queue_free()
 		t.queue_free()
 	threats.clear()
 	stage.setting = Page.setting(state)
+	stage.hazard = Rules.hazard(state)
 	for i: int in state.threats.size():
 		var t := Threat.new(state.threats[i].id, i)
 		t.tapped.connect(_tap_threat.bind(i))
-		t.setting = stage.setting
-		t.hazard = Rules.hazard(state)
 		t.bare = _intro
 		row.add_child(t)
+		_tags.add_child(t.tag)
 		threats.append(t)
 	_layout()
 
@@ -286,7 +295,13 @@ func view(warning := "") -> void:
 	var times := Rules.mult(then)
 	for i in threats.size():
 		var ahead_of: Dictionary = then.threats[i] if then.threats[i].id == state.threats[i].id else {"hp": 0, "charge": 0} # something else has taken its place
-		threats[i].show_state(state.threats[i], ahead_of, i == state.target, times)
+		threats[i].show_state(state.threats[i], ahead_of, i == state.target and Rules.living(state).size() > 1, times)
+	var standing := threats.filter(func(t: Threat) -> bool: return t.alive())
+	if threats:
+		row.move_child(threats[state.target], -1) # in front of the others
+	if standing != _standing:
+		_standing = standing
+		_layout()
 	var actor: String = Data.CARDS[state.hand[hand.pick]].crew if picked else state.edge
 	crew.show_state(state, state.edge if actor == "" or Data.CREW[actor].immune else actor)
 	hand.modulate = Color(0.6, 0.6, 0.6) if busy else Color.WHITE
@@ -316,12 +331,17 @@ func _process(delta: float) -> void:
 		return
 	# The mood of the room follows panic alone, whatever relics do to the multiplier.
 	var mood := Rules.curve(state.panic)
-	crew.alarm = move_toward(crew.alarm, 1.0 if state.last else ALARM[mood], delta * 1.6)
+	var wanted: float = 1.0 if state.last else ALARM[mood]
+	crew.alarm = move_toward(crew.alarm, wanted, delta * 1.6)
+	stage.alarm = crew.alarm
 	stage.drained = state.last and state.status == "play"
 	_pulse = move_toward(_pulse, 0, delta * 3)
-	_reach = lerpf(_reach, 0.7 if state.last else 1.1 - state.panic * 0.0035, 1 - exp(-delta * 4))
+	_near = lerpf(_near, 1.0 if state.last else state.panic / 100.0, 1 - exp(-delta * 4))
+	# With each heartbeat they come a little closer and the dark closes in.
+	var beat_ := _pulse if state.panic >= 65 or state.last else 0.0
+	stage.reach = 1.2 - _near * 0.45 - beat_ * 0.07
 	for t in threats:
-		t.set_mood(crew.alarm, _reach - (_pulse * 0.08 if state.panic >= 65 else 0.0))
+		t.set_mood(crew.alarm, _near + beat_ * 0.12)
 	hand.enabled = can_act()
 	fire.want = FIRE[mood] if state.status == "play" and state.hand else 0.0
 	_jolt = move_toward(_jolt, 0, delta)
@@ -331,6 +351,21 @@ func _process(delta: float) -> void:
 		x = lerpf(JOLT[int(at)], JOLT[mini(5, int(at) + 1)], fmod(at, 1)) * _jolt_power
 	stage.position = Vector2(x, x / 3)
 	_place_column()
+	_punch = move_toward(_punch, 0, delta * 5)
+	stage.scale = Vector2.ONE * (1 + 0.2 * _punch * _punch)
+	for t in threats:
+		t.zoom = stage.scale.x
+
+
+## The view jumps in at a place on the screen, and the room turns to light and lines.
+func impact(at: Vector2, colour: Color, time: float) -> void:
+	if Look.still:
+		return
+	stage.impact(at, colour, time)
+	stage.pivot_offset = at - scene.global_position
+	for t in threats:
+		t.zoom_at = at
+	_punch = 1.0
 
 
 ## power runs from 0 to 1.
