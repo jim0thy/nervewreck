@@ -41,7 +41,7 @@ A piece of the screen that extends `Part` draws itself again only when something
 
 To change a number, change it in `rules/data.gd`. A new card, relic, upgrade or rest also needs a picture, `art/card-<id>.png`. A new threat needs `art/<id>.png` and `sounds/<id>.wav`, and a boss also needs `art/<id>2.png` for its second form.
 
-The look is an ink comic. Every picture is drawn in code: `python3 art-source/make.py`, from the top of the repository, writes them all into `art/`. Threats are in `threats.py`, crew in `crew.py`, cards and symbols in `cards.py`, and rooms and decks in `scenes.py`. `fight/page.gd` cuts a fight into slanted panels, and gives each kind of room its setting, paper and colours. Lettering is Bangers for names and numbers, and Barlow Condensed for sentences, both under the SIL Open Font Licence in `fonts/`.
+The look is an ink comic. Every picture is drawn in code: `python3 art-source/make.py`, from the top of the repository, writes them all into `art/`. Threats are in `threats.py`, crew in `crew.py`, cards and symbols in `cards.py`, and rooms and decks in `scenes.py`. A fight is one room that fills the screen: `fight/page.gd` picks its picture and light, `stage.gd` draws it and the dark that closes in with panic, and `effects.gd` slams a crew panel in for a strong hit. Lettering is Bangers for names and numbers, and Barlow Condensed for sentences, both under the SIL Open Font Licence in `fonts/`.
 
 ## Checks
 

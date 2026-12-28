@@ -71,6 +71,38 @@ func sparks(at: Vector2, colour: Color, count: int, far: float) -> void:
 		_bits.append([at, Vector2.from_angle(randf() * TAU) * randf_range(50, 50 + far) / life, colour if i % 3 else Color.WHITE, life, life])
 
 
+## Slanted panels slam in across the screen, one for each of these crew members. box is the
+## strip they fill.
+func cut_in(crew: Array, box: Rect2) -> void:
+	if Look.still:
+		return
+	var wide := (box.size.x + 60) / crew.size()
+	for i in crew.size():
+		var who: String = crew[i]
+		var panel := Control.new()
+		panel.mouse_filter = MOUSE_FILTER_IGNORE
+		panel.size = Vector2(wide, box.size.y)
+		panel.draw.connect(func() -> void:
+			var shape := PackedVector2Array([Vector2(22, 0), Vector2(wide + 18, 0), Vector2(wide - 22, box.size.y), Vector2(-18, box.size.y)])
+			Look.draw_shape(panel, shape, Look.CREW[who][0], Look.INK, 7, 4)
+			var side := wide * 1.4
+			Page.through(panel, shape, Look.picture("rays"), Rect2(panel.size / 2 - Vector2(side, side) / 2, Vector2(side, side)))
+			var k := minf(1.9, box.size.y / 78)
+			Page.through(panel, shape, Look.picture(who), Rect2(Vector2(wide * (0.5 if crew.size() > 1 else 0.3) - 64 * k, box.size.y - 92 * k), Vector2(128, 120) * k))
+			Look.draw_shape(panel, shape, Look.NONE, Look.TEXT, 2.4))
+		add_child(panel)
+		move_child(panel, i) # under the numbers
+		var home := box.position + Vector2(-30 + i * wide, 0) - global_position
+		var out := Vector2(size.x + 60, 0) * (1 if i % 2 else -1)
+		panel.position = home + out
+		var t := panel.create_tween()
+		t.tween_interval(i * 0.05)
+		t.tween_property(panel, "position", home, 0.09).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		t.tween_property(panel, "position", home - out * 0.03, 0.3)
+		t.tween_property(panel, "position", home - out, 0.13).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		t.tween_callback(panel.queue_free)
+
+
 ## A dead creature flies apart like cut paper.
 func shatter(threat: Threat) -> void:
 	if Look.still:
