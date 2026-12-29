@@ -277,6 +277,7 @@ func _show(step: Dictionary, before: Dictionary) -> void:
 ## Attacks that were broken, the Runner caught, and attacks that have begun to charge.
 func _show_charges(step: Dictionary, before: Dictionary) -> void:
 	var effects: Control = fight.effects
+	var stunned := _still_there(step.state, before).filter(func(i: int) -> bool: return step.state.threats[i].stunned and not before.threats[i].stunned)
 	for i: int in _still_there(step.state, before):
 		var t: Dictionary = step.state.threats[i]
 		var was: Dictionary = before.threats[i]
@@ -300,7 +301,10 @@ func _show_charges(step: Dictionary, before: Dictionary) -> void:
 			effects.sparks(at + Vector2(0, 40), Look.GOLD, 26, 170)
 			fight.threats[i].flinch(1)
 			fight.shake(0.8)
-			effects.banner(_in_scene(0, 0.62).y, Rules.move(was).name + " broken", "The %s loses its turn" % Data.THREATS[t.id].name, Look.ORANGE)
+			if stunned.size() == 1:
+				effects.banner(_in_scene(0, 0.62).y, Rules.move(was).name + " broken", "The %s loses its turn" % Data.THREATS[t.id].name, Look.ORANGE)
+			elif i == stunned[0]: # one for all of them
+				effects.banner(_in_scene(0, 0.62).y, "%d threats stunned" % stunned.size(), "They lose their next turn", Look.ORANGE)
 		elif t.charge > 0 and not was.charge and t.hp > 0:
 			Sounds.play("charge")
 

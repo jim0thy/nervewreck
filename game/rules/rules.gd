@@ -134,7 +134,7 @@ static func base_damage(s: Dictionary, c: Dictionary) -> int:
 ## Whether a card is meant for one threat.
 static func aims(id: String) -> bool:
 	var c: Dictionary = Data.CARDS[id]
-	return (c.damage and not c.all) or c.mark or c.stun
+	return (c.damage and not c.all) or c.mark or (c.stun and not c.all)
 
 
 ## The cards played this turn that can be drawn again. Once a turn, when a crew member is lost
@@ -405,6 +405,13 @@ static func can_weld(s: Dictionary, id: String) -> bool:
 	return parts and parts.all(func(part: String) -> bool: return part in s.cards)
 
 
+## Whether this is the missing half of a weld that has no starting card in it, which would
+## otherwise almost never come together.
+static func completes(s: Dictionary, id: String) -> bool:
+	return Data.CARDS.values().any(func(c: Dictionary) -> bool:
+		return id in c.from and c.from.all(func(part: String) -> bool: return not Data.CARDS[part].core and (part == id or part in s.cards)))
+
+
 static func weld(s: Dictionary, id: String) -> void:
 	for part: String in Data.CARDS[id].from:
 		s.cards.erase(part)
@@ -418,9 +425,14 @@ static func found_cards(s: Dictionary, rare := false) -> Array:
 		return _offer(s, "card", Data.CARDS, func(id: String, c: Dictionary) -> bool:
 			return not (c.from or c.token or c.rare) and (c.of == "" or c.of in s.stats.breaks) and c.crew in s.crew and have.call(id) == owned)
 	var order: Array = pool.call(false) + pool.call(true)
+	var partners := order.filter(func(o: Dictionary) -> bool: return completes(s, o.id) and not have.call(o.id))
+	var half: Dictionary = partners[0] if partners and chance(s, Data.RULES.partner) else {}
+	if half: # never the rare one, which can't be welded
+		order.erase(half)
+		order.push_front(half)
 	var picks := order.slice(0, 2) + shuffle(s, order.slice(2)).slice(0, 1)
 	for o: Dictionary in picks:
-		if rare or _random(s) < Data.RULES.rare:
+		if o != half and (rare or _random(s) < Data.RULES.rare):
 			o.id += "+"
 	return picks
 

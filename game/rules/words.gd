@@ -74,7 +74,7 @@ static func effect(s: Dictionary, i: int) -> Dictionary:
 		if d.air: bits.append(["+%d" % d.air, "%d more oxygen every turn" % d.air])
 	if c.damage: bits.append([str(w.damage), "%d damage%s" % [w.damage, _all(c.all)]])
 	if c.mark: bits.append(["+%d" % c.mark, "every hit on it does %d more this turn" % c.mark])
-	if c.stun: bits.append(["Stun", "the threat loses its next turn"])
+	if c.stun: bits.append(["Stun", "every threat loses its next turn" if c.all else "the threat loses its next turn"])
 	if c.block: bits.append([str(w.block), "block %d" % w.block])
 	if c.heal: bits.append(["+%d" % c.heal, "heal %d" % c.heal])
 	if c.setPanic >= 0: bits.append([str(c.setPanic), "set panic to %d" % c.setPanic])
@@ -87,16 +87,17 @@ static func effect(s: Dictionary, i: int) -> Dictionary:
 	if c.stagger > 1: bits.append(["", "breaks attacks ×%d" % c.stagger])
 	if c.pierce: bits.append(["", "goes through shell"])
 	if c.pain: bits.append(["", "costs you %d health" % c.pain])
-	if c.debt: bits.append(["", "%d less oxygen next turn" % c.debt])
+	if c.debt > 0: bits.append(["", "%d less oxygen next turn" % c.debt])
+	if c.debt < 0: bits.append(["+%d air" % -c.debt, "%d more oxygen next turn" % -c.debt])
 	face.big = bits[0][0]
 	face.long = ", ".join(bits.map(func(b: Array) -> String: return b[1]))
-	if c.panic > 0 or (c.panic and (c.damage or c.block)):
+	if c.panic > 0 or (c.panic and (c.damage or c.block or c.draw)):
 		face.small = signed(c.panic) + " panic"
 	return face
 
 
 static func _kind(c: Dictionary) -> String:
-	return "each turn" if c.device else "every hit" if c.mark else "one attack" if c.stun else "damage" if c.damage else "block" if c.block else "health" if c.heal else "panic" if c.panic else "once" if c.once else ""
+	return "each turn" if c.device else "every hit" if c.mark else ("every attack" if c.all else "one attack") if c.stun else "damage" if c.damage else "block" if c.block else "health" if c.heal else "panic" if c.panic else "next turn" if c.debt < 0 else "once" if c.once else ""
 
 
 static func _all(all: bool) -> String:
@@ -192,7 +193,7 @@ static func sentence(c: Dictionary) -> String:
 	if c.stagger > 1: bits.append("counts ×%d towards breaking an attack" % c.stagger)
 	if c.pierce: bits.append("goes straight through a shell")
 	if c.mark: bits.append("everything that hits one threat this turn does %d more" % c.mark)
-	if c.stun: bits.append("one threat loses its next turn")
+	if c.stun: bits.append("%s threat loses its next turn" % ("every" if c.all else "one"))
 	if c.block: bits.append("block %d%s%s" % [c.block, twice, ", and 1 more for every 10 panic" if c.numb else ""])
 	if c.heal: bits.append("heal %d" % c.heal)
 	if c.setPanic >= 0: bits.append("set panic to %d" % c.setPanic)
@@ -201,7 +202,7 @@ static func sentence(c: Dictionary) -> String:
 	if c.air: bits.append("gain %d oxygen" % c.air)
 	if c.draw: bits.append("draw %d" % c.draw)
 	if c.pain: bits.append("costs you %d health, but never your last" % c.pain)
-	if c.debt: bits.append("%d less oxygen next turn" % c.debt)
+	if c.debt: bits.append("%d %s oxygen next turn" % [absi(c.debt), "less" if c.debt > 0 else "more"])
 	if c.once: bits.append("works once a fight")
 	var words := "; ".join(bits)
 	return "%s%s. Costs %d oxygen." % [words[0].to_upper(), words.substr(1), c.cost]

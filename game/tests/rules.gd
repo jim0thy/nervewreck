@@ -105,6 +105,26 @@ func _check_cards() -> void:
 	s.target = 1
 	s = last(Rules.end_turn(last(Rules.play(s, 0))))
 	same([s.threats[1].id, Rules.move(s.threats[1]).hatch], ["egg", true], "an egg waits a turn")
+	# A Distress Call stuns everything, once a fight. A Scream breaks attacks on all sides.
+	s = fight({"panic": 40, "threats": [big.call({"step": 2, "charge": 18}), foe("screamer")]}, ["distress"])
+	same([Rules.aims("distress"), Rules.aims("decoy")], [false, true], "nothing to aim at")
+	s = last(Rules.play(s, 0))
+	same([s.panic, s.spent, s.threats.map(func(t: Dictionary) -> bool: return t.stunned), Rules.forecast(s).damage, Rules.forecast(s).panic], [70, ["distress"], [true, true], 0, 70], "a distress call")
+	s = last(Rules.play(fight({"panic": 95, "threats": [big.call()]}, ["distress"]), 0))
+	same([s.crew.has("Medic"), s.threats[0].stunned], [false, false], "a distress call that breaks its caller")
+	s = last(Rules.play(fight({"panic": 0, "threats": [big.call({"step": 2, "charge": 10}), big.call({"step": 2, "charge": 11})]}, ["scream"]), 0))
+	same(s.threats.map(func(t: Dictionary) -> Array: return [t.hp, t.charge, t.stunned]), [[98, 0, true], [98, 1, false]], "a scream")
+	s = last(Rules.play(fight({"panic": 0, "threats": [big.call()]}, ["o2"]), 0))
+	same([s.oxygen, last(Rules.end_turn(s)).oxygen], [2, 5], "an oxygen tank")
+	s = Rules.new_run(1, CREW)
+	s.cards += ["scream", "radio", "o2"]
+	same(["distress", "fireball"].map(func(id: String) -> bool: return Rules.can_weld(s, id)), [true, true], "what they weld into")
+	s.cards.erase("radio")
+	same(["radio", "scream", "breach"].map(func(id: String) -> bool: return Rules.completes(s, id)), [true, false, false], "the missing half")
+	var found := range(400).filter(func(i: int) -> bool:
+		s.seed = i * 7919
+		return Rules.found_cards(s).any(func(o: Dictionary) -> bool: return o.id == "radio")).size()
+	same(found > 140 and found < 230, true, "found more often: %d in 400" % found)
 	s = last(Rules.play(fight({"panic": 0, "health": 2, "threats": [big.call()]}, ["grit", "cry", "numb"]), 0))
 	same([s.health, s.status], [1, "play"], "never your last health")
 	s.panic = 40
