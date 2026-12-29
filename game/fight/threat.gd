@@ -213,7 +213,7 @@ func _draw_egg() -> void:
 	tag.draw_circle(at, 14, Look.INK, true, -1, true)
 	tag.draw_circle(at, 11.4, Look.HOT if soon else Look.TEXT, true, -1, true)
 	Look.text(tag, at, str(left), 20, Look.TEXT if soon else Look.INK, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
-	var words := "%d → %d" % [_t.hp, _after.hp] if _after.hp < _t.hp else str(_t.hp)
+	var words := "%d to %d" % [_t.hp, _after.hp] if _after.hp < _t.hp else str(_t.hp)
 	var w := maxf(44, Look.measure(words, 17, true) + 16)
 	var plate := Rect2((size.x - w) / 2, size.y - 14, w, 20)
 	Look.draw_shape(tag, Look.cut(plate), Look.INK, Look.GOLD if _aimed else Look.INK, 2.4)
@@ -266,7 +266,7 @@ func _draw_marks() -> void:
 
 
 func _draw_health() -> void:
-	var hp := "%d → %d" % [_t.hp, _after.hp] if _after.hp < _t.hp else str(_t.hp)
+	var hp := "%d to %d" % [_t.hp, _after.hp] if _after.hp < _t.hp else str(_t.hp)
 	var words := "%s %s" % [Data.THREATS[id].name, hp]
 	var w := minf(size.x - 14, 170)
 	if brood or Look.measure(words, 18, true) > w - 10:
@@ -311,7 +311,7 @@ func _draw_charge() -> void:
 		var inside := box.grow(-4)
 		inside.size.x *= minf(1, float(left) / _move.charge)
 		Look.draw_shape(_bar, Look.cut(inside, 3), Look.BROWN)
-	var words := "Kills it" if _after.hp <= 0 else "Breaks it" if left == 0 else "%d → %d" % [_t.charge, left] if left < _t.charge else "%d to break" % left
+	var words := "Kills it" if _after.hp <= 0 else "Breaks it" if left == 0 else "%d to %d" % [_t.charge, left] if left < _t.charge else "%d to break" % left
 	Look.inked(_bar, box.get_center(), words, 17 if _short() else 19, Look.GOLD, 5)
 
 

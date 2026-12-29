@@ -130,8 +130,9 @@ func fit(safe: Rect2) -> void:
 	for bar: Control in [gauge, vitals]:
 		bar.size_flags_horizontal = SIZE_EXPAND_FILL
 	info.custom_minimum_size.x = 232 if wide else 0
+	info.add_theme_constant_override("margin_right", 16 if wide else 62) # room for the pile
 	for line: Label in [top, sub]:
-		line.custom_minimum_size.x = 200 if wide else 300
+		line.custom_minimum_size.x = 200 if wide else 280
 	footer.custom_minimum_size.x = 214 if wide else 0
 	table.size_flags_horizontal = SIZE_EXPAND_FILL
 	air.custom_minimum_size.y = 60 if wide else 0

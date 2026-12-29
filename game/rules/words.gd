@@ -132,7 +132,7 @@ static func outlook(s: Dictionary, cast: Dictionary) -> Dictionary:
 		if cast.dead:
 			words += ". That kills you."
 		elif cast.breaks:
-			words += ", and the %s breaks" % " and ".join(cast.breaks)
+			words += ", %s breaks" % " and ".join(cast.breaks)
 		else:
 			words += ", panic to %d" % cast.panic
 	return {"words": words, "bad": bad}
