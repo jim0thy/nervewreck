@@ -5,7 +5,6 @@ extends Control
 
 const ZOOM := 1.5 ## cards are drawn this big, and shown smaller until one is picked
 const CARD := Vector2(112, 172) * ZOOM
-const STRIP := 46.0 ## health, scrap and cards along the top
 const TALK := { ## what the Trader says
 	"hello": ["Look all you like. Looking is free.", "You are still breathing. Good for business.", "Everything here had an owner once.", "Quick. They heard you come in."],
 	"sold": ["A fine choice.", "It is yours. No returns.", "That one kept its last owner alive. Mostly.", "Pleasure."],
@@ -35,6 +34,7 @@ var _mood := "calm"
 var _nod := 0.0
 var _shake := 0.0
 var _flash := Color(0, 0, 0, 0)
+var _away: Pick # the one on its way to your deck
 var _beam: Pick # a rare card about to turn over
 var _bolts: Array = [] # scrap in the air: [from, to, age, what it does when it lands]
 var _stars: Array = [] # [place, colour, age, size]
@@ -139,6 +139,7 @@ func _clear() -> void:
 	_picks.clear()
 	_spots.clear()
 	_beam = null
+	_away = null
 	_pay = null
 	_bolts.clear()
 	_stars.clear()
@@ -230,7 +231,7 @@ func _layout(at_once := false) -> void:
 
 
 func _title_y() -> float:
-	return _safe.position.y + STRIP + 40
+	return _safe.position.y + Look.PURSE + 40
 
 
 func _lay_prizes(across: float) -> void:
@@ -280,10 +281,10 @@ func _corner() -> float:
 
 
 func _lay_shop() -> void:
-	var top := _safe.position.y + STRIP + 4
+	var top := _safe.position.y + Look.PURSE + 4
 	var counter := top + _corner()
 	var face := _corner() * 1.02
-	var left := _safe.position.x + face * 0.9 + 14
+	var left := _safe.position.x + face * 0.8 + 14
 	_say.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_say.size = Vector2(minf(_safe.end.x - 24 - left, 420), 0)
 	_say.position = Vector2(left + 6, top + 16)
@@ -394,7 +395,7 @@ func _touch(i: int) -> void:
 	Sounds.note("tick", [0, 3, 5, 7, 10, 12][i % 6], 0.7)
 	Sounds.feel("tap")
 	_spots[p][2] += Vector2(0, -300)
-	_light = (Look.GOLD if look.rare else Look.CREW[look.crew][0] if look.crew else Color("4a7a9a")).darkened(0.42)
+	_light = (Color("d8691a") if look.rare else Look.CREW[look.crew][0] if look.crew else Color("4a7a9a")).darkened(0.42)
 	if _trade:
 		_light = _light.lerp(Color("3a2a16"), 0.55)
 		_mood = "calm"
@@ -457,7 +458,7 @@ func _send_home(p: Pick) -> void:
 		it.scale = p.scale
 		_over.add_child(it)
 	else:
-		_spots.erase(p)
+		_away = p
 	var home := _deck_spot()
 	if not Look.still:
 		_light = Look.CREW[p.look.crew][0].darkened(0.3)
@@ -576,7 +577,8 @@ func _process(delta: float) -> void:
 	for key: String in _bumps:
 		_bumps[key] = move_toward(_bumps[key], 0, delta * 4)
 	for p: Pick in _spots:
-		_follow(p, delta)
+		if p != _away:
+			_follow(p, delta)
 	for bolt: Array in _bolts:
 		bolt[2] += delta
 		if bolt[2] > 0.26:
@@ -591,7 +593,7 @@ func _process(delta: float) -> void:
 		bit[3] -= delta
 	_bits = _bits.filter(func(bit: Array) -> bool: return bit[3] > 0)
 	if _trade:
-		_say.position.x = _safe.position.x + _corner() * 0.918 + 20
+		_say.position.x = _safe.position.x + _corner() * 0.816 + 20
 	var jolt := Vector2(sin(_t * 91), cos(_t * 77)) * 11 * _shake if not Look.still else Vector2.ZERO
 	_table.position = jolt
 	_head.position = jolt * 0.5
@@ -633,11 +635,11 @@ func _burst(at: Vector2, colour: Color, count: int) -> void:
 
 
 func _purse_spot() -> Vector2:
-	return _safe.position + Vector2(_safe.size.x * 0.5 - 14, STRIP / 2 + 4)
+	return Look.purse_spot(_safe, "scrap")
 
 
 func _deck_spot() -> Vector2:
-	return Vector2(_safe.end.x - 36, _safe.position.y + STRIP / 2 + 6)
+	return Look.purse_spot(_safe, "cards")
 
 
 func _draw_back() -> void:
@@ -667,7 +669,7 @@ func _draw_back() -> void:
 
 
 func _draw_shop() -> void:
-	var top := _safe.position.y + STRIP + 4
+	var top := _safe.position.y + Look.PURSE + 4
 	var counter := top + _corner()
 	var wall := Rect2(0, 0, size.x, counter)
 	var picture := Look.picture("scene-stall")
@@ -679,7 +681,7 @@ func _draw_shop() -> void:
 	var wide := tall * 250 / 235
 	var breath := 0.0 if Look.still else sin(_t * 1.7) * 0.01
 	var nod := sin(_nod * PI) * 9
-	_back.draw_texture_rect(Look.picture("trader-" + _mood), Rect2(_safe.position.x - 14 + slide - wide * breath / 2, counter - tall * (1 + breath) + 5 + nod, wide * (1 + breath), tall * (1 + breath)), false)
+	_back.draw_texture_rect(Look.picture("trader-" + _mood), Rect2(_safe.position.x - 26 + slide - wide * breath / 2, counter - tall * (1 + breath) + 5 + nod, wide * (1 + breath), tall * (1 + breath)), false)
 	# What the Trader says
 	var box := Rect2(_say.position - Vector2(14, 12), Vector2(_safe.end.x - _say.position.x + 4, maxf(64, _say.get_content_height() + 24)))
 	box.size.x = minf(box.size.x, _say.size.x + 28)
@@ -708,26 +710,7 @@ func _plank(y: float, tall: float) -> void:
 
 ## Health, scrap and cards, and the title.
 func _draw_head() -> void:
-	var y := _safe.position.y + STRIP / 2 + 4
-	_head.draw_rect(Rect2(-20, -20, size.x + 40, _safe.position.y + STRIP + 22), Look.INK)
-	_head.draw_line(Vector2(-20, _safe.position.y + STRIP + 2), Vector2(size.x + 20, _safe.position.y + STRIP + 2), Look.GOLD, 3)
-	var x := _safe.position.x + 16
-	var k := 1 + 0.4 * float(_bumps.health)
-	for part: Rect2 in [Rect2(x + 7, y - 11, 8, 22), Rect2(x, y - 4, 22, 8)]:
-		_head.draw_rect(part, Look.GREEN)
-	Look.text(_head, Vector2(x + 30, y), "%d/%d" % [roundi(_health), _s.max], int(26 * k), Look.MINT, HORIZONTAL_ALIGNMENT_LEFT, 0)
-	if not _pay:
-		var at := _purse_spot()
-		k = 1 + 0.4 * float(_bumps.scrap)
-		_head.draw_texture_rect(Look.picture("mark-haul-scrap"), Rect2(at - Vector2(14, 14) * k, Vector2(28, 28) * k), false)
-		Look.text(_head, at + Vector2(20, 0), str(roundi(_scrap)), int(32 * k), Look.GOLD, HORIZONTAL_ALIGNMENT_LEFT, 0)
-	var deck := _deck_spot()
-	k = 1 + 0.5 * float(_bumps.cards)
-	_head.draw_set_transform(deck, 0, Vector2(k, k))
-	for i in 3:
-		Look.rounded(_head, Rect2(-16 + i * 3, -14 - i * 2, 24, 32), Look.EMBER if i == 2 else Look.TEXT, Look.INK, 2, 4)
-	Look.inked(_head, Vector2(2, -1), str(_cards), 24, Look.GOLD, 6)
-	_head.draw_set_transform(Vector2.ZERO)
+	Look.purse(_head, _safe, size.x, _health, _s.max, -1 if _pay else roundi(_scrap), _cards, _bumps)
 	if _trade:
 		return
 	var land := 1.0 if Look.still else clampf(_t / 0.14, 0, 1)

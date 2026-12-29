@@ -63,7 +63,7 @@ func _draw() -> void:
 		Look.card(self, box, look.crew, 114, Look.GOLD if on else Look.TEXT, 3.0 if on else 0.0)
 		draw_texture_rect_region(Look.face(look.crew, 0), Rect2(middle - 62, 9, 124, 102), Rect2(0, 0, 448, 368))
 		Look.text(self, Vector2(middle, 130), look.name, 28, Look.INK)
-		_lines(look.role, 15, 151, 14, Look.INK)
+		_lines(look.role, 15, 149, 13.5, Look.INK)
 		return
 	Look.card(self, box, look.crew, 84, Look.GOLD if on or look.rare else Look.TEXT, 4.0 if on else 0.0, look.rare)
 	var picture := Look.card_picture(look.icon)

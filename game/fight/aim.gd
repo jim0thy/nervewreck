@@ -48,7 +48,7 @@ func _draw() -> void:
 			draw_polyline(arm, Color(Look.INK, land), 11, true)
 			draw_polyline(arm, Color(Look.GOLD if _card else Look.TEXT, land), 5, true)
 		if _card and i == _on[0] or _card and _on.size() > 1:
-			_arrow(_card.global_position + _card.size * _card.scale.x * Vector2(0.5, 0.1) - global_position, at + Vector2(0, half.y * 0.5), Look.CREW[Data.CARDS[_card.id].crew][0])
+			_arrow(_card.global_position + _card.size * _card.scale.x * Vector2(0.5, 0.1) - global_position, at + Vector2(0, half.y * 0.5), Look.GOLD)
 
 
 ## Chevrons that run along a bent line, larger towards the point.

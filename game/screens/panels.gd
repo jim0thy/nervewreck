@@ -586,17 +586,16 @@ func menu() -> void:
 
 ## back opens the panel this one was opened from.
 func settings(back: Callable) -> void:
-	var switch := func(what: Node, setting: String) -> void:
-		what.set(setting, not what.get(setting))
-		main.save()
-		settings(back)
-	_open("Settings", [Look.prose("Fights run %s. With the music off, the heartbeat still follows your panic." % ("fast" if main.fast else "at normal speed"))], [
-		["Turn music on" if Music.muted else "Turn music off", switch.bind(Music, "muted")],
-		["Turn all sound on" if Sounds.muted else "Turn all sound off", switch.bind(Sounds, "muted")],
-		["Fights at normal speed" if main.fast else "Speed up fights", switch.bind(main, "fast")],
-		["Turn vibration off" if Sounds.vibrate else "Turn vibration on", switch.bind(Sounds, "vibrate")],
-		["Back", back],
-	])
+	var row := func(title: String, words: String, what: Node, setting: String, flipped: bool) -> Control:
+		return Toggle.new(title, words, what.get(setting) != flipped, func() -> void:
+			what.set(setting, not what.get(setting))
+			main.save())
+	_open("Settings", [_grid(1, 2, [
+		row.call("Music", "It builds as your panic climbs.", Music, "muted", true),
+		row.call("Sound", "Everything, with the heartbeat and the music.", Sounds, "muted", true),
+		row.call("Vibration", "Hits, kills and your heart at the edge.", Sounds, "vibrate", false),
+		row.call("Fast fights", "Hits and attacks play out quicker.", main, "fast", false),
+	], 10)], [["Back", back]])
 
 
 func shop() -> void:

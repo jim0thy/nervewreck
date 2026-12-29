@@ -77,7 +77,8 @@ func _draw() -> void:
 			var x := n * 13 + drift
 			var stripe := PackedVector2Array([Vector2(x + 10, 0), Vector2(x + 17, 0), Vector2(x + 7, bar.size.y), Vector2(x, bar.size.y)])
 			for piece in Geometry2D.intersect_polygons(Transform2D(0, bar.position) * stripe, shape):
-				draw_colored_polygon(piece, Look.GREEN)
+				if Rect2(piece[0], Vector2.ZERO).expand(piece[1]).expand(piece[-1]).size.x > 0.6 and Geometry2D.triangulate_polygon(piece):
+					draw_colored_polygon(piece, Look.GREEN)
 		Look.draw_shape(self, Look.slab(bar, 0, 1), Look.NONE, Look.INK, 3)
 	if _word == "left":
 		Look.text(self, Vector2(bar.position.x + 10, y), "Health", 23, Look.INK, HORIZONTAL_ALIGNMENT_LEFT, 0, true)

@@ -51,6 +51,7 @@ const MOOD := {
 ## The shapes of screen the game lays itself out for: a phone, a small tablet or an opened
 ## foldable held upright, and the same on its side.
 enum { PHONE, TALL, WIDE }
+const PURSE := 46.0 ## how tall the strip along the top is
 const BLEED := 400.0 ## how far strips run on past the safe area, to reach the edge of the screen
 
 static var still := false ## the phone asks for less movement
@@ -233,6 +234,39 @@ static func card(on: CanvasItem, rect: Rect2, crew: String, split: float, border
 			var beam := PackedVector2Array([Vector2(x + part[0] + 24, window.position.y), Vector2(x + part[1] + 24, window.position.y), Vector2(x + part[1], window.end.y), Vector2(x + part[0], window.end.y)])
 			for piece in Geometry2D.intersect_polygons(frame, beam):
 				on.draw_colored_polygon(piece, Color(1, 1, 1, 0.6))
+
+
+## Health, scrap or panic, and the deck: the strip along the top of every screen between fights.
+## bumps make a number jump. Returns nothing; see purse_spot() for where things fly to.
+static func purse(on: CanvasItem, safe: Rect2, wide: float, health: float, most: int, scrap: int, cards: int, bumps := {}, panic := -1) -> void:
+	var foot := safe.position.y + PURSE
+	on.draw_rect(Rect2(-20, -20, wide + 40, foot + 20), INK)
+	on.draw_line(Vector2(-20, foot + 2), Vector2(wide + 20, foot + 2), GOLD, 3)
+	var y := safe.position.y + PURSE / 2 + 1
+	var x := safe.position.x + 16
+	var k: float = 1 + 0.4 * bumps.get("health", 0.0)
+	for part: Rect2 in [Rect2(x + 7, y - 11, 8, 22), Rect2(x, y - 4, 22, 8)]:
+		on.draw_rect(part, GREEN)
+	text(on, Vector2(x + 30, y), "%d/%d" % [roundi(health), most], int(26 * k), MINT, HORIZONTAL_ALIGNMENT_LEFT, 0)
+	if scrap >= 0:
+		var at := purse_spot(safe, "scrap")
+		k = 1 + 0.4 * bumps.get("scrap", 0.0)
+		on.draw_texture_rect(picture("mark-haul-scrap"), Rect2(at - Vector2(14, 14) * k, Vector2(28, 28) * k), false)
+		x = at.x + 20 + text(on, at + Vector2(20, 0), str(scrap), int(30 * k), GOLD, HORIZONTAL_ALIGNMENT_LEFT, 0)
+	if panic >= 0:
+		on.draw_texture_rect(picture("mark-panic"), Rect2(x + 16, y - 12, 24, 24), false)
+		text(on, Vector2(x + 43, y), str(panic), 26, WARN, HORIZONTAL_ALIGNMENT_LEFT, 0)
+	if cards >= 0:
+		k = 1 + 0.5 * bumps.get("cards", 0.0)
+		on.draw_set_transform(purse_spot(safe, "cards"), 0, Vector2(k, k))
+		for i in 3:
+			rounded(on, Rect2(-16 + i * 3, -14 - i * 2, 24, 32), EMBER if i == 2 else TEXT, INK, 2, 4)
+		inked(on, Vector2(2, -1), str(cards), 24, GOLD, 6)
+		on.draw_set_transform(Vector2.ZERO)
+
+
+static func purse_spot(safe: Rect2, what: String) -> Vector2:
+	return Vector2(safe.position.x + safe.size.x * 0.4, safe.position.y + PURSE / 2 + 1) if what == "scrap" else Vector2(safe.end.x - 36, safe.position.y + PURSE / 2 + 3)
 
 
 ## Lines bursting out from the middle of a window.

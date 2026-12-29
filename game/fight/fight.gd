@@ -312,6 +312,7 @@ func render(thrown_to := Vector2.INF) -> void:
 	var drawn := [state.fights, state.threats.map(func(t: Dictionary) -> String: return t.id)]
 	if drawn != _drawn:
 		_drawn = drawn
+		tally.clear()
 		_place_threats()
 	var rule := Rules.house_rule(state)
 	if rule != _rule: # some change from turn to turn

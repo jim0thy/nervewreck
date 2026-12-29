@@ -56,10 +56,10 @@ func _draw() -> void:
 	draw_set_transform(Vector2(size.x + slide, TALL / 2), -0.04, Vector2(k, k))
 	if _total:
 		Look.draw_shape(self, PackedVector2Array([Vector2(-wide + 8, -28), Vector2(60, -32), Vector2(60, 26), Vector2(-wide - 6, 24)]), colour, Look.INK, 4, 3)
-		Look.inked(self, Vector2(-wide / 2 + 2, -7), number, big, Look.TEXT, 9)
-		Look.text(self, Vector2(-wide / 2, 16), "this turn", 15, Look.INK, HORIZONTAL_ALIGNMENT_CENTER, 0)
+		Look.inked(self, Vector2(-wide / 2 + 2, -9), number, big, Look.TEXT, 9)
+		Look.text(self, Vector2(-wide / 2, 14.5), "this turn", 16, Look.INK, HORIZONTAL_ALIGNMENT_CENTER, 0)
 	if _chain > 1:
 		var words := "Chain %d" % _chain
 		var w := Look.measure(words, 21, true) + 22
-		Look.draw_shape(self, Look.cut(Rect2(-w - 6, 28 if _total else -14, w + 40, 27), 5), Look.INK, Look.GOLD, 2.6)
-		Look.text(self, Vector2(-w / 2 - 4, 41.5 if _total else -0.5), words, 21, Look.GOLD, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
+		Look.draw_shape(self, Look.cut(Rect2(-w - 6, 29 if _total else -14, w + 40, 27), 5), Look.INK, Look.GOLD, 2.6)
+		Look.text(self, Vector2(-w / 2 - 4, 42.5 if _total else -0.5), words, 21, Look.GOLD, HORIZONTAL_ALIGNMENT_CENTER, 0, true)

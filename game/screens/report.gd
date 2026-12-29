@@ -3,8 +3,11 @@ extends Part
 ## The run as three comic panels: what ended it, the biggest hit, and what became of the crew.
 
 const GAP := 7.0
+const EACH := 0.17 ## between one panel landing and the next
 
 var _s := {}
+var _t := -0.35 # it waits for the page to slide in
+var _landed := 0
 
 
 func _init(s: Dictionary) -> void:
@@ -20,18 +23,46 @@ func _fit() -> void:
 	custom_minimum_size.y = 236 if size.x < 640 else 190
 
 
+func _process(delta: float) -> void:
+	if Look.still:
+		_t = 9.0
+	if _t > 5:
+		return
+	_t += minf(delta, 0.04)
+	while _landed < 5 and _t > _landed * EACH + 0.12:
+		_landed += 1
+		Sounds.play("stamp", 1.0, 1.0 - _landed * 0.04)
+		if _landed == 2 and _s.stats.best:
+			Sounds.play("slam3", 0.7)
+			Sounds.feel("knock")
+	queue_redraw()
+
+
+## Panels are thrown onto the page one after another. Gives how far this one has landed.
+func _throw(nth: int, box: Rect2) -> bool:
+	var into := clampf((_t - nth * EACH) / 0.12, 0, 1)
+	if into <= 0:
+		return false
+	var grow := lerpf(1.7, 1, into * into)
+	var turn := (1 - into) * (0.12 if nth % 2 else -0.12)
+	draw_set_transform_matrix(Transform2D(turn, Vector2(grow, grow), 0, box.get_center()) * Transform2D(0, -box.get_center()))
+	return true
+
+
 func _draw() -> void:
 	var wide := size.x >= 640
 	var tall := size.y - 4
 	var first := size.x * (0.32 if wide else 0.52)
-	_ending(Rect2(0, 0, first, tall if wide else tall * 0.58))
-	if wide:
-		var rest := size.x - first - GAP
-		_hit(Rect2(first + GAP, 0, rest * 0.3, tall))
-		_crew(Rect2(first + GAP * 2 + rest * 0.3, 0, rest * 0.7 - GAP, tall))
-	else:
-		_hit(Rect2(first + GAP, 0, size.x - first - GAP, tall * 0.58))
-		_crew(Rect2(0, tall * 0.58 + GAP, size.x, tall * 0.42 - GAP))
+	var rest := size.x - first - GAP
+	var a := Rect2(0, 0, first, tall if wide else tall * 0.58)
+	var b := Rect2(first + GAP, 0, rest * 0.3, tall) if wide else Rect2(first + GAP, 0, rest, tall * 0.58)
+	var c := Rect2(first + GAP * 2 + rest * 0.3, 0, rest * 0.7 - GAP, tall) if wide else Rect2(0, tall * 0.58 + GAP, size.x, tall * 0.42 - GAP)
+	if _throw(0, a):
+		_ending(a)
+	if _throw(1, b):
+		_hit(b)
+	_crew(c)
+	draw_set_transform(Vector2.ZERO)
 
 
 ## A panel with a coloured ground. Returns its outline, for what goes in it.
@@ -83,11 +114,11 @@ func _people(shape: PackedVector2Array, box: Rect2, who: Array) -> void:
 func _hit(box: Rect2) -> void:
 	var shape := _panel(box, Look.ORANGE.darkened(0.12))
 	_edge(shape)
-	var best: int = _s.stats.best
+	var best: int = roundi(_s.stats.best * clampf((_t - EACH - 0.12) / 0.6, 0, 1)) if _t < 5 else _s.stats.best
 	var middle := box.get_center()
 	Look.inked(self, middle + Vector2(0, 2), str(best), mini(76, int(box.size.x * 0.5)), Look.TEXT, 14)
 	_caption(box.position + Vector2(5, 5), "Biggest hit", box.size.x - 10)
-	if best:
+	if _s.stats.best:
 		var words: String = _s.stats.bestName
 		Look.inked(self, Vector2(middle.x, box.end.y - 20), words, mini(22, int(22 * (box.size.x - 20) / Look.measure(words, 22, true))), Look.GOLD, 6)
 
@@ -98,6 +129,8 @@ func _crew(box: Rect2) -> void:
 	for i in _s.started.size():
 		var who: String = _s.started[i]
 		var part := Rect2(box.position + Vector2(i * (each + GAP), 0), Vector2(each, box.size.y))
+		if not _throw(2 + i, part):
+			continue
 		var where := Words.broke(_s, who)
 		var shape := _panel(part, Look.INK if where else Look.CREW[who][0].darkened(0.25))
 		var k := minf(part.size.y / 74, part.size.x / 90)

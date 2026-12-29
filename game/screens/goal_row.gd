@@ -4,7 +4,8 @@ extends Part
 
 var _goal := {}
 var _have := 0
-var _lines := PackedStringArray()
+var _shown := 0.0 # the bar, on its way there
+var _wait := 0.35
 
 
 func _init(goal: Dictionary, have: int) -> void:
@@ -13,6 +14,15 @@ func _init(goal: Dictionary, have: int) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	custom_minimum_size.y = 52
 	accessibility_name = "%s %d of %d" % [goal.text, _have, goal.need]
+
+
+func _process(delta: float) -> void:
+	_wait -= delta
+	if Look.still:
+		_shown = _have
+	elif _wait < 0 and _shown < _have:
+		_shown = minf(_have, _shown + delta * maxf(_goal.need * 0.15, (_have - _shown) * 6))
+	refresh([_shown, _wait < 0])
 
 
 func _draw() -> void:
@@ -28,9 +38,5 @@ func _draw() -> void:
 	if not counted:
 		return
 	var bar := Rect2(66, 27, size.x - 68, 19)
-	Look.draw_shape(self, Look.cut(bar, 3), Look.INK, Look.LINE, 1.6)
-	if _have:
-		var full := bar.grow(-2.5)
-		full.size.x *= float(_have) / _goal.need
-		Look.draw_shape(self, Look.cut(full, 3), Look.ORANGE.darkened(0.1))
-	Look.inked(self, bar.get_center(), "%d of %d" % [_have, _goal.need], 16, Look.TEXT, 5)
+	Look.meter(self, bar, [[_shown / _goal.need, Look.ORANGE.lerp(Look.GOLD, _shown / _goal.need)]], Look.RAISE, Look.INK, 3)
+	Look.inked(self, bar.get_center(), "%d of %d" % [roundi(_shown), _goal.need], 16, Look.TEXT, 5)
