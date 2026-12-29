@@ -30,7 +30,7 @@ func run(steps: Array, played := "") -> void:
 		var mood := Rules.curve(fight.state.panic)
 		fight.state = step.state
 		if step.kind == "break":
-			await _break(Words.gone(step.state))
+			await _break(step.state)
 			continue
 		fight.render(fight.threats[before.target].heart() if step.kind in ["hit", "card"] else Vector2.INF)
 		_show(step, before)
@@ -55,19 +55,16 @@ func _hold(seconds: float) -> void:
 		seconds -= get_process_delta_time()
 
 
-## Dead air: no picture, no sound, no heartbeat.
-func _break(words: String) -> void:
+## Dead air: no picture, no sound, no heartbeat. Then a whole page of that person snapping.
+func _break(s: Dictionary) -> void:
 	fight.gauge.flat = true
-	Sounds.dead_air(2.0)
-	Sounds.buzz(500, 1.0)
-	gone.show()
-	gone.get_node("Text").text = ""
+	Sounds.dead_air(1.0)
+	Sounds.feel("crush")
+	gone.black()
 	fight.moved.emit()
 	fight.render()
-	await get_tree().create_timer(0.7).timeout
-	gone.get_node("Text").text = words
-	await get_tree().create_timer(2.2).timeout
-	gone.hide()
+	await get_tree().create_timer(1.1).timeout
+	await gone.page(s.stats.breaks[-1], Words.gone(s))
 	fight.gauge.flat = false
 
 
@@ -130,7 +127,6 @@ func _count_up(hit: Dictionary, aimed: Array, team: bool) -> void:
 			effects.fly(fight.air.team_spot() if team else fight.gauge.middle(), fight.threats[i].heart(), "×%d" % hit.times, Look.MOOD[Rules.curve(fight.state.panic)][0])
 		await _hold(0.14)
 	Sounds.play("slam%d" % (5 if hit.times >= 5 else 3 if hit.times >= 3 else 2))
-	Sounds.buzz(30, 0.2 + 0.1 * hit.times)
 	fight.shake(0.05 * hit.times)
 	var time: float = 0.13 + 0.05 * hit.times
 	var grow: float = minf(48, hit.damage * 0.6) / 56
@@ -154,7 +150,6 @@ func _count_up(hit: Dictionary, aimed: Array, team: bool) -> void:
 ## The crew lunge as one before the finisher lands.
 func _gather() -> void:
 	Sounds.play("team")
-	Sounds.buzz(200, 0.5)
 	fight.effects.pop(_in_scene(0.5, 0.74), "All together", 42, Color.WHITE)
 	_panels(fight.state.crew)
 	await _hold(0.38)
@@ -171,7 +166,6 @@ func _fire_relics(fired: Array) -> void:
 		if not Look.still:
 			_flare(icon)
 		Sounds.note("relic", RELIC_NOTES[mini(n, 5)])
-		Sounds.buzz(25, 0.4)
 		fight.shake(0.05 + n * 0.06)
 		await _hold(0.3)
 		if n < fired.size() - 1 and is_instance_valid(label):
@@ -196,7 +190,8 @@ func _surge(from: int) -> bool:
 		return false
 	Sounds.play("surge%d" % n)
 	Music.duck(0.6)
-	Sounds.buzz(60, 0.2 + n * 0.12)
+	if n == 5:
+		Sounds.feel("warn")
 	if not Look.still:
 		fight.gauge.burst()
 		fight.hand.jump()
@@ -223,21 +218,21 @@ func _show(step: Dictionary, before: Dictionary) -> void:
 	elif step.kind == "card":
 		if not Sounds.card(card):
 			Sounds.play("build" if now.devices.size() > before.devices.size() else "guard" if now.block > before.block else "fear" if now.panic > before.panic else "calm")
-		Sounds.buzz(20, 0.4)
+		Sounds.feel("tap")
 	_show_charges(step, before)
 	if step.kind == "last":
 		effects.banner(_in_scene(0, 0.62).y, "Last breath", "+%d oxygen. Win this turn" % Data.RULES.lastOxygen, Look.RED)
 		effects.flash(_scene_box(), Color.WHITE, 0.9)
 		fight.shake(1)
 		Sounds.play("last")
-		Sounds.buzz(500, 1.0)
+		Sounds.feel("crush")
 	if step.kind in ["device", "relic"]:
 		Sounds.play("device")
 		fight.gauge.work()
 	if step.kind == "close":
 		effects.banner(_in_scene(0, 0.62).y, "Close call", "+1 oxygen")
 		Sounds.play("close")
-		Sounds.buzz(300, 0.4)
+		Sounds.feel("gain")
 	if now.haul.size() > before.haul.size():
 		var egg: int = range(before.threats.size()).find_custom(func(i: int) -> bool: return before.threats[i].hp > 0 and now.threats[i].hp <= 0)
 		effects.fetch(fight.threats[maxi(0, egg)].heart(), fight.haul_spot(), Look.picture("mark-haul-" + now.haul[-1]))
@@ -254,7 +249,7 @@ func _show(step: Dictionary, before: Dictionary) -> void:
 		fight.vitals.hurt()
 		fight.shake(1)
 		Sounds.play("matron")
-		Sounds.buzz(500, 1.0)
+		Sounds.feel("crush")
 	if step.kind == "leak":
 		Sounds.play("choke")
 		effects.flash(_scene_box(), Look.AIR_LIGHT, 0.6)
@@ -288,7 +283,7 @@ func _show_charges(step: Dictionary, before: Dictionary) -> void:
 			var second: Dictionary = Data.THREATS[t.id].second
 			Sounds.play("form")
 			Music.duck(2.0) # over 1, so that it stays down for longer
-			Sounds.buzz(500, 1.0)
+			Sounds.feel("crush")
 			effects.flash(_scene_box(), Look.RED, 0.9)
 			effects.sparks(fight.threats[i].heart(), Look.HOT, 40, 260)
 			fight.shake(1)
@@ -296,7 +291,7 @@ func _show_charges(step: Dictionary, before: Dictionary) -> void:
 		elif t.stunned and not was.stunned:
 			var at: Vector2 = fight.threats[i].heart()
 			Sounds.play("broke")
-			Sounds.buzz(180, 0.8)
+			Sounds.feel("thud")
 			effects.flash(_scene_box(), Look.GOLD, 0.6)
 			effects.sparks(at + Vector2(0, 40), Look.GOLD, 26, 170)
 			fight.threats[i].flinch(1)
@@ -334,7 +329,7 @@ func _show_wounds(step: Dictionary, before: Dictionary) -> int:
 		Sounds.play("die")
 		Sounds.play(t.id, 0.8, 0.7) # its own voice, falling
 		Sounds.play("shatter")
-		Sounds.buzz(220, 0.9)
+		Sounds.feel("kill")
 		effects.shatter(threat)
 		if full > lost + soaked:
 			effects.pop(at + Vector2(0, 58), "Overkill +%d" % (full - lost - soaked), 27, Look.WARN)
@@ -354,7 +349,6 @@ func _show_attack(step: Dictionary, before: Dictionary, tank: Vector2) -> void:
 		return
 	if step.kind == "hatch":
 		Sounds.play("hatch")
-		Sounds.buzz(120, 0.6)
 		effects.sparks(t.heart(), Look.HEAL, 20, 150)
 		effects.pop(t.heart(), "It hatches", 32, Look.HEAL, 0.3)
 		return
@@ -399,7 +393,7 @@ func _land(t: Threat, damage: int, nth: int, several: bool) -> void:
 	Music.duck(0.5)
 	effects.flash(_scene_box(), Look.RED, 0.4 if several else 0.7)
 	fight.shake(minf(1, damage / 20.0))
-	Sounds.buzz(120, 0.5 + damage / 30.0)
+	Sounds.feel("thud" if damage >= 12 else "knock")
 	effects.pop(at, "−%d" % damage, 46)
 	fight.vitals.hurt()
 

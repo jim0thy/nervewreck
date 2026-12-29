@@ -32,10 +32,10 @@ func add(icon: String, title: String, words: String) -> void:
 		show()
 		queue_redraw()
 		Sounds.play("unlock")
-		Sounds.buzz(80, 0.5)
+		Sounds.feel("gain")
 		scale.y = 1.0 if Look.still else 0.0
 		create_tween().tween_property(self, "scale:y", 1.0, 0.22)
-		await get_tree().create_timer(2.6).timeout
+		await get_tree().create_timer(2.6, true, false, true).timeout
 		hide()
 		_queue.pop_front()
 
@@ -46,7 +46,7 @@ func _draw() -> void:
 	Look.draw_shape(self, PackedVector2Array([Vector2(-Look.BLEED, 0), Vector2(size.x + Look.BLEED, 0), Vector2(size.x + Look.BLEED, size.y - 7), Vector2(-Look.BLEED, size.y - 1)]), Look.INK, Look.GOLD, 4)
 	var x := 16.0
 	if _now.icon:
-		draw_texture_rect(Look.card_picture(_now.icon), Rect2(10, 10, 48, 38.4), false)
+		draw_texture_rect(Look.prize_picture(_now.icon), Look.fitted(Look.prize_picture(_now.icon), Rect2(10, 10, 48, 38.4)), false)
 		x = 66
 	Look.text(self, Vector2(x, 19), _now.title, 26, Look.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	Look.text(self, Vector2(x, 42), _now.words, 19, Look.SOFT, HORIZONTAL_ALIGNMENT_LEFT)

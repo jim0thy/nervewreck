@@ -1,8 +1,9 @@
 extends SceneTree
 ## Plays whole runs with simple players, to check the balance. One line of JSON per run.
-##   godot --headless --path game -s tools/bots.gd -- LEVEL STYLE FIRST COUNT
+##   godot --headless --path game -s tools/bots.gd -- LEVEL STYLE FIRST COUNT [all]
 ## STYLE is hot (spikes panic) or cold (stays calm). The crew left behind changes every run.
 ## They see only what a player sees: a card that draws ends the plan, and then they plan again.
+## With all, everything the goals unlock can turn up too.
 ## Every second run brings a relic along, as if carried over from the last one.
 ## Prizes and routes are random, so what each prize is worth can be compared.
 
@@ -11,6 +12,7 @@ const EGGS := {"relic": 30.0, "scrap": 9.0, "heal": 9.0, "air": 3.0} ## what the
 const PUSH := 28 ## they go through one more door with this much health or more
 
 var _hot := true
+var _open: Array = []
 var _seen := {} # plans already made this turn: the same cards in another order often end up in the same place
 var _dice := RandomNumberGenerator.new()
 
@@ -19,6 +21,8 @@ func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var level := int(args[0])
 	_hot = args[1] == "hot"
+	if "all" in args:
+		_open = Data.UNLOCKS.map(func(u: Dictionary) -> String: return u.id)
 	for i in range(int(args[2]), int(args[2]) + int(args[3])):
 		print(JSON.stringify(_run(i, level)))
 	quit()
@@ -27,7 +31,7 @@ func _init() -> void:
 func _run(i: int, level: int) -> Dictionary:
 	_dice.seed = i
 	var out: String = Data.CREW.keys()[i % 4]
-	var s := Rules.new_run(i * 7919 + 1, Data.CREW.keys().filter(func(who: String) -> bool: return who != out), level, [], _any(Data.RELICS.keys().filter(func(id: String) -> bool: return not Data.RELICS[id].extra)) if i % 2 else "")
+	var s := Rules.new_run(i * 7919 + 1, Data.CREW.keys().filter(func(who: String) -> bool: return who != out), level, _open, _any(Data.RELICS.keys().filter(func(id: String) -> bool: return not Data.RELICS[id].extra)) if i % 2 else "")
 	var log := {"level": level, "hot": _hot, "out": out, "picks": [], "pushed": 0, "caught": 0, "spent": 0, "carried": s.carried, "earned": 0, "boss": [], "nerve": 0, "shops": 0, "nests": [], "came": 0}
 	while s.status not in ["won", "lost"] and s.turns < 400:
 		match s.status:

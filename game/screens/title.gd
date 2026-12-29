@@ -64,16 +64,16 @@ func open(line: String, actions: Array) -> void:
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		button.pressed.connect(func() -> void:
 			Sounds.play("pick")
-			Sounds.buzz(10, 0.3)
 			actions[i][1].call())
-		if i < actions.size() - 3:
+		if i == 0:
 			_list.add_child(button)
 			continue
-		if not row: # the last three share a row
+		if i % 2: # the rest go in pairs
 			row = HBoxContainer.new()
 			row.add_theme_constant_override("separation", 9)
 			_list.add_child(row)
-		button.add_theme_font_size_override("font_size", 19)
+		button.custom_minimum_size.y = 46
+		button.add_theme_font_size_override("font_size", 20)
 		row.add_child(button)
 	if not visible:
 		show()
@@ -93,12 +93,11 @@ func _enter(shot: String) -> void:
 		Sounds.play("signal", 0.6)
 	elif shot == "crew":
 		Sounds.play("door")
-		Sounds.buzz(60, 0.4)
 	elif shot == "eyes":
 		Sounds.play("hush", 0.8)
 	else:
 		Sounds.play("slam3", 0.8)
-		Sounds.buzz(120, 0.7)
+		Sounds.feel("thud")
 	_animate()
 
 
@@ -226,7 +225,7 @@ func _draw_people(who: Array, area: Rect2, width: float, stride: float, low := 0
 		var w := width * (1.0 if middle else 0.88)
 		var step := 0.0 if Look.still else absf(sin(stride + i * 1.9)) * w * 0.035
 		var at := Vector2(area.get_center().x + off * width * 0.6 - w / 2, area.end.y - w * 0.9 + step + low * w)
-		draw_texture_rect(Look.picture(who[i]), Rect2(at, Vector2(w, w * 120 / 128)), false)
+		draw_texture_rect(Look.face(who[i], 0), Rect2(at, Vector2(w, w * 120 / 128)), false)
 
 
 ## Two eyes open in the dark. The rest of it is only just there.

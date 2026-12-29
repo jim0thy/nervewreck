@@ -135,6 +135,17 @@ const _CARDS := {
 	"bulwark": {"crew": "Engineer", "name": "Bulwark", "cost": 1, "block": 8, "calm": true, "draw": 1, "from": ["plate", "scan"]},
 	"drive": {"crew": "Engineer", "name": "Overdrive", "cost": 0, "damage": 4, "calm": true, "fire": true, "from": ["over", "adren"]},
 	"execute": {"crew": "Android", "flat": true, "name": "Railgun", "cost": 2, "damage": 31, "from": ["rail", "servo"]},
+
+	"tracer": {"crew": "Marine", "extra": true, "name": "Tracer Rounds", "cost": 1, "damage": 3, "mark": 4, "panic": 8},
+	"cover": {"crew": "Marine", "extra": true, "name": "Covering Fire", "cost": 1, "damage": 4, "block": 6, "panic": 7},
+	"auto": {"crew": "Marine", "extra": true, "name": "Full Auto", "cost": 2, "damage": 3, "per": {"chain": 2}, "all": true, "panic": 15},
+	"triage": {"crew": "Medic", "extra": true, "name": "Triage", "cost": 1, "heal": 3, "block": 5, "draw": 1, "once": true},
+	"button": {"crew": "Medic", "extra": true, "name": "Panic Button", "cost": 0, "block": 4, "setPanic": 90, "once": true},
+	"relay": {"crew": "Engineer", "extra": true, "name": "Relay", "cost": 1, "fire": true, "draw": 1},
+	"life": {"crew": "Engineer", "extra": true, "name": "Life Support", "cost": 2, "device": {"block": 2, "panic": -5}},
+	"shaped": {"crew": "Engineer", "extra": true, "name": "Shaped Charge", "cost": 2, "damage": 11, "calm": true, "pierce": true},
+	"lockdown": {"crew": "Android", "extra": true, "flat": true, "name": "Lockdown", "cost": 2, "stun": true, "block": 6, "once": true},
+	"purge": {"crew": "Android", "extra": true, "flat": true, "name": "Purge", "cost": 1, "damage": 8, "all": true, "debt": 1},
 }
 
 const RELICS := {
@@ -158,18 +169,56 @@ const RELICS := {
 	"fuse": {"extra": true, "name": "Short Fuse", "text": "Every third card in a turn deals 4 damage to every threat."},
 	"chorus": {"extra": true, "name": "Chorus", "text": "All together strikes a second time for almost half the damage."},
 	"airline": {"extra": true, "name": "Air Line", "text": "Every kill on your turn draws a card."},
+	"slowburn": {"extra": true, "name": "Slow Burn", "text": "When you end your turn, every threat takes 1 damage for every 20 panic."},
+	"scav": {"extra": true, "name": "Scavenger", "text": "Every attack you break heals 3."},
+	"held": {"extra": true, "name": "Held Breath", "text": "Each card still in your hand when you end your turn blocks 2."},
+	"barbs": {"extra": true, "name": "Barbed Plate", "text": "When you block all of an attack, its threat takes 8 damage."},
+	"echo": {"extra": true, "name": "Echo", "text": "The first card you play each turn that costs 2 or more draws a card."},
+	"crowbar": {"extra": true, "name": "Crowbar", "text": "Eggs take double damage."},
+}
+## A second suit for each crew member. It changes nothing but how they look.
+const SUITS := {
+	"suit-Marine": {"crew": "Marine", "name": "Night Watch", "text": "A black and gold suit for the Marine."},
+	"suit-Medic": {"crew": "Medic", "name": "Quarantine", "text": "A yellow hazard suit for the Medic."},
+	"suit-Engineer": {"crew": "Engineer", "name": "Deep Water", "text": "A blue diving suit for the Engineer."},
+	"suit-Android": {"crew": "Android", "name": "Red Eye", "text": "A black shell with a red visor for the Android."},
 }
 
-## Earned in one run, offered from the next. Rules.earned() says when.
+## Goals. Each is reached within one run, and its prize can turn up from the next. stat is
+## counted by Rules.count(). A goal with after stays hidden until that one has been reached.
 const UNLOCKS := [
-	{"id": "spill", "text": "Deal 60 damage in one hit."},
-	{"id": "fuse", "text": "Play 6 cards in one turn."},
-	{"id": "chorus", "text": "Set off All together 6 times in one run."},
-	{"id": "airline", "text": "Kill two threats in one turn."},
-	{"id": "suppress", "text": "Make two close calls in one run."},
-	{"id": "defib", "text": "Clear a room with 10 health or less."},
-	{"id": "mine", "text": "Run three devices at once."},
-	{"id": "core", "text": "Reach a boss with all three crew."},
+	{"id": "spill", "stat": "best", "need": 60, "text": "Deal 60 damage in one hit."},
+	{"id": "fuse", "stat": "chain", "need": 6, "text": "Play 6 cards in one turn."},
+	{"id": "chorus", "stat": "team", "need": 6, "text": "Set off All together 6 times in one run."},
+	{"id": "airline", "stat": "multi", "need": 2, "text": "Kill two threats in one turn."},
+	{"id": "suppress", "stat": "close", "need": 2, "text": "Make two close calls in one run."},
+	{"id": "defib", "stat": "scrape", "need": 1, "text": "Clear a room with 10 health or less."},
+	{"id": "mine", "stat": "devices", "need": 3, "text": "Run three devices at once."},
+	{"id": "core", "stat": "whole", "need": 1, "text": "Reach a boss with all three crew."},
+	{"id": "scav", "stat": "broken", "need": 4, "text": "Break 4 attacks in one run."},
+	{"id": "slowburn", "stat": "bosses", "need": 1, "text": "Beat the Matron."},
+	{"id": "crowbar", "stat": "haul", "need": 4, "text": "Take 4 prizes out of one nest."},
+	{"id": "held", "stat": "low", "need": 12, "text": "End 12 turns below 40 panic in one run."},
+
+	{"id": "tracer", "after": "spill", "stat": "best", "need": 120, "text": "Deal 120 damage in one hit."},
+	{"id": "auto", "after": "fuse", "stat": "chain", "need": 9, "text": "Play 9 cards in one turn."},
+	{"id": "purge", "after": "airline", "stat": "multi", "need": 3, "text": "Kill three threats in one turn."},
+	{"id": "cover", "after": "suppress", "stat": "close", "need": 5, "text": "Make 5 close calls in one run."},
+	{"id": "triage", "after": "defib", "stat": "edge", "need": 1, "text": "Win a fight on your last breath."},
+	{"id": "relay", "after": "mine", "stat": "devices", "need": 5, "text": "Run 5 devices at once."},
+	{"id": "lockdown", "after": "core", "stat": "boarded", "need": 1, "text": "Reach the Crew deck with all three crew."},
+	{"id": "shaped", "after": "scav", "stat": "broken", "need": 10, "text": "Break 10 attacks in one run."},
+	{"id": "life", "after": "held", "stat": "low", "need": 25, "text": "End 25 turns below 40 panic in one run."},
+	{"id": "button", "after": "suppress", "stat": "high", "need": 12, "text": "End 12 turns at 90 panic or more in one run."},
+	{"id": "echo", "after": "fuse", "stat": "welds", "need": 3, "text": "Hold three welds at once."},
+	{"id": "barbs", "after": "crowbar", "stat": "doors", "need": 2, "text": "Win two fights behind one more door in one run."},
+	{"id": "mirror", "after": "slowburn", "stat": "kills", "need": 25, "text": "Kill 25 threats in one run."},
+	{"id": "galley", "after": "slowburn", "stat": "bosses", "need": 2, "text": "Beat the Choir."},
+
+	{"id": "suit-Marine", "after": "galley", "stat": "won", "need": 1, "text": "Beat the Captain."},
+	{"id": "suit-Medic", "after": "suit-Marine", "stat": "won", "need": 2, "text": "Beat the Captain on Mayday or above."},
+	{"id": "suit-Engineer", "after": "suit-Medic", "stat": "won", "need": 3, "text": "Beat the Captain on Last Words or above."},
+	{"id": "suit-Android", "after": "suit-Marine", "stat": "unbroken", "need": 1, "text": "Beat the Captain with all three crew."},
 ]
 
 ## What an attack has unless it says otherwise.
@@ -209,6 +258,20 @@ const _THREATS := {
 		{"name": "Spores", "panic": 7, "heal": 5},
 		{"name": "Burst", "damage": 10, "grow": 1, "choke": 1, "charge": 18},
 		{"name": "Strangle", "damage": 3, "grow": 1, "choke": 1}]},
+	# These three are each found on one deck only.
+	"stowaway": {"name": "Stowaway", "hp": 48, "moves": [
+		{"name": "Shut tight", "damage": 3, "shell": 10},
+		{"name": "Snap", "damage": 10},
+		{"name": "Swallow", "damage": 15, "choke": 1, "charge": 20}]},
+	"sleeper": {"name": "Sleepwalker", "hp": 40, "moves": [
+		{"name": "Murmur", "panic": 7, "heal": 4},
+		{"name": "Reach", "damage": 5, "panic": 6},
+		{"name": "Wake up", "damage": 7, "panic": 20, "charge": 17}]},
+	"sentinel": {"name": "Sentinel", "hp": 52, "moves": [
+		{"name": "Lock on", "damage": 4, "shell": 8},
+		{"name": "Volley", "damage": 3, "hits": 3},
+		{"name": "Beam", "damage": 16, "charge": 20},
+		{"name": "Vent heat", "damage": 5, "panic": 6}]},
 	"captain": {"name": "Captain", "hp": 165, "rule": "Each turn, one crew member’s cards cost 1 more", "moves": [
 		{"name": "Roll call", "damage": 11, "grow": 1},
 		{"name": "Stare", "damage": 3, "fear": true, "panic": 8},
@@ -264,7 +327,7 @@ const ROOMS := {
 }
 ## The ship is three decks. tough and power scale the threats' health and damage on each.
 const DECKS := [
-	{"name": "Cargo deck", "boss": "matron", "tough": 1.25, "power": 0.66, "packs": {"first": "early", "rest": "late"}},
+	{"name": "Cargo deck", "boss": "matron", "tough": 1.25, "power": 0.66, "packs": {"first": "early", "rest": "hold"}},
 	{"name": "Crew deck", "boss": "choir", "tough": 1.8, "power": 0.69, "packs": {"first": "late", "rest": "late"}},
 	{"name": "Command deck", "boss": "captain", "tough": 2.52, "power": 0.71, "packs": {"first": "late", "rest": "deep"}},
 ]
@@ -282,9 +345,10 @@ const ROWS := [
 	{"rooms": ["bridge"], "tough": 1.6, "power": 1.05},
 ]
 const PACKS := {
-	"early": [["crawler", "screamer"], ["stalker"], ["bloom", "screamer"], ["crawler", "crawler"]],
-	"late": [["stalker", "screamer"], ["stalker", "bloom"], ["crawler", "bloom"], ["crawler", "screamer", "crawler"]],
-	"deep": [["stalker", "stalker"], ["stalker", "bloom", "screamer"], ["crawler", "bloom", "crawler"], ["screamer", "stalker", "screamer"]],
+	"early": [["crawler", "screamer"], ["stalker"], ["bloom", "screamer"], ["crawler", "crawler"], ["stowaway"]],
+	"hold": [["stalker", "screamer"], ["stowaway", "bloom"], ["stowaway", "crawler"], ["crawler", "screamer", "crawler"]],
+	"late": [["stalker", "sleeper"], ["stalker", "bloom"], ["sleeper", "crawler", "sleeper"], ["crawler", "screamer", "crawler"]],
+	"deep": [["stalker", "stalker"], ["sentinel", "bloom", "screamer"], ["crawler", "sentinel", "crawler"], ["screamer", "stalker", "screamer"], ["sentinel", "sentinel"]],
 }
 ## What some corridors do to a fight. Shown on the map before you go in, and it pays more scrap.
 const HAZARDS := {
@@ -368,7 +432,15 @@ const _SIGNALS := {
 	"pods": {"title": "The sleeping pods", "text": "Four pods. Three hold people who look like you. The fourth is open, and warm.", "choices": [
 		{"name": "Climb in", "text": "Recover all health. Your next fight starts at 85 panic.", "heal": 99, "next": 85},
 		{"name": "Strip the pod", "text": "Lose 5 health.", "heal": -5, "relic": true}]},
+	"mirror": {"extra": true, "title": "The long mirror", "text": "Your reflections are half a second late. The {who}’s is early.", "choices": [
+		{"name": "Break the glass", "text": "Lose 7 health.", "heal": -7, "relic": true},
+		{"name": "Stare back", "text": "Your next fight starts at 85 panic. Every fight on this deck starts with 1 more oxygen.", "next": 85, "rush": 1}]},
+	"galley": {"extra": true, "title": "The galley is still warm", "text": "Three plates, steaming. One of them has the {who}’s name on it.", "choices": [
+		{"name": "Sit and eat", "text": "Recover 20 health. Start every fight on this deck with 10 more panic.", "heal": 20, "base": 10},
+		{"name": "Search the cupboards", "text": "Your next fight starts at 80 panic.", "next": 80, "relic": true}]},
 }
+## The same ship for everyone, for one day.
+const DAILY := {"level": 2, "room": 10, "boss": 50, "kill": 3, "close": 5, "broken": 3, "out": 100, "health": 2}
 
 # The same tables with every gap filled in, so nothing has to ask whether a number is there.
 static var CARDS := _all_cards()

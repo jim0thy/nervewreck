@@ -66,7 +66,6 @@ func _process(delta: float) -> void:
 	_bump = move_toward(_bump, 0, delta * 5)
 	while _landed < _lines.size() and _clock > _start(_landed) + STAMP:
 		Sounds.note("tick", NOTES[mini(_landed, NOTES.size() - 1)])
-		Sounds.buzz(18, 0.35)
 		_landed += 1
 	while _paid < _lines.size() and _clock > _start(_paid) + STAMP + FLY:
 		_paid += 1
@@ -84,7 +83,7 @@ func _finish() -> void:
 	_paid = _lines.size()
 	_bump = 1.0
 	Sounds.play("scrap")
-	Sounds.buzz(50, 0.5)
+	Sounds.feel("gain")
 	queue_redraw()
 	finished.emit()
 

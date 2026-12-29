@@ -77,7 +77,8 @@ func play(i: int) -> Turn:
 	var w := Rules.worth(s, id)
 	var before: int = s.panic
 	s.oxygen -= Rules.cost(s, id)
-	if c.cost > Rules.cost(s, id):
+	var paid := Rules.cost(s, id)
+	if c.cost > paid:
 		_fire("primer", "No oxygen spent")
 	var base := Rules.base_damage(s, c)
 	if not Data.CREW[c.crew].immune:
@@ -121,6 +122,10 @@ func play(i: int) -> Turn:
 	if c.fire and s.status == "play":
 		_run_devices()
 	_draw(c.draw)
+	if paid >= 2 and not s.get("echoed", false) and s.status == "play" and _has("echo"):
+		s.echoed = true
+		_draw(1)
+		_fire("echo", "Draw 1")
 	s.chain += 1
 	for t: Dictionary in Rules.living(s):
 		if Data.THREATS[t.id].listens:
@@ -159,12 +164,20 @@ func end() -> Turn:
 		if _has("quiet"):
 			s.bonus += 1
 			_fire("quiet", "+1 oxygen next turn")
+	if s.hand and _has("held"):
+		s.block += 2 * s.hand.size()
+		_fire("held", "+%d block" % (2 * s.hand.size()))
 	s.discard += s.hand + s.played
 	s.hand = []
 	s.played = []
 	if s.devices:
 		_run_devices()
 		_log("Your devices act.", "device")
+	if s.status == "play" and s.panic >= 20 and _has("slowburn"):
+		var burn: int = s.panic / 20
+		_hit_all(burn, "Slow Burn")
+		_fire("slowburn", "%d damage each" % burn)
+		_log("Slow Burn hits for %d each." % burn, "relic", {"hit": {"base": burn, "times": 1, "damage": burn, "at": EVERYONE}})
 	if s.last and s.status == "play": # the last breath was the last turn
 		s.merge({"health": 0, "status": "lost", "last": false}, true)
 		_log("Your last breath runs out.", "end")
@@ -233,7 +246,7 @@ func _begin() -> void:
 		s.panic = maxi(s.panic, mini(s.panic + 8, 95)) # it never breaks anyone by itself
 	elif place == "cold":
 		s.panic = maxi(0, s.panic - 12)
-	s.merge({"debt": 0, "bonus": 0, "block": 0, "again": false, "winded": false, "ending": false, "chain": 0, "acted": [], "teamed": false, "felled": 0}, true)
+	s.merge({"debt": 0, "bonus": 0, "block": 0, "again": false, "winded": false, "ending": false, "chain": 0, "acted": [], "teamed": false, "echoed": false, "felled": 0}, true)
 	for t: Dictionary in Rules.living(s):
 		t.heard = 0
 		t.mark = 0
@@ -288,6 +301,13 @@ func _threat_acts(i: int) -> void:
 		if saved:
 			_gasp()
 			return
+		if s.status == "lost":
+			s.stats.killer = t.id
+		elif raw == soaked and _has("barbs"):
+			_hit(t, 8, "Barbed Plate")
+			_fire("barbs", "8 damage")
+			_settle()
+			_log("Barbed Plate hits for 8.", "relic")
 	if m.panic and s.status == "play" and not _set_panic(s.panic + m.panic):
 		_log(said + "+%d panic." % m.panic, "fear", act)
 
@@ -354,6 +374,8 @@ func _hit_all(damage: int, by: String) -> void:
 func _hit(t: Dictionary, amount: int, by: String) -> int:
 	if t.hp > 0:
 		amount += t.get("mark", 0)
+		if t.id == "egg" and _has("crowbar"):
+			amount *= 2
 	var through := amount if _pierce else maxi(0, amount - t.shell)
 	var over: int = through - t.hp
 	if not _pierce:
@@ -377,6 +399,9 @@ func _hit(t: Dictionary, amount: int, by: String) -> int:
 			t.stunned = true
 			s.stats.broken += 1
 			_earn("break")
+			if _has("scav"):
+				Rules.heal(s, 3)
+				_fire("scav", "+3 health")
 			if _has("wedge"):
 				s["bonus" if s.ending else "oxygen"] += 1
 				if not s.ending:
@@ -426,6 +451,8 @@ func _clear() -> void:
 		s.target = maxi(0, s.threats.find_custom(func(t: Dictionary) -> bool: return t.hp > 0))
 	if not Rules.living(s) and s.status == "play":
 		var here: String = Rules.room(s).type
+		s.stats.edge += int(s.last)
+		s.stats.doors += int(s.pushed)
 		s.last = false
 		s.status = "won" if here == "bridge" and s.floor == Data.DECKS.size() else "cleared"
 		Rules.heal(s, Data.RULES.healAfterFight)
@@ -464,6 +491,7 @@ func _set_panic(value: int) -> bool:
 	s.panic = Data.RULES.breakReset
 	s.stats.peak = Rules.limit(s)
 	s.stats.breaks.append(who)
+	s.stats.where.append([s.floor, s.at[0]])
 	var gear := Rules.left_behind(s)
 	s.cards += gear
 	s.deck += gear # on top, so they are drawn next

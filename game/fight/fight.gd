@@ -31,6 +31,7 @@ var _out := Look.button("Get out", "go")
 var _rule := {}
 var _strip := Control.new()
 var _pile := preload("res://fight/pile.gd").new()
+var _coach := preload("res://fight/coach.gd").new()
 var _sure := false # End turn has been tapped once, and it would cost someone
 
 @onready var column: Control = $Column
@@ -87,6 +88,9 @@ func _ready() -> void:
 			deck_pressed.emit())
 	add_child(_pile)
 	move_child(_pile, effects.get_index())
+	_coach.fight = self
+	add_child(_coach)
+	move_child(_coach, effects.get_index())
 	info.item_rect_changed.connect(_place_pile)
 	footer.get_node("Row").add_child(end)
 	$Column/Scene/Head/Menu.pressed.connect(func() -> void:
@@ -268,7 +272,7 @@ func _let_go() -> void:
 ## One tap ends the turn, unless that would kill you, use up the last breath or break someone.
 ## Then it takes two.
 func _end_turn() -> void:
-	if not can_act():
+	if not can_act() or Rules.lesson_card(state):
 		return
 	var cast := Rules.forecast(state)
 	if (cast.dead or cast.last or cast.breaks) and not _sure:
@@ -276,7 +280,7 @@ func _end_turn() -> void:
 		hand.settle()
 		_sure = true
 		Sounds.play("hush")
-		Sounds.buzz(60, 0.6)
+		Sounds.feel("warn")
 		view()
 		return
 	_run(Rules.end_turn(state))
@@ -418,7 +422,7 @@ func view(warning := "") -> void:
 	_pile.modulate.a = 0.45 if busy else 1.0
 	end.text = "Sure?" if _sure else "End turn"
 	end.modulate = Color(1.0, 0.35, 0.3) if state.last or _sure else Color.WHITE # the last breath
-	end.modulate.a = 0.45 if busy else 1.0
+	end.modulate.a = 0.45 if busy or Rules.lesson_card(state) else 1.0
 	if busy:
 		_say(playback.said)
 		return
@@ -509,10 +513,14 @@ func _pick(i: int) -> void:
 	if not can_act():
 		return
 	_sure = false
-	if Rules.can_play(state, i):
+	var first := Rules.lesson_card(state)
+	if first and state.hand[i] != first:
+		hand.pick = -1
+		view("%s first" % Data.CARDS[first].name)
+	elif Rules.can_play(state, i):
 		hand.pick = i
 		Sounds.play("pick")
-		Sounds.buzz(10, 0.3)
+		Sounds.feel("tap")
 		view()
 	else:
 		hand.pick = -1
@@ -533,7 +541,6 @@ func _aim(x: float) -> void:
 			best = i
 	if best != state.target:
 		state.target = best
-		Sounds.buzz(10, 0.3)
 		view()
 
 

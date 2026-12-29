@@ -171,18 +171,46 @@ static func device_worth(s: Dictionary, id: String, panic: int) -> Dictionary:
 	return {"damage": d.damage * times, "block": d.block, "panic": d.panic, "all": d.all, "air": d.air}
 
 
+## How far this run has got with something the goals count.
+static func count(s: Dictionary, stat: String) -> int:
+	var whole: bool = s.crew.size() == Data.RULES.crewSize
+	match stat:
+		"scrape": return int(s.status == "cleared" and s.health <= 10 + Data.RULES.healAfterFight)
+		"devices": return s.devices.size()
+		"whole": return int(s.at and s.at[0] == s.map.size() - 1 and whole)
+		"boarded": return int(whole and s.floor > 1)
+		"kills": return s.kills
+		"bosses": return s.floor - 1
+		"haul": return s.haul.size()
+		"high": return s.stats.turnsHigh
+		"low": return s.stats.turnsLow
+		"welds": return s.cards.filter(func(id: String) -> bool: return Data.CARDS[id].from != []).size()
+		"won": return s.level if s.status == "won" else 0
+		"unbroken": return int(s.status == "won" and whole)
+	return s.stats[stat]
+
+
+static func goal(id: String) -> Dictionary:
+	return Data.UNLOCKS[Data.UNLOCKS.find_custom(func(u: Dictionary) -> bool: return u.id == id)]
+
+
 ## Whether an unlock's goal has been met in this run.
 static func earned(s: Dictionary, id: String) -> bool:
-	match id:
-		"spill": return s.stats.best >= 60
-		"fuse": return s.stats.chain >= 6
-		"chorus": return s.stats.team >= 6
-		"airline": return s.stats.multi >= 2
-		"suppress": return s.stats.close >= 2
-		"defib": return s.status == "cleared" and s.health <= 10 + Data.RULES.healAfterFight
-		"mine": return s.devices.size() >= 3
-		"core": return s.at and s.at[0] == s.map.size() - 1 and s.crew.size() == Data.RULES.crewSize
-	return false
+	var g := goal(id)
+	return count(s, g.stat) >= g.need
+
+
+## What today's ship is worth so far: [what for, points], in the order it is added up.
+static func score(s: Dictionary) -> Array:
+	var d: Dictionary = Data.DAILY
+	var won: bool = s.status == "won"
+	var rooms: int = (s.floor - 1) * Data.ROWS.size() + (s.at[0] if s.at else 0) + int(won)
+	return [["Rooms", rooms * d.room], ["Bosses", (s.floor - 1 + int(won)) * d.boss], ["Kills", s.kills * d.kill], ["Close calls", s.stats.close * d.close],
+		["Broken attacks", s.stats.broken * d.broken], ["Getting out", d.out + s.health * d.health if won else 0]].filter(func(line: Array) -> bool: return line[1] > 0)
+
+
+static func total(s: Dictionary) -> int:
+	return score(s).reduce(func(sum: int, line: Array) -> int: return sum + line[1], 0)
 
 
 # The fight
@@ -226,14 +254,41 @@ static func new_run(rng_seed: int, crew: Array, level := 1, extra: Array = [], c
 		"threats": [], "hand": [], "deck": [], "discard": [], "played": [], "devices": [], "spent": [], "panic": Data.RULES.startPanic,
 		"oxygen": 0, "block": 0, "debt": 0, "bonus": 0, "winded": false, "called": false, "ending": false, "teamed": false,
 		"haul": [], "out": "", "pushed": false, "caught": false, "saved": false, "last": false,
-		"target": 0, "turn": 0, "turns": 0, "fights": 0, "chain": 0, "acted": [], "felled": 0, "kills": 0, "barred": "", "carried": carried,
-		"stats": {"peak": 0, "best": 0, "bestName": "", "turnsHigh": 0, "turnsLow": 0, "breaks": [], "multi": 0, "team": 0, "chain": 0, "close": 0, "broken": 0},
+		"target": 0, "turn": 0, "turns": 0, "fights": 0, "chain": 0, "acted": [], "felled": 0, "kills": 0, "barred": "", "carried": carried, "daily": 0, "lesson": false,
+		"stats": {"peak": 0, "best": 0, "bestName": "", "turnsHigh": 0, "turnsLow": 0, "breaks": [], "multi": 0, "team": 0, "chain": 0, "close": 0, "broken": 0, "edge": 0, "doors": 0, "where": [], "killer": ""},
 	}
 	s.edge = humans(s)[0]
 	if carried:
 		gain(s, carried)
 	s.map = _build_map(s)
 	return s
+
+
+## Everyone's ship for one day, counted in days since 1970: the same crew, map and prizes.
+static func daily(day: int) -> Dictionary:
+	var out: String = Data.CREW.keys()[posmod(day * 7 + day / 4, 4)]
+	var s := new_run(day * 104729 + 11, Data.CREW.keys().filter(func(who: String) -> bool: return who != out), Data.DAILY.level, Data.UNLOCKS.map(func(u: Dictionary) -> String: return u.id))
+	s.daily = day
+	return s
+
+
+## The first fight anyone plays. It is rigged: LESSON, played in order, ends it with a x5 hit.
+const LESSON := ["adren", "burst", "shotgun"]
+static func lesson() -> Dictionary:
+	var s := enter(new_run(1, ["Marine", "Medic", "Engineer"]), 0)
+	s.lesson = true
+	s.threats = [Turn._threat(s, "crawler")]
+	s.threats[0].merge({"hp": 73, "max": 73, "step": 2, "charge": 0}, true)
+	s.merge({"panic": 62, "target": 0, "hand": ["shotgun", "adren"], "deck": ["burst", "brace"], "discard": [], "saved": true}, true)
+	return s
+
+
+## The card the first fight is waiting for, or "" once it is over or in any other fight.
+static func lesson_card(s: Dictionary) -> String:
+	if not s.get("lesson", false) or s.status != "play":
+		return ""
+	var left := LESSON.filter(func(id: String) -> bool: return id in s.hand)
+	return left[0] if left else ""
 
 
 ## What you can take into your next run: what you held at the end of this one, except the
@@ -438,7 +493,7 @@ static func found_cards(s: Dictionary, rare := false) -> Array:
 
 
 static func _build_map(s: Dictionary) -> Array:
-	var signals := shuffle(s, Data.SIGNALS.keys())
+	var signals := shuffle(s, Data.SIGNALS.keys().filter(func(id: String) -> bool: return not Data.SIGNALS[id].get("extra", false) or id in s.extra))
 	var packs := {}
 	for kind: String in Data.PACKS:
 		packs[kind] = shuffle(s, Data.PACKS[kind].duplicate())

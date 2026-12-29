@@ -6,6 +6,9 @@ extends Part
 const SHADER := preload("res://shaders/creature.gdshader")
 const CANVAS := Rect2(-140, -128, 280, 390) ## the drawing, measured from the creature's face
 
+## These have a drawing for the moment they strike and one for the moment they are struck.
+const POSED := ["crawler", "screamer", "stalker", "bloom", "hatchling", "runner", "stowaway", "sleeper", "sentinel"]
+
 signal tapped
 
 const RIM := {"shell": Color("4ab8f0"), "aimed": Look.GOLD, "dark": Look.INK}
@@ -34,6 +37,8 @@ var _lean := 0.0 # one that charges leans in further
 var _grow := 0.0 # how far it is lunging
 var _push := Vector2.ZERO
 var _to := Rect2()
+var _act := "" # the pose it strikes for a moment: hit or hurt
+var _acting: Tween
 var _leaving := false
 var _bar := Control.new()
 var _pose := [] # what the body last drew
@@ -99,6 +104,8 @@ func picture() -> Texture2D:
 		return Look.picture("egg-empty")
 	if id == "egg" and _t.get("holds"):
 		return Look.picture("egg-" + _t.holds)
+	if _act and id in POSED:
+		return Look.picture(id + "-" + _act)
 	return Look.picture(id + "2" if _t.get("phase", 1) == 2 else id)
 
 
@@ -115,6 +122,7 @@ func heart() -> Vector2:
 
 ## It comes at you. power is how much bigger it gets.
 func lunge(power: float, time: float) -> void:
+	_strike("hit", time * 0.18, time * 0.5)
 	if Look.still:
 		return
 	get_parent().move_child(self, -1)
@@ -126,6 +134,7 @@ func lunge(power: float, time: float) -> void:
 
 ## Knocked back. power runs from 0 to 1.
 func flinch(power := 0.3) -> void:
+	_strike("hurt", 0.0, 0.2 + 0.16 * power)
 	if Look.still:
 		return
 	var t := create_tween().set_parallel()
@@ -133,6 +142,22 @@ func flinch(power := 0.3) -> void:
 	t.tween_property(self, "_push", Vector2(randf_range(-22, 22), -10) * (0.5 + power), 0.05)
 	t.chain().tween_property(self, "_grow", 0.0, 0.2 + 0.2 * power).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_property(self, "_push", Vector2.ZERO, 0.2 + 0.2 * power).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Holds another pose from a moment on, and for so long.
+func _strike(pose: String, from: float, seconds: float) -> void:
+	if _acting:
+		_acting.kill()
+	var hold := func(what: String) -> void:
+		_act = what
+		_pose = []
+	hold.call(pose if from == 0 else "")
+	_acting = create_tween()
+	if from:
+		_acting.tween_interval(from)
+		_acting.tween_callback(hold.bind(pose))
+	_acting.tween_interval(seconds)
+	_acting.tween_callback(hold.bind(""))
 
 
 ## The Runner gets away, out through the side of the room.

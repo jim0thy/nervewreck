@@ -214,4 +214,3 @@ func _pick(row: int, lane: int) -> void:
 	_go.text = "Enter the %s" % ("corridor" if room.type == "fight" else info.name.to_lower()) if not _go.disabled \
 		else "Already cleared" if row < _s.path.size() and _s.path[row] == lane else "No way there from here"
 	Sounds.play("pick")
-	Sounds.buzz(10, 0.3)

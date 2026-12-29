@@ -83,6 +83,14 @@ func settle() -> void:
 		t.tween_property(card, "scale", Vector2(1.05, 1.05) if i == pick else Vector2.ONE, 0.18)
 
 
+## The middle of a card's top edge on the screen, or INF if it isn't held.
+func spot(id: String) -> Vector2:
+	for card in _cards:
+		if card.id == id:
+			return card.global_position + Vector2(card.size.x / 2, 0) * scale
+	return Vector2.INF
+
+
 ## The multiplier stepped up, so every number jumps.
 func jump() -> void:
 	for i in _cards.size():

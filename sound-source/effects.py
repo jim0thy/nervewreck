@@ -219,6 +219,23 @@ def runner():
     return over(*[(band(noise(int(0.022 * RATE)), 2600, 7000) * fall(int(0.022 * RATE), 0.022), 0.9 - i * 0.04, i * 0.036) for i in range(12)], (growl(480, 760, 0.22, 50, (1400, 2700, 4000)), 0.4, 0.1))
 
 
+def stowaway():
+    """Boards creak, then the lid claps shut."""
+    creak = [(groan(150 + i * 26, 0.28), 0.5, i * 0.16) for i in range(3)]
+    return over(*creak, (thud(105, 0.25), 1.2, 0.55), (metal(260, 0.3, 7), 0.4, 0.55), (crack(0.03), 0.5, 0.56), (growl(120, 64, 0.5, 34, (500, 1100, 2300)), 0.7, 0.6))
+
+
+def sleeper():
+    """Someone humming under water."""
+    return over((low(voice(hz("A3"), 1.3, "ah", 0.35, 0.6, 3), 1500), 0.8), (low(voice(hz("C4") * 0.985, 1.2, "ah", 0.45, 0.5, 3), 1500), 0.5, 0.1), (rush(300, 1100, 1.1, 1.6, 0.6), 0.5))
+
+
+def sentinel():
+    """Servos, a lock closing, and two notes that mean you have been seen."""
+    whirr = low(saws(glide(90, 260, 0.45, 0.6), int(0.45 * RATE), 4) * swell(int(0.45 * RATE), 0.1, 0.08), 2200)
+    return over((whirr, 0.6), (metal(420, 0.3, 8), 0.6, 0.42), (thud(80, 0.25), 1.0, 0.42), (bell("D6", 0.18, 0.9), 0.4, 0.55), (bell("A5", 0.3, 0.9), 0.4, 0.68))
+
+
 def matron():
     clicks = [(tick(0.03, 1800), 0.7, i * 0.08) for i in range(5)]
     return over((growl(62, 34, 1.5, 15, (260, 700, 1700), 0.25), 1.2), (rush(4200, 1300, 1.1, 2.0, 0.25), 0.4, 0.1), (groan(52, 1.3), 0.5), *clicks)
@@ -436,6 +453,7 @@ ALL = {
     "hurt": (hurt, LOUD, 0.1), "choke": (choke, MID, 0.1), "breath": (breath, -20, 0), "beat": (beat, MID, 0),
     "crawler": (crawler, MID, 0.25), "screamer": (screamer, MID, 0.35), "stalker": (stalker, LOUD, 0.25), "bloom": (bloom, MID, 0.2),
     "egg": (egg, MID, 0.2), "hatchling": (hatchling, SOFT, 0.2), "hatch": (hatch, MID, 0.2), "runner": (runner, SOFT, 0.3),
+    "stowaway": (stowaway, MID, 0.25), "sleeper": (sleeper, MID, 0.45), "sentinel": (sentinel, MID, 0.25),
     "matron": (matron, LOUD, 0.35), "choir": (choir, LOUD, 0.5), "captain": (captain, LOUD, 0.35),
     "die": (die, MID, 0.35), "shatter": (shatter, LOUD, 0.25), "form": (form, HUGE, 0.35), "charge": (charge, MID, 0.25), "broke": (broke, LOUD, 0.25),
     "tick": (tick_, SOFT, 0), "link": (link, SOFT, 0.2), "relic": (relic, SOFT, 0.25), "flip": (flip, SOFT, 0.05),

@@ -74,6 +74,51 @@ def command():
         for i in range(12): o+=path(box(300+s*(160+(i%6)*24)-6,250+(i//6)*22+(6-(i%6)*2),12,8,2),R.choice(('#ff5a3a','#ffc62e','#7af0ff')),opacity=.85)
     o+=path(curve([(238,345,1),(226,240),(238,112),(300,92),(362,112),(374,240),(362,345,1)]),K,opacity=.88)+path(curve([(256,345,1),(246,240),(256,134),(300,116),(344,134),(354,240),(344,345,1)]),'#3a0c14',opacity=.9)
     return o
+def cabins():
+    """The way past the crew's cabins: round arches, and a sleeping pod behind each."""
+    def arch(z): return curve([(300-215*z,140+215*z,1),(300-250*z,140+40*z),(300-190*z,140-130*z),(300,140-190*z),(300+190*z,140-130*z),(300+250*z,140+40*z),(300+215*z,140+215*z,1)],t=.9)
+    o=sh(box(0,0,600,340),.14); zs=[1.3,.92,.64,.43,.28]
+    for i,z in enumerate(zs): o+=sh(arch(z),.13+.03*i)
+    # floor boards run into the dark
+    for x in(-215,-110,0,110,215): o+=st(f'M{f(300+x*1.4)} {f(140+215*1.4)}L{f(300+x*.28)} {f(140+215*.28)}',2.6,.5)
+    for s in(-1,1):
+        for z,q in((1.12,.94),(.79,.67),(.54,.46)):
+            x=300+s*232*(z+q)/2; w=30*z; h=74*z; y=140+66*z
+            o+=form(box(x-w,y-h,w*2,h*2,w*.9),('#161a2c','#48527c','#98a8dc'),6*z,3.6*z+1)
+            open_=(s,z) in((1,1.12),(-1,.54)); o+=path(box(x-w*.66,y-h*.78,w*1.32,h*1.5,w*.6),K if open_ else '#8ae0f0',opacity=1 if open_ else .85,stroke=K,stroke_width=3*z)
+            if not open_: # someone is still in it
+                o+=path(oval(x,y-h*.4,w*.3,w*.38),K,opacity=.8)+path(curve([(x-w*.5,y+h*.6,1),(x-w*.44,y-h*.02),(x,y-h*.16),(x+w*.44,y-h*.02),(x+w*.5,y+h*.6,1)]),K,opacity=.8)+path(limb([(x-w*.4,y-h*.55),(x-w*.44,y+h*.3)],[1,5*z,1]),'#fffaf0',opacity=.8)
+            else: o+=path(poly([(x-w*1.1,y-h*.5),(x-w*.7,y-h*.7),(x-w*.8,y+h*.5),(x-w*1.3,y+h*.4)]),'#8ae0f0',stroke=K,stroke_width=3*z,opacity=.8)
+            o+=path(oval(x,y-h*1.17,5*z),'#ff5a4a' if open_ else '#5cf0a0',stroke=K,stroke_width=2.4*z)
+    for i,z in enumerate(zs): o+=st(arch(z),[17,12,9,6,4][i],.82)+st(arch(z*.95),[3,2.4,2,1.4,1][i],.5)
+    o+=path(arch(.27),K,opacity=.7)
+    for z in(1.02,.7,.47): o+=path(oval(300,140-184*z,26*z,8*z),'#fff0b0',opacity=.85,stroke=K,stroke_width=3*z)+path(poly([(300-26*z,140-180*z),(300+26*z,140-180*z),(300+70*z,140+20*z),(300-70*z,140+20*z)]),'#fff0b0',opacity=.07)
+    return o
+def bridgeway():
+    """The last corridor: glass on both sides with nothing behind it, and the bridge at the end."""
+    R=random.Random(6)
+    def cut(z): return [(300+x*z,140+y*z) for x,y in((-120,-180),(120,-180),(270,-90),(230,130),(170,210),(-170,210),(-230,130),(-270,-90))]
+    o=sh(box(0,0,600,340),.3); zs=[1.36,.94,.64,.43,.29]
+    for i,z in enumerate(zs[:-1]):
+        a,b=cut(z),cut(zs[i+1])
+        for k in(2,6):
+            q=(k+1)%8; w=poly([a[k],a[q],b[q],b[k]]); o+=path(w,'#0a0c1c')+clip(w,''.join(path(oval(R.uniform(0,600),R.uniform(10,300),R.choice((1,1.5,2.4))),'#e8f0ff') for _ in range(70)))
+        if i<2: w=poly([a[2],a[3],b[3],b[2]]); o+=clip(w,path(oval(560,200,86),'#7a3a4a')+path(oval(544,186,80),'#c87a6a')+path(limb([(440,240),(560,196),(660,140)],[1,8,1]),'#ffe0b0'))
+        for k,v in((0,.5),(1,.3),(7,.3),(4,.25),(3,.55),(5,.55)): q=(k+1)%8; o+=sh(poly([a[k],a[q],b[q],b[k]]),v)
+        for k in range(8): o+=st(f'M{f(a[k][0])} {f(a[k][1])}L{f(b[k][0])} {f(b[k][1])}',6-i,.85)
+        for t in(.33,.66): # the glazing bars
+            for k in(2,6): p=[a[k][j]*(1-t)+b[k][j]*t for j in(0,1)]; q=[a[(k+1)%8][j]*(1-t)+b[(k+1)%8][j]*t for j in(0,1)]; o+=st(f'M{f(p[0])} {f(p[1])}L{f(q[0])} {f(q[1])}',4-i*.7,.9)
+        # hazard stripes along the floor, on both sides
+        for s in(-1,1):
+            for n in range(6):
+                u,v=[z+(zs[i+1]-z)*w for w in((n)/6,(n+.5)/6)]; o+=path(poly([(300+s*150*u,140+210*u),(300+s*122*u,140+210*u),(300+s*122*v,140+210*v),(300+s*150*v,140+210*v)]),'#ffd02e',opacity=.85)
+    for i,z in enumerate(zs): o+=st(poly(cut(z)),[19,13,9,6,4][i],.92)
+    d=cut(.285); o+=path(poly(d),'#1a0c12')+path('M300 88V200',stroke='#ff5a3a',stroke_width=4)+path(box(284,72,32,9,2),'#ff5a3a',stroke=K,stroke_width=2.4)+st(poly(d),5,1)
+    for z in(1.1,.74,.5):
+        for s in(-1,1): o+=path(poly([(300+s*30*z,140-180*z),(300+s*90*z,140-180*z),(300+s*82*z,140-168*z),(300+s*34*z,140-168*z)]),'#ff8a5a',opacity=.9,stroke=K,stroke_width=2.6*z)
+    for q,w in(([(120,-10),(170,60),(250,20),(330,-10)],7),([(330,-10),(400,74),(470,30),(500,-10)],9),([(386,40),(392,90),(380,122)],5)): o+=path(limb(q,[w,w,w,w*.6]),K,opacity=.95)
+    o+=path(poly([(380,118),(371,132),(380,129),(384,142),(388,127),(397,128)]),'#fff6c0',stroke=K,stroke_width=2)
+    return o
 # ---- what is wrong with a corridor
 def steam():
     o=path(limb([(-10,40),(150,34),(300,42),(450,34),(610,40)],[17,17,17,17,17]),'#4a5464',stroke=K,stroke_width=3.6)
@@ -109,7 +154,7 @@ def breach():
     for i in range(1,22,2): x,y=p[i]; u=(x-446)/142; v=(y-104)/96; o+=path(poly([(x-v*9,y+u*9),(x+v*9,y-u*9),(x-u*24,y-v*22)]),'#94a4b4',stroke=K,stroke_width=2.6)
     for x,y,a,z in((250,120,20,1),(190,200,-30,1.3),(292,56,60,.8),(130,104,10,.7),(270,230,40,.9)): o+=g(path(poly([(-13,-6),(4,-10),(14,2),(-3,9)]),'#94a4b4',stroke=K,stroke_width=2.6),f'translate({x} {y}) rotate({a}) scale({z})')+path(limb([(x-50,y+22),(x-18,y+8)],[.6,3]),'#fffaf0',opacity=.7)
     return o
-SCENES=dict(corridor=corridor,nest=nest,cargo=cargo,quarters=quarters,command=command,steam=steam,cold=cold,thin=thin,fuel=fuel,breach=breach)
+SCENES=dict(corridor=corridor,cabins=cabins,bridgeway=bridgeway,nest=nest,cargo=cargo,quarters=quarters,command=command,steam=steam,cold=cold,thin=thin,fuel=fuel,breach=breach)
 # ---- the ship from above, 390 by 560, with nine rows of three rooms
 def deck(n):
     c=[('#26323e','#4a6272','#8fb0ba'),('#2c1f44','#5a4484','#a892d8'),('#3a1420','#7e2c3c','#d8707a')][n-1]; tr=['#f0a828','#62c2a4','#ffc62e'][n-1]; o=''

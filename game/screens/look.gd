@@ -53,6 +53,8 @@ enum { PHONE, TALL, WIDE }
 const BLEED := 400.0 ## how far strips run on past the safe area, to reach the edge of the screen
 
 static var still := false ## the phone asks for less movement
+static var fast := false ## the player has asked for quicker fights
+static var worn: Array = [] ## the crew who wear their second suit
 static var _pictures := {}
 static var _boxes := {}
 
@@ -70,12 +72,26 @@ static func picture(id: String) -> Texture2D:
 ## A crew member's face, which shows how frightened they are. The Android never is.
 static func face(who: String, panic: int, broken := false) -> Texture2D:
 	var fear: int = 3 if broken else {1: 0, 2: 1, 3: 2, 5: 2}[Rules.curve(panic)]
-	return picture(who if fear == 0 or Data.CREW[who].immune else "%s-%d" % [who, fear])
+	return picture(who + ("-b" if who in worn else "") + ("" if fear == 0 or Data.CREW[who].immune else "-%d" % fear))
 
 
 ## Rare cards and ones picked up share their picture with the usual one.
 static func card_picture(id: String) -> Texture2D:
 	return picture("card-" + Data.plain(id))
+
+
+## The same for anything a goal can earn.
+static func prize_picture(id: String) -> Texture2D:
+	if Data.SUITS.has(id):
+		return picture(Data.SUITS[id].crew + "-b")
+	return picture("map-signal") if Data.SIGNALS.has(id) else card_picture(id)
+
+
+## Where a picture goes to fill as much of a box as it can.
+static func fitted(what: Texture2D, box_: Rect2) -> Rect2:
+	var k := minf(box_.size.x / what.get_width(), box_.size.y / what.get_height())
+	var big := what.get_size() * k
+	return Rect2(box_.get_center() - big / 2, big)
 
 
 ## A flat shape with an outline, and a hard shadow under it if shadow is given.

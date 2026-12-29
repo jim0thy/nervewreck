@@ -61,7 +61,7 @@ func _process(delta: float) -> void:
 		_hit = true
 		Sounds.play("weld" if _parts else "rare")
 		Sounds.play("slam5" if _parts else "slam3")
-		Sounds.buzz(180 if _parts else 90, 0.9)
+		Sounds.feel("kill" if _parts else "thud")
 		Music.duck(0.8)
 	if _clock >= _length + LEAVE:
 		hide()
