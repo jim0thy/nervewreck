@@ -373,8 +373,10 @@ static func button(words: String, kind: String) -> Button:
 	if kind == "go":
 		b.add_child(Shine.new())
 	b.button_down.connect(func() -> void:
-		Sounds.play("tap")
-		Sounds.feel("tap")
+		# Not `Sounds.play`: tests/rules.gd loads this script before the autoloads exist.
+		var sounds := b.get_node("/root/Sounds")
+		sounds.play("tap")
+		sounds.feel("tap")
 		Motion.press(b, true))
 	b.button_up.connect(func() -> void: Motion.press(b, false))
 	return b

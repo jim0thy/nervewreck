@@ -192,7 +192,8 @@ func arrive(delay: float) -> void:
 	t.tween_property(self, "_grow", 0.0, 0.24).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	t.parallel().tween_callback(func() -> void:
 		tag.show()
-		Sounds.play("stamp", 0.8)
+		# Not `Sounds.play`: tests/rules.gd loads this script before the autoloads exist.
+		get_node("/root/Sounds").play("stamp", 0.8)
 		Motion.pop(tag))
 
 
