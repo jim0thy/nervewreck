@@ -33,7 +33,8 @@ var _strip := Control.new()
 var _pile := preload("res://fight/pile.gd").new()
 var _aim_marks := preload("res://fight/aim.gd").new()
 var tally := preload("res://fight/tally.gd").new() ## the damage done this turn
-var _spent := false # nothing left to play this turn
+var tips: Array = [] ## the hints given so far, in any run
+var spent := false # nothing left to play this turn
 var _coach := preload("res://fight/coach.gd").new()
 var _sure := false # End turn has been tapped once, and it would cost someone
 
@@ -437,7 +438,7 @@ func view(warning := "") -> void:
 	_pile.show_state(state)
 	var theirs: bool = busy and playback.card == "" # the threats are moving
 	_pile.modulate.a = 0.45 if theirs else 1.0
-	_spent = looking and not picked and not Rules.lesson_card(state) and not range(state.hand.size()).any(func(i: int) -> bool: return Rules.can_play(state, i))
+	spent = looking and not picked and not Rules.lesson_card(state) and not range(state.hand.size()).any(func(i: int) -> bool: return Rules.can_play(state, i))
 	_aim_marks.show_targets(range(threats.size()).filter(func(i: int) -> bool:
 		return state.threats[i].hp > 0 and (then.threats[i].id != state.threats[i].id or ["hp", "shell", "charge"].any(func(key: String) -> bool: return then.threats[i][key] < state.threats[i][key]))) if picked and looking else [])
 	end.text = "Sure?" if _sure else "End turn"
@@ -452,9 +453,9 @@ func view(warning := "") -> void:
 	else:
 		var tip := ""
 		if cast and not ahead.bad:
-			tip = "End the turn here for a close call: +1 oxygen." if cast.close else "If panic reaches %d, the %s breaks." % [Rules.limit(state), state.edge]
+			tip = "Close call: end here for +1 oxygen." if cast.close else "At %d, the %s breaks." % [Rules.limit(state), state.edge] if state.panic >= 65 else ""
 		if _sure:
-			tip = "Tap again to end the turn anyway."
+			tip = "Tap again to do it anyway."
 		_say(warning if warning else ahead.words, tip, ahead.bad)
 
 
@@ -516,7 +517,7 @@ func shake(power: float) -> void:
 
 func beat() -> void:
 	gauge.beat()
-	if _spent and can_act(): # the only thing left to do
+	if spent and can_act(): # the only thing left to do
 		Motion.bump(end, 1.09)
 	if not Look.still:
 		_pulse = 1.0

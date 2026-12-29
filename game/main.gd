@@ -3,7 +3,7 @@ extends Control
 
 const SAVE := "user://run.dat"
 const VERSION := 3 ## of a saved run
-const SAVED := ["runs", "playtime", "level", "best", "open", "carry", "seen", "over", "welded", "found", "near", "taught", "today", "fast", "suits"] ## kept between runs
+const SAVED := ["runs", "playtime", "level", "best", "open", "carry", "seen", "over", "welded", "found", "near", "taught", "today", "fast", "suits", "tips"] ## kept between runs
 
 var state: Dictionary:
 	get: return fight.true_state()
@@ -28,6 +28,9 @@ var fast: bool:
 var suits: Array:
 	get: return Look.worn
 	set(to): Look.worn = to
+var tips: Array: ## the hints already given, each of them once
+	get: return fight.tips
+	set(to): fight.tips = to
 var _told := false # one notice for a new record is enough
 var _last_touch := 0.0
 var _safe := Rect2()
@@ -121,10 +124,10 @@ func _input(event: InputEvent) -> void:
 
 # The run
 
-func begin(crew: Array) -> void:
+func begin(crew: Array, title_ := "") -> void:
 	var with := carry
 	carry = ""
-	_start(Rules.new_run(randi(), crew, level, open, with))
+	_start(Rules.new_run(randi(), crew, level, open, with), title_)
 
 
 ## The ship that everyone gets today. What you would carry into your own next run stays put.
@@ -140,7 +143,7 @@ func day() -> int:
 	return int(Time.get_unix_time_from_system()) / 86400
 
 
-func _start(s: Dictionary) -> void:
+func _start(s: Dictionary, title_ := "") -> void:
 	runs += 1
 	playtime = 0
 	fresh = []
@@ -148,7 +151,7 @@ func _start(s: Dictionary) -> void:
 	_told = false
 	started = true
 	over = false
-	travel(s, Data.DECKS[0].name, "Deck 1 of %d" % Data.DECKS.size())
+	travel(s, title_ if title_ else Data.DECKS[0].name, "Deck 1 of %d" % Data.DECKS.size())
 
 
 ## The first fight, before there is a crew to pick or a map to read.

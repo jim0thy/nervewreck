@@ -6,7 +6,8 @@ extends Part
 signal pressed
 
 const CREW_TALL := 200.0
-const TALL := 172.0
+const TALL := 212.0
+const SHELF_TALL := 172.0 ## with a price on it
 
 var look := {} ## from Words.dress(), or {crew, name, role} for a crew member
 var on := false:
@@ -20,7 +21,7 @@ var stamp := 0.0 ## how far the SOLD stamp has come down
 var zoom := 1.0: ## bigger on a wide screen
 	set(to):
 		zoom = to
-		custom_minimum_size.y = (CREW_TALL if look.has("role") else TALL) * zoom
+		custom_minimum_size.y = (CREW_TALL if look.has("role") else SHELF_TALL if look.has("price") else TALL) * zoom
 		queue_redraw()
 var _shade := 1.0
 
@@ -63,28 +64,27 @@ func _draw() -> void:
 		Look.card(self, box, look.crew, 114, Look.GOLD if on else Look.TEXT, 3.0 if on else 0.0)
 		draw_texture_rect_region(Look.face(look.crew, 0), Rect2(middle - 62, 9, 124, 102), Rect2(0, 0, 448, 368))
 		Look.text(self, Vector2(middle, 130), look.name, 28, Look.INK)
-		_lines(look.role, 15, 149, 13.5, Look.INK)
+		_lines(look.role, 17, 151, 16, Look.INK)
 		return
 	Look.card(self, box, look.crew, 84, Look.GOLD if on or look.rare else Look.TEXT, 4.0 if on else 0.0, look.rare)
 	var picture := Look.card_picture(look.icon)
 	draw_texture_rect(picture, Look.fitted(picture, Rect2(middle - 46, 8, 92, 74)), false)
+	var shelf: bool = look.has("price")
 	var lines := Look.wrap(look.name, 24, area.x - 10)
-	var top := 103.0 if look.get("big") or look.has("price") else 107.0
+	var tight := lines.size() > 1
 	for i in lines.size():
-		var tight: bool = lines.size() > 1 and top < 105
-		Look.text(self, Vector2(middle, top + (i - (lines.size() - 1) / 2.0) * (17 if tight else 21)), lines[i], 20 if tight else 24, Look.INK, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
-	if look.has("price"):
+		Look.text(self, Vector2(middle, 100 + (i - (lines.size() - 1) / 2.0) * 17), lines[i], 20 if tight else 24, Look.INK, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
+	if shelf:
+		var short: String = ("%s %s" % [look.big, look.small]).strip_edges()
+		if short:
+			Look.text(self, Vector2(middle, 123), short, mini(16, int(16 * (area.x - 14) / Look.measure(short, 16))), Look.CREW[look.crew][1], HORIZONTAL_ALIGNMENT_CENTER, 0)
 		_draw_price(middle)
-	elif look.from:
-		draw_texture_rect(Look.card_picture(look.from[0]), Rect2(middle - 46, 131, 40, 32), false)
-		draw_texture_rect(Look.card_picture(look.from[1]), Rect2(middle + 6, 131, 40, 32), false)
-		Look.text(self, Vector2(middle, 147), "+", 22, Look.INK, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
-	elif look.get("big"):
-		var number: bool = look.big.trim_prefix("−").trim_prefix("+").is_valid_int()
-		Look.inked(self, Vector2(middle, 138), look.big, 36 if number else 22, Look.CREW[look.crew][0], 5)
-		Look.text(self, Vector2(middle, 159), look.small, 16, Look.INK)
 	else:
-		_lines(look.tag, 18, 147, 16, Look.CREW[look.crew][1])
+		_draw_does(box)
+	if look.cost >= 0:
+		draw_circle(Vector2(8, 9), 15, Look.INK, true, -1, true)
+		draw_circle(Vector2(8, 9), 12.2, Look.AIR, true, -1, true)
+		Look.text(self, Vector2(7.5, 9), str(look.cost), 21, Look.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
 	if stamp > 0:
 		Look.rounded(self, box, Color(Look.INK, 0.62 * minf(1, stamp)), Look.NONE, 0, 7)
 		var grow := lerpf(2.6, 1, stamp * stamp)
@@ -105,6 +105,41 @@ func _draw_price(middle: float) -> void:
 	var wide := 26 + Look.measure(words, 27, true)
 	draw_texture_rect(Look.picture("mark-haul-scrap"), Rect2(middle - wide / 2, 136, 22, 22), false)
 	Look.text(self, Vector2(middle - wide / 2 + 26, 147.5), words, 27, Look.TEXT if look.get("short") else Look.GOLD, HORIZONTAL_ALIGNMENT_LEFT, 0)
+
+
+## Everything it does: the number, what it counts, and the small print, which is never long.
+func _draw_does(area: Rect2) -> void:
+	var middle := area.size.x / 2
+	var top := 118.0
+	if look.big:
+		var number: bool = look.big.trim_prefix("−").trim_prefix("+").is_valid_int()
+		Look.inked(self, Vector2(middle, 137), look.big, 36 if number else 25, Look.CREW[look.crew][0], 5)
+		var fit := mini(17, int(17 * (area.size.x - 14) / Look.measure(look.small, 17)))
+		Look.text(self, Vector2(middle, 159), look.small, fit, Look.INK, HORIZONTAL_ALIGNMENT_CENTER, 0)
+		top = 169.0
+	var bottom := area.size.y - 6
+	var font_size := 17
+	for note: String in look.notes: # each on a line of its own, if that isn't too small to read
+		if look.big:
+			font_size = mini(font_size, maxi(13, int(17 * (area.size.x - 13) / Look.measure(note, 17))))
+	var lines := []
+	while font_size > 9:
+		lines = []
+		for note: String in look.notes:
+			lines += Array(Look.wrap(note, font_size, area.size.x - 14))
+		if lines.size() * font_size * 1.02 <= bottom - top:
+			break
+		font_size -= 1
+	var y := top + font_size * 0.5 if look.big else (top + bottom - (lines.size() - 1) * font_size * 1.02) / 2
+	for line: String in lines:
+		Look.text(self, Vector2(middle, y), line, font_size, Look.CREW[look.crew][1] if look.big else Look.INK, HORIZONTAL_ALIGNMENT_CENTER, 0)
+		y += font_size * 1.02
+	if look.from: # what it uses up hangs under it
+		for i in 2:
+			var at := Rect2(middle - 48 + i * 56, area.size.y + 8, 40, 33)
+			Look.draw_shape(self, Look.cut(at, 3), Look.TEXT, Look.INK, 2.6, 2)
+			draw_texture_rect(Look.card_picture(look.from[i]), at.grow(-3), false)
+		Look.text(self, Vector2(middle, area.size.y + 25), "+", 26, Look.GOLD, HORIZONTAL_ALIGNMENT_CENTER, 2, true)
 
 
 func _lines(words: String, font_size: int, y: float, gap: float, colour: Color) -> void:

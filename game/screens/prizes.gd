@@ -4,7 +4,8 @@ extends Control
 ## panels.gd decides what is on offer and what taking it does.
 
 const ZOOM := 1.5 ## cards are drawn this big, and shown smaller until one is picked
-const CARD := Vector2(112, 172) * ZOOM
+const SHELF := Vector2(112, 172) * ZOOM ## in the shop, two rows of them
+const TABLE := Vector2(112, 212) * ZOOM ## a prize says everything it does
 const TALK := { ## what the Trader says
 	"hello": ["Look all you like. Looking is free.", "You are still breathing. Good for business.", "Everything here had an owner once.", "Quick. They heard you come in."],
 	"sold": ["A fine choice.", "It is yours. No returns.", "That one kept its last owner alive. Mostly.", "Pleasure."],
@@ -20,6 +21,7 @@ var _title := ""
 var _safe := Rect2(0, 0, 390, 844)
 var _picks: Array[Pick] = []
 var _spots := {} # pick: [place of its middle, size, speed]
+var _card := TABLE
 var _on := -1 # the one that is picked
 var _colour := Color("1a1626")
 var _light := Color("1a1626")
@@ -87,7 +89,7 @@ func offer(s: Dictionary, title: String, words: String, looks: Array, take: Call
 	for i in looks.size():
 		_lay(looks[i], i)
 		_picks[i].flip = 0.0 if hidden and not Look.still else 1.0
-	_buttons("Choose one", others, note)
+	_buttons("Pick one", others, note)
 	_layout(true)
 	Sounds.play("slam3", 0.8)
 	Sounds.feel("thud")
@@ -105,7 +107,7 @@ func trade(s: Dictionary, items: Array, buy: Callable, others: Array) -> void:
 		_s = s
 		_cards = s.cards.size()
 	_take = buy
-	_buttons("Choose something", others, "")
+	_buttons("Pick something", others, "")
 	_on = -1
 	for i in items.size():
 		var look: Dictionary = items[i]
@@ -151,6 +153,7 @@ func _open(s: Dictionary, trade_: bool, title: String) -> void:
 	_clear()
 	_s = s
 	_trade = trade_
+	_card = SHELF if trade_ else TABLE
 	_title = title
 	_scrap = s.scrap
 	_health = s.health
@@ -169,7 +172,7 @@ func _open(s: Dictionary, trade_: bool, title: String) -> void:
 
 func _lay(look: Dictionary, i: int) -> void:
 	var p := Pick.new(look)
-	p.size = CARD
+	p.size = _card
 	p.zoom = ZOOM
 	p.pressed.connect(func() -> void: _touch(_picks.find(p)))
 	_table.add_child(p)
@@ -225,7 +228,7 @@ func _layout(at_once := false) -> void:
 		for p in _picks:
 			var spot: Array = _spots[p]
 			p.scale = Vector2.ONE * spot[1]
-			p.position = spot[0] - CARD / 2 + (Vector2.ZERO if Look.still else Vector2(0, size.y))
+			p.position = spot[0] - _card / 2 + (Vector2.ZERO if Look.still else Vector2(0, size.y))
 			spot[2] = Vector2.ZERO
 	_head.queue_redraw()
 
@@ -235,37 +238,32 @@ func _title_y() -> float:
 
 
 func _lay_prizes(across: float) -> void:
-	var y := _title_y() + 40
+	var y := _title_y() + 44
+	_say.visible = _say.text != ""
 	_say.size = Vector2(across, 0)
 	_say.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var told := _say.get_content_height()
-	var below := 0.0
-	if _on < 0:
-		_say.position = Vector2(_safe.get_center().x - across / 2, y)
-		y += told + 12
-	else: # what it does goes under it
-		below = maxf(told, 96) + 14
-		_say.position = Vector2(_safe.get_center().x - across / 2, _foot.position.y - below)
-		y += 4
+	_say.position = Vector2(_safe.get_center().x - across / 2, y)
+	if _say.visible:
+		y += _say.get_content_height() + 12
 	if _pay:
 		_pay.size.x = across
 		_pay.position = Vector2(_safe.get_center().x - across / 2, y)
 		y += _pay.custom_minimum_size.y + 12
-	var room := Rect2(_safe.position.x + 14, y, _safe.size.x - 28, _foot.position.y - below - y - 14)
+	var room := Rect2(_safe.position.x + 14, y, _safe.size.x - 28, _foot.position.y - y - 14)
 	var n := _picks.size()
-	var each := minf(minf((room.size.x - 10 * (n - 1)) / n / CARD.x, (room.size.y - 10) / CARD.y), 1.0)
+	var each := minf(minf((room.size.x - 10 * (n - 1)) / n / _card.x, (room.size.y - 10) / _card.y), 1.0)
 	var sizes := []
 	for i in n:
 		sizes.append(each)
 	if _on >= 0: # it comes to you, and the others draw back
-		var hero := minf(1.15 if wide_() else 1.0, (room.size.y - 6) / CARD.y)
-		var left := (room.size.x - 10 * (n - 1) - hero * CARD.x) / maxi(1, n - 1) / CARD.x
+		var hero := minf(minf(each * 1.22, 1.15 if wide_() else 1.0), (room.size.y - 6) / _card.y)
+		var left := (room.size.x - 10 * (n - 1) - hero * _card.x) / maxi(1, n - 1) / _card.x
 		for i in n:
-			sizes[i] = hero if i == _on else minf(each * 0.8, left)
-	var full: float = sizes.reduce(func(sum: float, k: float) -> float: return sum + k * CARD.x, 0.0) + 12 * (n - 1)
+			sizes[i] = hero if i == _on else minf(each * 0.92, left)
+	var full: float = sizes.reduce(func(sum: float, k: float) -> float: return sum + k * _card.x, 0.0) + 12 * (n - 1)
 	var x := room.get_center().x - full / 2
 	for i in n:
-		var w: float = sizes[i] * CARD.x
+		var w: float = sizes[i] * _card.x
 		_spots[_picks[i]][0] = Vector2(x + w / 2, room.position.y + room.size.y * 0.5)
 		_spots[_picks[i]][1] = sizes[i]
 		x += w + 12
@@ -292,14 +290,14 @@ func _lay_shop() -> void:
 	var columns := n if Look.shape(_safe) == Look.WIDE else mini(3, n)
 	var rows := ceili(n / float(columns))
 	var room := Rect2(_safe.position.x + 12, counter + 16, _safe.size.x - 24, _foot.position.y - counter - 30)
-	var each := minf(minf((room.size.x - 12 * (columns - 1)) / columns / CARD.x, (room.size.y - 14 * (rows - 1)) / rows / CARD.y), 0.95)
-	var gap := Vector2(minf(34, (room.size.x - each * CARD.x * columns) / maxi(1, columns - 1)), minf(26, (room.size.y - each * CARD.y * rows) / maxi(1, rows)))
+	var each := minf(minf((room.size.x - 12 * (columns - 1)) / columns / _card.x, (room.size.y - 14 * (rows - 1)) / rows / _card.y), 0.95)
+	var gap := Vector2(minf(34, (room.size.x - each * _card.x * columns) / maxi(1, columns - 1)), minf(26, (room.size.y - each * _card.y * rows) / maxi(1, rows)))
 	for i in n:
 		var row := i / columns
 		var here := mini(columns, n - row * columns)
-		var wide := here * each * CARD.x + (here - 1) * gap.x
-		_spots[_picks[i]][0] = Vector2(room.get_center().x - wide / 2 + (i % columns) * (each * CARD.x + gap.x) + each * CARD.x / 2,
-			room.position.y + each * CARD.y / 2 + row * (each * CARD.y + gap.y))
+		var wide := here * each * _card.x + (here - 1) * gap.x
+		_spots[_picks[i]][0] = Vector2(room.get_center().x - wide / 2 + (i % columns) * (each * _card.x + gap.x) + each * _card.x / 2,
+			room.position.y + each * _card.y / 2 + row * (each * _card.y + gap.y))
 		_spots[_picks[i]][1] = each * (1.1 if i == _on else 1.0)
 
 
@@ -308,6 +306,7 @@ func _lay_shop() -> void:
 ## Things land on the table one by one, and prizes that lie face down turn over.
 func _enter() -> void:
 	_say.modulate.a = 1
+	_say.show()
 	Motion.rise(_say, 0.2)
 	if Look.still:
 		return
@@ -400,10 +399,11 @@ func _touch(i: int) -> void:
 		_light = _light.lerp(Color("3a2a16"), 0.55)
 		_mood = "calm"
 		_nod = 1.0
-	_say.text = "%s\n%s" % [Look.loud(look.name, 27, Look.GOLD if look.rare else Look.TEXT), look.why]
-	Motion.rise(_say, 0.0, 14)
+	if _trade: # a prize has it all on the card
+		_say.text = "%s\n%s" % [Look.loud(look.name, 27, Look.GOLD if look.rare else Look.TEXT), look.why]
+		Motion.rise(_say, 0.0, 14)
 	_go.disabled = look.get("no", "") != ""
-	_go.text = look.do if look.has("do") else look.name if look.verb == "Choose" else "%s %s" % [look.verb, look.name]
+	_go.text = look.do if look.has("do") else look.verb
 	var room := _foot.size.x - 40
 	_go.add_theme_font_size_override("font_size", mini(32, int(32 * room / Look.measure(_go.text, 32, true))))
 	Motion.bump(_go, 1.05)
@@ -443,7 +443,7 @@ func _confirm() -> void:
 
 
 func _middle(p: Pick) -> Vector2:
-	return p.position + CARD / 2
+	return p.position + _card / 2
 
 
 ## The card comes up to your face for a moment, then goes to your deck.
@@ -452,7 +452,7 @@ func _send_home(p: Pick) -> void:
 	if _trade: # the shelf keeps its sold sign
 		it = Pick.new(p.look.merged({"sold": false}, true))
 		it.look.erase("price")
-		it.size = CARD
+		it.size = _card
 		it.zoom = ZOOM
 		it.position = p.position
 		it.scale = p.scale
@@ -463,7 +463,7 @@ func _send_home(p: Pick) -> void:
 	if not Look.still:
 		_light = Look.CREW[p.look.crew][0].darkened(0.3)
 		var t := it.create_tween()
-		t.tween_property(it, "position", Vector2(_safe.get_center().x, _safe.position.y + _safe.size.y * 0.42) - CARD / 2, 0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		t.tween_property(it, "position", Vector2(_safe.get_center().x, _safe.position.y + _safe.size.y * 0.42) - _card / 2, 0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 		t.parallel().tween_property(it, "scale", Vector2(1.25, 1.25), 0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 		t.tween_callback(func() -> void:
 			_star(_middle(it), Look.CREW[p.look.crew][0], 230)
@@ -471,7 +471,7 @@ func _send_home(p: Pick) -> void:
 			Sounds.play("slam3")
 			_shake = 0.6)
 		t.tween_property(it, "scale", Vector2(1.3, 1.3), 0.3)
-		t.tween_property(it, "position", home - CARD / 2, 0.24).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+		t.tween_property(it, "position", home - _card / 2, 0.24).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
 		t.parallel().tween_property(it, "scale", Vector2(0.12, 0.12), 0.24).set_ease(Tween.EASE_IN)
 		t.parallel().tween_property(it, "rotation", 0.6, 0.24)
 		await t.finished
@@ -604,7 +604,7 @@ func _process(delta: float) -> void:
 
 func _follow(p: Pick, delta: float) -> void:
 	var spot: Array = _spots[p]
-	var to: Vector2 = spot[0] - CARD / 2
+	var to: Vector2 = spot[0] - _card / 2
 	if Look.still:
 		p.position = to
 		p.scale = Vector2.ONE * spot[1]
@@ -618,7 +618,7 @@ func _follow(p: Pick, delta: float) -> void:
 	var tremble := sin(_t * 70) * 0.035 if p == _beam else 0.0
 	var rest := sin(_t * 1.3 + spot[3] * 1.9) * 0.012 if not p.on else sin(_t * 2.1) * 0.02
 	p.rotation = lerpf(p.rotation, rest + clampf(spot[2].x * 0.0003, -0.2, 0.2), 1 - exp(-delta * 14)) + tremble
-	var dim := 0.5 if _beam and p != _beam else 0.72 if _on >= 0 and not p.on and not _trade else 1.0
+	var dim := 0.5 if _beam and p != _beam else 0.8 if _on >= 0 and not p.on and not _trade else 1.0
 	p.modulate = p.modulate.lerp(Color(dim, dim, dim), 1 - exp(-delta * 12))
 
 
@@ -697,7 +697,7 @@ func _draw_shop() -> void:
 	var rows := {}
 	for p: Pick in _picks:
 		var spot: Array = _spots[p]
-		rows[roundi(spot[0].y)] = spot[0].y + CARD.y * _picks[0 if _on != 0 or _picks.size() < 2 else 1].scale.y / 2
+		rows[roundi(spot[0].y)] = spot[0].y + _card.y * _picks[0 if _on != 0 or _picks.size() < 2 else 1].scale.y / 2
 	for y: float in rows.values():
 		_plank(y + 1, 8)
 

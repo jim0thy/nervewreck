@@ -120,6 +120,12 @@ func freeze() -> void:
 	_skin.set_shader_parameter("struck", true)
 
 
+## Where the tag with its next attack is, on the screen.
+func tag_box() -> Rect2:
+	var wide := minf(size.x, 110)
+	return Rect2(tag.global_position + Vector2((size.x - wide) / 2, -16), Vector2(wide, 48))
+
+
 ## The middle of the creature on the screen.
 func heart() -> Vector2:
 	return global_position + size * Vector2(0.5, 0.48)

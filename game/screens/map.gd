@@ -323,14 +323,13 @@ func _pick(row: int, lane: int) -> void:
 	_picked = [row, lane]
 	queue_redraw()
 	_title = info.name
-	_words = ", ".join(room.threats.map(func(id: String) -> String: return Data.THREATS[id].name)) + ". " if room.has("threats") else ""
+	_words = info.prize + "."
 	if room.get("hazard"):
 		_title = Data.HAZARDS[room.hazard].name
 		_words = "%s. %s" % [Data.HAZARDS[room.hazard].text, _words]
-	_words += "Something is transmitting." if room.type == "signal" else "Spend your scrap." if room.type == "shop" else "Leads to %s." % info.prize
 	_go.disabled = not _picked in _exits
-	_go.text = "Enter the %s" % ("corridor" if room.type == "fight" else info.name.to_lower()) if not _go.disabled \
-		else "Already cleared" if row < _s.path.size() and _s.path[row] == lane else "No way there from here"
+	_go.text = "Go in" if not _go.disabled \
+		else "Already cleared" if row < _s.path.size() and _s.path[row] == lane else "Can’t get there"
 	Sounds.play("pick")
 	Sounds.feel("tap")
 	_since = 0

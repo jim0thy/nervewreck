@@ -43,6 +43,8 @@ The screens have three shapes, chosen by `Look.shape()`: a phone, an opened fold
 
 Movement is in one place, `screens/motion.gd`: rise, slam, pop, bump, press and refuse. It only changes how a control is drawn, so it is safe inside containers, and it does nothing for people who ask their phone for less movement. Buttons come from `Look.button()` and spring by themselves. Go from one screen to another with `main.travel()`, which changes the run while the wipe covers the screen. Cards in the hand and on the prize table follow springs, so set `home` (or the spot) and leave the rest to them.
 
+Players learn by playing, so keep words short. The first fight goes straight into a first run. After that `fight/coach.gd` gives each hint in `Words.TIPS` once ever, when it first matters, and never blocks anything. A card or relic says everything it does on its face: `Words.gist()` writes a card's lines, and a relic's text in `data.gd` has to stay under about ten words to fit.
+
 A piece of the screen that extends `Part` draws itself again only when something it shows has changed. That is most of what keeps the game light on a phone.
 
 To change a number, change it in `rules/data.gd`. A new card, relic, upgrade or rest also needs a picture, `art/card-<id>.png`. A new threat needs `art/<id>.png` and `sounds/<id>.wav`, and a boss also needs `art/<id>2.png` for its second form. The ordinary threats also have `art/<id>-hit.png` and `art/<id>-hurt.png`, shown for a moment as they strike and are struck; list them in `POSED` in `fight/threat.gd`.
