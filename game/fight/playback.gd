@@ -22,6 +22,8 @@ func run(steps: Array, played := "") -> void:
 	busy = true
 	card = played
 	hurry = false
+	if not played:
+		fight.tally.clear()
 	for step: Dictionary in steps:
 		var before: Dictionary = fight.state
 		if step.hit:
@@ -32,7 +34,7 @@ func run(steps: Array, played := "") -> void:
 		if step.kind == "break":
 			await _break(step.state)
 			continue
-		fight.render(fight.threats[before.target].heart() if step.kind in ["hit", "card"] else Vector2.INF)
+		fight.render(_thrown(step, before) if step.kind in ["hit", "card"] else Vector2.INF)
 		_show(step, before)
 		_surge(mood)
 		fight.moved.emit()
@@ -46,6 +48,16 @@ func run(steps: Array, played := "") -> void:
 	if fight.state.status != "play":
 		await get_tree().create_timer(1.2).timeout
 		fight.over.emit()
+
+
+## Where the card that made this step flies: to a threat, or to whatever it changes.
+func _thrown(step: Dictionary, before: Dictionary) -> Vector2:
+	var now: Dictionary = step.state
+	if step.kind == "card" and not _still_there(now, before).any(func(i: int) -> bool: return now.threats[i] != before.threats[i]):
+		if now.block > before.block or now.health > before.health:
+			return fight.vitals.global_position + fight.vitals.size * Vector2(0.4, 0.5)
+		return fight.gauge.middle()
+	return fight.threats[before.target].heart()
 
 
 ## Waits, unless the player taps to hurry things along.
@@ -206,6 +218,12 @@ func _show(step: Dictionary, before: Dictionary) -> void:
 	var effects: Control = fight.effects
 	var tank: Vector2 = fight.air.global_position + Vector2(40, -18)
 	var hit := _show_wounds(step, before)
+	if step.by < 0 and now.turn == before.turn and step.kind != "turn":
+		var done := 0
+		for i: int in _still_there(now, before):
+			done += maxi(0, before.threats[i].hp - now.threats[i].hp) + maxi(0, before.threats[i].shell - now.threats[i].shell)
+		if card and (done or now.chain > before.chain):
+			fight.tally.add(done, now.chain)
 	if hit:
 		var p := minf(1, hit / 70.0)
 		Sounds.shot(p)
@@ -263,7 +281,6 @@ func _show(step: Dictionary, before: Dictionary) -> void:
 			effects.pop(tank, "+%d" % (now.oxygen - before.oxygen), 34)
 			Sounds.play("air")
 		if now.chain > 1 and now.chain > before.chain:
-			effects.pop(fight.air.team_spot() - Vector2(0, 34), "Chain %d" % now.chain, 30, Look.GOLD)
 			Sounds.note("link", NOTES[mini(now.chain, 9)])
 	if step.by >= 0:
 		_show_attack(step, before, tank)
@@ -322,6 +339,7 @@ func _show_wounds(step: Dictionary, before: Dictionary) -> int:
 			Sounds.play("guard")
 		var full: int = maxi(step.hit.damage, lost) if step.hit and step.hit.at in [Turn.EVERYONE, i] else lost + soaked
 		biggest = maxi(biggest, full)
+		effects.ring(at, Look.GOLD if full >= 60 else Look.ORANGE if full >= 25 else Look.TEXT, 54 + minf(110, full * 1.2))
 		effects.pop(at, str(full), 40 + mini(64, int(full * 0.8)), Look.GOLD if full >= 60 else Look.CREAM)
 		if t.hp > 0:
 			threat.flinch(minf(1, full / 50.0))

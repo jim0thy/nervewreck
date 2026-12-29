@@ -4,13 +4,14 @@ extends Node
 
 @onready var main: Control = get_parent()
 @onready var sheet: Control = $"../Sheet"
+@onready var prizes: Control = $"../Prizes"
 @onready var store: Node = $"../Store"
 var _shopping := false
 
 
 func _ready() -> void:
 	store.changed.connect(func() -> void:
-		if sheet.visible and _shopping:
+		if sheet.up and _shopping:
 			shop())
 
 
@@ -25,10 +26,10 @@ func home() -> void:
 	var line := "**Fear makes you stronger, until it breaks you.**"
 	var actions := []
 	if main.can_resume():
-		line = "**%s, %s.** Health %d of %d. Threat level %s." % [Data.DECKS[s.floor - 1].name, "room %d" % (s.at[0] + 1) if s.at else "at the way in", s.health, s.max, Data.LEVELS[s.level - 1].name]
+		line = "%s\nHealth %d of %d. Threat level %s." % [Look.loud("%s, %s" % [Data.DECKS[s.floor - 1].name, "room %d" % (s.at[0] + 1) if s.at else "way in"], 28), s.health, s.max, Data.LEVELS[s.level - 1].name]
 		if s.status in ["won", "lost"]:
 			line = "**Your last run is over.** Choose what to take from it."
-		actions.append(["Continue", func() -> void: main.show_run(main.state)])
+		actions.append(["Continue", func() -> void: main.travel(main.state)])
 		if not s.status in ["won", "lost"]:
 			actions.append(["New run", board])
 	else:
@@ -94,7 +95,7 @@ func board() -> void:
 			refresh.call())
 		grid.add_child(p)
 	for i in Data.LEVELS.size():
-		var b := Look.button(Data.LEVELS[i].name, "go")
+		var b := Look.button(Data.LEVELS[i].name, "tab")
 		b.custom_minimum_size.y = 44
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 17)
@@ -117,7 +118,7 @@ func board() -> void:
 func _paint_level(b: Button, on: bool) -> void:
 	for look: String in ["normal", "hover", "pressed"]:
 		var style: Cut = b.get_theme_stylebox(look)
-		style.fill = Look.RED if on else Look.DIM
+		style.fill = Look.RED if on else Look.SLATE.lightened(0.2) if look == "pressed" else Look.SLATE
 	b.queue_redraw()
 
 
@@ -145,51 +146,36 @@ func choose() -> void:
 	var patch := {}
 	if offers[-1].kind == "patch":
 		patch = offers.pop_back()
-	var row := _row(9)
-	var why := Look.prose("Tap one to see what it does.")
-	why.custom_minimum_size.y = 70 if sheet.short() else 96
-	var taken := [{}]
-	for offer: Dictionary in offers:
-		var p := Pick.new(Words.dress(s, offer))
-		p.pressed.connect(func() -> void:
-			taken[0] = offer
-			for other: Pick in row.get_children():
-				other.on = other == p
-			why.text = _headed(p.look.name, p.look.why, 27)
-			sheet.go.disabled = false
-			sheet.go.text = p.look.name if p.look.verb == "Choose" else "%s %s" % [p.look.verb, p.look.name]
-			_tick())
-		row.add_child(p)
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 4
-	var buttons := [["Choose one", func() -> void:
-		if not _is_moment(taken[0]):
-			Sounds.play("relic")
-			Sounds.feel("gain")
-		_leave(taken[0])]]
+	var looks := offers.map(func(offer: Dictionary) -> Dictionary: return _face(s, offer))
+	var others := []
 	var hurt: int = s.max - s.health
 	if patch and hurt > 0:
-		buttons.append(["Patch up instead: +%d health" % mini(Data.RULES.patch, hurt), func() -> void:
+		others.append(["Patch up: +%d health" % mini(Data.RULES.patch, hurt), func() -> void:
 			Sounds.play("calm")
 			_leave(patch)])
 	elif patch:
-		buttons.append(["Leave them", _leave.bind({})])
+		others.append(["Leave them", _leave.bind({})])
+	var note := ""
 	if Rules.can_push(s):
-		buttons.append(["One more door", func() -> void:
+		others.append(["One more door", func() -> void:
 			Sounds.play("door")
-			main.show_run(Rules.push(s))])
+			main.travel(Rules.push(s), Data.THREATS[Rules.beyond(s)].name, "One more door")])
+		note = "Behind it: a tough %s, with panic still at %d, for rare cards and a relic." % [Data.THREATS[Rules.beyond(s)].name, s.panic]
 	var words := _room_words(s)
-	var parts := [Look.prose(words[1]), gap, row, why]
-	var pay: Payday = null
-	if s.pot and type in ["fight", "nest", "bridge"]:
-		pay = Payday.new(s)
-		parts.insert(1, pay)
-	_open(words[0], parts, buttons)
-	sheet.go.disabled = true
-	if Rules.can_push(s):
-		sheet.explain("A tough %s, and panic stays at %d. Win it for rare cards and a relic instead." % [Data.THREATS[Rules.beyond(s)].name, s.panic])
-	if type in ["fight", "nest", "salvage", "bridge"] and not Look.still:
-		_deal(row, pay)
+	prizes.offer(s, words[0], words[1], looks, func(i: int) -> void: _leave(offers[i]), others, note,
+		Payday.new(s) if s.pot and type in ["fight", "nest", "bridge"] else null, type in ["fight", "nest", "salvage", "bridge"])
+
+
+## How something looks on the table, with what its card would do while you are calm.
+func _face(s: Dictionary, offer: Dictionary) -> Dictionary:
+	var look := Words.dress(s, offer)
+	look.moment = _is_moment(offer)
+	if offer.kind == "card":
+		var calm := s.duplicate()
+		calm.merge({"hand": [offer.id], "panic": 0, "status": "play"}, true)
+		var does := Words.effect(calm, 0)
+		look.merge({"big": does.big, "small": does.small, "card": true})
+	return look
 
 
 ## The title and the text for the room's choices.
@@ -214,55 +200,29 @@ func _room_words(s: Dictionary) -> Array:
 ## The Trader. Tap something to see what it does and what it costs, then buy it.
 func trader() -> void:
 	var s: Dictionary = main.state
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.set_meta("wide", 6)
-	grid.add_theme_constant_override("h_separation", 9)
-	grid.add_theme_constant_override("v_separation", 9)
-	var why := Look.prose("Tap something to see what it does. If you are short of scrap you can pay with nerve.")
-	why.custom_minimum_size.y = 80
-	var chosen := [-1]
-	for i: int in s.shop.items.size():
+	var at := range(s.shop.items.size()).filter(func(i: int) -> bool: return s.shop.items[i].kind != "remove")
+	var looks := at.map(func(i: int) -> Dictionary:
 		var item: Dictionary = s.shop.items[i]
-		if item.kind == "remove":
-			continue
-		var look := Words.dress(s, item)
+		var look := _face(s, item)
 		var cost := Shop.price(s, item)
-		look.merge({"tag": "Sold" if item.sold else "%d scrap" % cost, "from": [], "price": true, "sold": item.sold}, true)
-		var p := Pick.new(look)
-		p.pressed.connect(func() -> void:
-			chosen[0] = i
-			for other: Pick in grid.get_children():
-				other.on = other == p
-			var no := Shop.refusal(s, item)
-			var words: String = look.why
-			if no:
-				words += " **%s.**" % no
-			elif cost > s.scrap:
-				words += " **You are %d short. Take it anyway, and your next fight starts at %d panic, not %d.**" % [cost - s.scrap, Shop.next_panic(s, item), s.next if s.next >= 0 else s.base]
-			why.text = _headed(look.name, Look.prose(words).text, 27)
-			sheet.go.disabled = no != ""
-			sheet.go.text = no if no and no.length() < 22 else "Can't buy it" if no else "Pay with nerve" if cost > s.scrap else "Buy for %d scrap" % cost
-			_tick())
-		grid.add_child(p)
-	var buttons := [["Choose something", func() -> void:
-		var item: Dictionary = s.shop.items[chosen[0]]
-		Sounds.play("fear" if Shop.price(s, item) > s.scrap else "scrap")
-		if not _is_moment(item):
-			Sounds.play("relic")
-			Sounds.feel("gain")
-		main.show_run(Shop.buy(s, chosen[0]))
-		_celebrate(item)]]
-	buttons.append(["Leave", _leave.bind({})])
+		var no := Shop.refusal(s, item)
+		look.merge({"price": cost, "short": cost > s.scrap, "sold": item.sold, "no": no})
+		look.do = no if no and no.length() < 24 else "Can't buy it" if no else "Pay with nerve" if cost > s.scrap else "Buy it for %d" % cost
+		if no:
+			look.why = "%s." % no
+		elif cost > s.scrap:
+			look.why += " " + Look.prose("**%d short: your next fight starts at %d panic, not %d.**" % [cost - s.scrap, Shop.next_panic(s, item), s.next if s.next >= 0 else s.base]).text
+		return look)
+	var others := [["Leave", _leave.bind({})]]
 	var shedding: int = s.shop.items.find_custom(func(item: Dictionary) -> bool: return item.kind == "remove")
 	if not Shop.refusal(s, s.shop.items[shedding]) and Shop.price(s, s.shop.items[shedding]) <= s.scrap:
-		buttons.append(["Lose a card: %d scrap" % Shop.price(s, s.shop.items[shedding]), shed.bind(shedding)])
+		others.append(["Lose a card: %d" % Shop.price(s, s.shop.items[shedding]), shed.bind(shedding)])
 	if Shop.can_reroll(s):
-		buttons.append(["New stock: %d scrap" % Shop.reroll_price(s), func() -> void:
-			Sounds.play("flip")
+		others.append(["New stock: %d" % Shop.reroll_price(s), func() -> void:
 			main.show_run(Shop.reroll(s))])
-	_open("Trader", [Look.prose("[font_size=27][color=#ffde7a]%d scrap[/color][/font_size]   Health %d of %d" % [s.scrap, s.health, s.max]), grid, why], buttons)
-	sheet.go.disabled = true
+	prizes.trade(s, looks, func(i: int) -> void:
+		main.show_run(Shop.buy(s, at[i]))
+		_celebrate(s.shop.items[at[i]]), others)
 
 
 ## Pay to lose one card for good, so the good ones come up more often.
@@ -282,7 +242,7 @@ func shed(at: int) -> void:
 			continue
 		ids.append(id)
 		var n: int = s.cards.count(id)
-		var b := Look.button(("Rare " if Data.CARDS[id].rare else "") + Data.CARDS[id].name + (" ×%d" % n if n > 1 else ""), "go")
+		var b := Look.button(("Rare " if Data.CARDS[id].rare else "") + Data.CARDS[id].name + (" ×%d" % n if n > 1 else ""), "tab")
 		b.custom_minimum_size.y = 42
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -302,13 +262,23 @@ func shed(at: int) -> void:
 			Sounds.play("choke")
 			Sounds.play("scrap")
 			main.show_run(Shop.buy(s, at, chosen[0]))],
-		["Back", trader]])
+		["Back", func() -> void: pass]])
 	sheet.go.disabled = true
 
 
 func _leave(offer: Dictionary) -> void:
-	main.show_run(Rules.take(main.state, offer))
-	_celebrate(offer)
+	var from: Dictionary = main.state
+	var s := Rules.take(from, offer)
+	if _is_moment(offer): # it covers the change by itself
+		main.show_run(s)
+		_celebrate(offer)
+		if s.floor > from.floor:
+			await main.moment.over
+			main.travel(s, Data.DECKS[s.floor - 1].name, "Deck %d of %d" % [s.floor, Data.DECKS.size()])
+	elif s.floor > from.floor:
+		main.travel(s, Data.DECKS[s.floor - 1].name, "Deck %d of %d" % [s.floor, Data.DECKS.size()])
+	else:
+		main.travel(s)
 
 
 ## Whether taking this stops everything for a moment.
@@ -358,19 +328,6 @@ func deck(leave: String, back: Callable) -> void:
 	_open("Your deck", [Look.prose(words), grid, why], [[leave, back]])
 
 
-## Prizes start face down and turn over one at a time.
-func _deal(row: HBoxContainer, pay: Payday) -> void:
-	for p: Pick in row.get_children():
-		p.down = true
-	if pay:
-		await pay.finished
-	await get_tree().create_timer(0.2 if pay else 0.3).timeout
-	for i in 3:
-		if not is_instance_valid(row) or i >= row.get_child_count():
-			return
-		await row.get_child(i).turn(i)
-
-
 ## Every goal: the ones on show first, then what has been earned.
 func locker(back: Callable) -> void:
 	var best: Dictionary = main.best
@@ -410,7 +367,7 @@ func collection(tab: String, back: Callable) -> void:
 	var known := func(id: String) -> bool: return id in main.found or id in main.welded or Data.CREW.has(id) or (Data.SUITS.has(id) and id in main.open)
 	var tabs := _row(3)
 	for name_: String in all:
-		var b := Look.button(name_, "go")
+		var b := Look.button(name_, "tab")
 		b.custom_minimum_size.y = 44
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 20)
@@ -508,7 +465,7 @@ func _line(id: String, got: bool, title: String, words: String) -> Control:
 
 
 func _headed(title: String, words: String, font_size: int) -> String:
-	return "[font_size=%d][color=#fffaf0]%s[/color][/font_size]\n%s" % [font_size, title, words]
+	return "%s\n%s" % [Look.loud(title, font_size + 2), words]
 
 
 ## The end of a run, won or lost.

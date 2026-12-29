@@ -99,18 +99,28 @@ func _draw() -> void:
 	Look.text(self, Vector2(100, 18), words, 23, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, 0, true)
 	_draw_devices(108 + Look.measure(words, 23, true))
 
-	var bar := Rect2(100, 32, size.x - 114, 20)
-	var k := bar.size.x / top
-	draw_rect(bar, Look.RAISE)
-	var solid := _shown if then == state.panic else minf(_shown, then)
-	if then != state.panic:
-		draw_rect(Rect2(bar.position, Vector2(maxf(0, maxf(_shown, then) * k), bar.size.y)), hot.lerp(Look.TEXT, 0.6))
-	draw_rect(Rect2(bar.position, Vector2(maxf(0, solid * k), bar.size.y)), hot)
+	var bar := Rect2(104, 31, size.x - 122, 21)
+	var shown := _shown / top
+	var parts := []
+	if then > _shown:
+		parts.append([float(then) / top, hot.lerp(Look.TEXT, 0.6)])
+	parts.append([shown, hot.lerp(Look.TEXT, 0.75) if then < _shown else hot])
+	if then < _shown:
+		parts.append([float(then) / top, hot])
+	Look.meter(self, bar, parts, Look.RAISE)
+	if not Look.still and shown > 0.02: # the edge glows with the heartbeat
+		var glow := maxf(0, 1 - _since_beat / 0.24)
+		draw_colored_polygon(Look.slab(bar, maxf(0, minf(shown, float(then) / top) - 0.035), minf(shown, float(then) / top)), Color(1, 1, 1, 0.3 + 0.6 * glow))
 	for step: Array in Data.RULES.curve:
 		if step[0] > 0:
-			var x: float = bar.position.x + step[0] * k
-			draw_rect(Rect2(x - 2, bar.position.y, 4, bar.size.y), Look.INK)
-			Look.text(self, Vector2(x, 61), "×%d" % Rules.mult_at(state, step[0]), 18, Look.TEXT if state.panic >= step[0] else Look.STEEL, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
+			var part: float = float(step[0]) / top
+			var on_: bool = state.panic >= step[0]
+			var now_: bool = on_ and mood == step[1]
+			draw_colored_polygon(Look.slab(bar, part - 0.006, part + 0.006), Look.INK)
+			var at := Vector2(bar.position.x + part * bar.size.x - 4, 62)
+			if now_:
+				Look.draw_shape(self, Look.cut(Rect2(at.x - 15, 54, 30, 17), 3), hot)
+			Look.text(self, at, "×%d" % Rules.mult_at(state, step[0]), 18, Look.INK if now_ else Look.TEXT if on_ else Look.STEEL, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
 
 
 func _draw_devices(from: float) -> void:

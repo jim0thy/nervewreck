@@ -40,6 +40,8 @@ var _to := Rect2()
 var _act := "" # the pose it strikes for a moment: hit or hurt
 var _acting: Tween
 var _leaving := false
+var _ghost := 0.0 # the health it has just lost, for a moment
+var _hold := 0.0
 var _bar := Control.new()
 var _pose := [] # what the body last drew
 
@@ -81,6 +83,9 @@ func _settle(place: Rect2) -> void:
 func show_state(t: Dictionary, after: Dictionary, aimed: bool, times: int) -> void:
 	if _t and (t.phase != _t.phase or (t.hp > 0) != alive()):
 		_pose = [] # another picture
+	if _t and t.hp < _t.hp:
+		_ghost = maxf(_ghost, _t.hp)
+		_hold = 0.28
 	_t = t
 	_after = after
 	_aimed = aimed and t.hp > 0
@@ -173,6 +178,24 @@ func leave() -> void:
 		body.hide())
 
 
+## Comes out of the dark as the crew walk in.
+func arrive(delay: float) -> void:
+	if Look.still:
+		return
+	_grow = -0.55
+	body.modulate = Color(0, 0, 0)
+	tag.hide()
+	var t := create_tween()
+	t.tween_interval(delay)
+	t.tween_property(self, "_grow", 0.1, 0.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.parallel().tween_property(body, "modulate", Color.WHITE, 0.24)
+	t.tween_property(self, "_grow", 0.0, 0.24).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	t.parallel().tween_callback(func() -> void:
+		tag.show()
+		Sounds.play("stamp", 0.8)
+		Motion.pop(tag))
+
+
 func flare() -> void:
 	body.modulate = Color(3, 3, 3)
 	body.create_tween().tween_property(body, "modulate", Color.WHITE, 0.5)
@@ -205,6 +228,11 @@ func _process(delta: float) -> void:
 		var k := 1 - exp(-delta * 9)
 		var gap := position.distance_to(_to.position) + size.distance_to(_to.size)
 		_settle(_to if gap < 1 else Rect2(position.lerp(_to.position, k), size.lerp(_to.size, k)))
+	if _ghost > _t.get("hp", 0):
+		_hold -= delta
+		if _hold < 0:
+			_ghost = move_toward(_ghost, _t.hp, delta * maxf(30, (_ghost - _t.hp) * 6))
+		tag.queue_redraw()
 	_lean = move_toward(_lean, 0.1 if _charging() else 0.0, delta * 0.3)
 	var hatching: bool = id == "egg" and alive() and _move.get("hatch", false)
 	var shudder := Vector2(1.6, 0) if (_charging() or hatching) and not Look.still and Look.blink(120, 60) else Vector2.ZERO
@@ -241,10 +269,8 @@ func _draw_egg() -> void:
 	var words := "%d to %d" % [_t.hp, _after.hp] if _after.hp < _t.hp else str(_t.hp)
 	var w := maxf(44, Look.measure(words, 17, true) + 16)
 	var plate := Rect2((size.x - w) / 2, size.y - 14, w, 20)
-	Look.draw_shape(tag, Look.cut(plate), Look.INK, Look.GOLD if _aimed else Look.INK, 2.4)
-	var inside := plate.grow(-2.5)
-	inside.size.x *= float(_t.hp) / _t.max
-	Look.draw_shape(tag, Look.cut(inside, 3), Look.RED)
+	Look.draw_shape(tag, Look.slab(plate, 0, 1, 3), Look.INK, Look.GOLD if _aimed else Look.INK, 3)
+	Look.meter(tag, plate.grow(-2.5), [[_ghost / _t.max, Look.TEXT], [float(_t.hp) / _t.max, Look.RED]], Color("4a1420"), Look.NONE, 3)
 	Look.inked(tag, plate.get_center(), words, 17, Look.TEXT, 5)
 
 
@@ -297,13 +323,10 @@ func _draw_health() -> void:
 	if brood or Look.measure(words, 18, true) > w - 10:
 		words = hp # no room for the name as well
 	var plate := Rect2((size.x - w) / 2 - minf(4, size.y * 0.01), size.y - (25 if _short() else 40) - (10 if brood and size.y > 100 else 0), w, 20 if _short() else 27)
-	Look.draw_shape(tag, Look.cut(plate), Look.INK, Look.GOLD if _aimed else Look.INK, 2.4)
-	var inside := plate.grow(-3)
-	for part: Array in [[_t.hp, Look.WARN], [_after.hp, Look.RED]]:
-		if part[0] > 0:
-			var bar := inside
-			bar.size.x *= minf(1, float(part[0]) / _t.max)
-			Look.draw_shape(tag, Look.cut(bar, 3), part[1])
+	Look.draw_shape(tag, Look.slab(plate, 0, 1), Look.INK, Look.GOLD if _aimed else Look.INK, 4)
+	var inside := plate.grow(-2.5)
+	var most := float(_t.max)
+	Look.meter(tag, inside, [[_ghost / most, Look.TEXT], [_t.hp / most, Look.WARN], [_after.hp / most, Look.RED]], Color("4a1420"), Look.NONE)
 	if Data.THREATS[id].second and _t.phase == 1: # where it changes form
 		tag.draw_rect(Rect2(inside.get_center().x - 2, plate.position.y - 3, 4, plate.size.y + 6), Look.GOLD)
 	Look.inked(tag, plate.get_center(), words, 18, Look.TEXT, 5)

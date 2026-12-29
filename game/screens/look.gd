@@ -10,6 +10,7 @@ const PAPER := Color("efe6cf")
 const PANEL := Color("17141f")
 const RAISE := Color("2c2834")
 const DARK := Color("100e16")
+const SLATE := Color("423b5c") ## buttons that aren't the main one
 const LINE := Color("6a6478")
 const TEXT := Color("fffaf0")
 const SOFT := Color("cfc8da")
@@ -138,6 +139,25 @@ static func box(on: CanvasItem, rect: Rect2, fill: Color, top := NONE, _bottom :
 
 static func outline(on: CanvasItem, rect: Rect2, line: Color, fill: Color, width := 2.0) -> void:
 	draw_shape(on, cut(rect.grow(-width / 2), 3), fill, line, width)
+
+
+## A slice of a slanted bar, from and to being parts of its width.
+static func slab(box_: Rect2, from: float, to: float, lean := 4.0) -> PackedVector2Array:
+	var a := box_.position.x + box_.size.x * from
+	var b := box_.position.x + box_.size.x * to
+	return PackedVector2Array([Vector2(a + lean, box_.position.y), Vector2(b + lean, box_.position.y), Vector2(b - lean, box_.end.y), Vector2(a - lean, box_.end.y)])
+
+
+## A bar that fills up, lit along its top edge. parts are [how far, colour], the longest first.
+static func meter(on: CanvasItem, box_: Rect2, parts: Array, trough := RAISE, line := INK, lean := 4.0) -> void:
+	draw_shape(on, slab(box_, 0, 1, lean), trough)
+	for part: Array in parts:
+		var to := clampf(part[0], 0, 1)
+		if to * box_.size.x > 0.8:
+			on.draw_colored_polygon(slab(box_, 0, to, lean), part[1])
+			var lit := Rect2(box_.position + Vector2(0, box_.size.y * 0.14), Vector2(box_.size.x, box_.size.y * 0.24))
+			on.draw_colored_polygon(Transform2D(0, Vector2(lean * 0.5, 0)) * slab(lit, 0, to, lean * 0.24), Color(1, 1, 1, 0.24))
+	draw_shape(on, slab(box_, 0, 1, lean), NONE, line, 3)
 
 
 ## A box with round corners.
@@ -276,31 +296,51 @@ static func prose(words: String, size := 17) -> RichTextLabel:
 	return l
 
 
-## kind is "go" for the main button, "end" for End turn, or "alt" for a plain one.
+## Words in the loud lettering, for the middle of a paragraph.
+static func loud(words: String, size: int, colour := TEXT) -> String:
+	return "[font=res://fonts/Bangers-Regular.ttf][font_size=%d][color=#%s]%s[/color][/font_size][/font]" % [size, colour.to_html(false), words]
+
+
+## kind is "go" for the main button, "end" for End turn, "tab" for one of a set, or "alt" for a
+## plain one. All of them give way under the thumb and spring back.
 static func button(words: String, kind: String) -> Button:
+	var main := kind in ["go", "end"]
 	var b := Button.new()
 	b.text = words
-	b.custom_minimum_size.y = 48 if kind == "alt" else 54
+	b.custom_minimum_size.y = 58 if main else 48
 	b.add_theme_font_override("font", LOUD)
-	b.add_theme_font_size_override("font_size", 23 if kind == "alt" else 32)
+	b.add_theme_font_size_override("font_size", 32 if main else 23)
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		var style := Cut.new()
-		style.fill = RAISE if kind == "alt" else ORANGE if kind == "end" else AIR
-		style.line = SOFT if kind == "alt" else INK
-		style.width = 2.0 if kind == "alt" else 3.6
-		style.shadow = 0.0 if kind == "alt" else 3.0
+		style.fill = ORANGE if main else SLATE
+		style.width = 3.6 if main else 3.0
+		style.shadow = 6.0 if main else 4.0
 		if state == "pressed":
-			style.fill = style.fill.lightened(0.2)
-			style.sink = 3
+			style.fill = style.fill.lightened(0.25)
+			style.sink = style.shadow - 1
 		if state == "disabled" and kind != "end":
-			style.fill = DIM
+			style.fill = RAISE
+			style.flat = true
+			style.shadow = 0
 		b.add_theme_stylebox_override(state, style)
-	if kind == "end":
-		for state: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color", "font_disabled_color"]:
+	# The words sit on the face of the button, not in the middle of its shadow.
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		var style: Cut = b.get_theme_stylebox(state)
+		style.content_margin_bottom = style.shadow - style.sink * 2
+	if main:
+		for state: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 			b.add_theme_color_override(state, INK)
+		b.add_theme_color_override("font_disabled_color", INK if kind == "end" else STEEL)
 	else:
 		b.add_theme_color_override("font_disabled_color", STEEL)
 		b.add_theme_color_override("font_shadow_color", INK)
 		b.add_theme_constant_override("shadow_offset_x", 2)
 		b.add_theme_constant_override("shadow_offset_y", 2)
+	if kind == "go":
+		b.add_child(Shine.new())
+	b.button_down.connect(func() -> void:
+		Sounds.play("tap")
+		Sounds.feel("tap")
+		Motion.press(b, true))
+	b.button_up.connect(func() -> void: Motion.press(b, false))
 	return b

@@ -2,6 +2,8 @@ extends Control
 ## Something worth stopping for: two cards welded into one, or a relic that is now yours.
 ## It covers the screen for a second or two, and a tap ends it.
 
+signal over
+
 const CARD := Vector2(172, 226)
 const CLASH := 0.3 ## when the two cards meet, or the relic lands
 const WELD := 2.0
@@ -66,6 +68,7 @@ func _process(delta: float) -> void:
 	if _clock >= _length + LEAVE:
 		hide()
 		set_process(false)
+		over.emit()
 	queue_redraw()
 
 

@@ -31,6 +31,9 @@ var _out := Look.button("Get out", "go")
 var _rule := {}
 var _strip := Control.new()
 var _pile := preload("res://fight/pile.gd").new()
+var _aim_marks := preload("res://fight/aim.gd").new()
+var tally := preload("res://fight/tally.gd").new() ## the damage done this turn
+var _spent := false # nothing left to play this turn
 var _coach := preload("res://fight/coach.gd").new()
 var _sure := false # End turn has been tapped once, and it would cost someone
 
@@ -88,6 +91,13 @@ func _ready() -> void:
 			deck_pressed.emit())
 	add_child(_pile)
 	move_child(_pile, effects.get_index())
+	_aim_marks.fight = self
+	_aim_marks.set_anchors_preset(PRESET_FULL_RECT)
+	add_child(_aim_marks)
+	move_child(_aim_marks, effects.get_index())
+	add_child(tally)
+	move_child(tally, effects.get_index())
+	hand.landed.connect(func(at: Vector2, who: String) -> void: effects.ring(at, Look.CREW[who][0]))
 	_coach.fight = self
 	add_child(_coach)
 	move_child(_coach, effects.get_index())
@@ -155,6 +165,7 @@ func fit(safe: Rect2) -> void:
 
 ## At the end of the line that says what comes next.
 func _place_pile() -> void:
+	hand.from = info.global_position + Vector2(info.size.x - 48, 0)
 	_pile.position = info.global_position - global_position + Vector2(info.size.x - _pile.size.x - 6, 3 if _shape != Look.WIDE else info.size.y - _pile.size.y)
 
 
@@ -168,6 +179,8 @@ func _fill_table() -> void:
 func _layout() -> void:
 	_place_column()
 	_place_pile.call_deferred()
+	tally.size = Vector2(120, 62)
+	tally.position = Vector2(_safe.end.x - 120, scene.size.y * (0.2 if _raid() else 0.5))
 	stage.size = scene.size
 	stage.front.size = scene.size
 	var area := Rect2(_safe.position.x + 4, 0, minf(_safe.size.x, size.x) - 8, scene.size.y - 8)
@@ -367,8 +380,11 @@ func _draw_rule() -> void:
 	Look.text(_strip, Vector2(x, 0), _rule.text, 17, Look.INK, HORIZONTAL_ALIGNMENT_LEFT, 0)
 
 
-## Walking in: what is special about this room, in big letters.
+## Walking in: the threats come out of the dark, and what is special about this room.
 func announce() -> void:
+	for i in threats.size():
+		if not _raid():
+			threats[i].arrive(0.04 + i * 0.13)
 	if _rule:
 		effects.banner(gauge.global_position.y - 60, _rule.name, Data.NEST.call if _raid() else _rule.text, Look.RED if Rules.room(state).type == "bridge" else Look.ORANGE)
 
@@ -417,12 +433,15 @@ func view(warning := "") -> void:
 		_layout()
 	var actor: String = Data.CARDS[state.hand[hand.pick]].crew if picked else state.edge
 	crew.show_state(state, state.edge if actor == "" or Data.CREW[actor].immune else actor)
-	hand.modulate = Color(0.6, 0.6, 0.6) if busy else Color.WHITE
 	_pile.show_state(state)
-	_pile.modulate.a = 0.45 if busy else 1.0
+	var theirs: bool = busy and playback.card == "" # the threats are moving
+	_pile.modulate.a = 0.45 if theirs else 1.0
+	_spent = looking and not picked and not Rules.lesson_card(state) and not range(state.hand.size()).any(func(i: int) -> bool: return Rules.can_play(state, i))
+	_aim_marks.show_targets(range(threats.size()).filter(func(i: int) -> bool:
+		return state.threats[i].hp > 0 and (then.threats[i].id != state.threats[i].id or ["hp", "shell", "charge"].any(func(key: String) -> bool: return then.threats[i][key] < state.threats[i][key]))) if picked and looking else [])
 	end.text = "Sure?" if _sure else "End turn"
 	end.modulate = Color(1.0, 0.35, 0.3) if state.last or _sure else Color.WHITE # the last breath
-	end.modulate.a = 0.45 if busy or Rules.lesson_card(state) else 1.0
+	end.modulate.a = 0.45 if theirs or Rules.lesson_card(state) else 1.0
 	if busy:
 		_say(playback.said)
 		return
@@ -496,6 +515,8 @@ func shake(power: float) -> void:
 
 func beat() -> void:
 	gauge.beat()
+	if _spent and can_act(): # the only thing left to do
+		Motion.bump(end, 1.09)
 	if not Look.still:
 		_pulse = 1.0
 
@@ -524,13 +545,15 @@ func _pick(i: int) -> void:
 		view()
 	else:
 		hand.pick = -1
+		Sounds.play("tap", 1.0, 0.6)
+		Motion.refuse(air)
 		view("Not enough oxygen for that card")
 	hand.settle()
 
 
 ## Aims at the living threat nearest to the thumb.
 func _aim(x: float) -> void:
-	if not _single():
+	if x == INF or not _single():
 		return
 	var best: int = state.target
 	var gap := INF

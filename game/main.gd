@@ -35,9 +35,11 @@ var _safe := Rect2()
 @onready var fight: Control = $Fight
 @onready var map: Control = $Map
 @onready var sheet: Control = $Sheet
+@onready var prizes: Control = $Prizes
 @onready var title: Control = $Title
 @onready var toast: Control = $Toast
 @onready var moment: Control = $Moment
+@onready var wipe: Control = $Wipe
 @onready var panels: Node = $Panels
 
 
@@ -58,9 +60,8 @@ func _ready() -> void:
 		var s := Rules.enter(state, lane)
 		Sounds.play("signal" if s.status == "signal" else "scrap" if s.status == "shop" else "door")
 		Sounds.feel("gain")
-		show_run(s)
-		if s.status == "play":
-			await get_tree().process_frame # the fight lays itself out first
+		await wipe.cross(show_run.bind(s))
+		if s.status == "play" and is_same(state, s):
 			fight.announce()
 			if Rules.room(s).type == "bridge":
 				Sounds.play(s.threats[0].id))
@@ -109,7 +110,7 @@ func _fit_phone() -> void:
 ## Pictures and panels run to every edge. Words, cards and buttons stay inside the safe area.
 func fit(safe: Rect2) -> void:
 	_safe = safe
-	for part: Control in [fight, map, title, sheet, moment, toast, $Gone]:
+	for part: Control in [fight, map, title, prizes, sheet, moment, toast, wipe, $Gone]:
 		part.fit(safe)
 
 
@@ -147,12 +148,17 @@ func _start(s: Dictionary) -> void:
 	_told = false
 	started = true
 	over = false
-	show_run(s)
+	travel(s, Data.DECKS[0].name, "Deck 1 of %d" % Data.DECKS.size())
 
 
 ## The first fight, before there is a crew to pick or a map to read.
 func learn() -> void:
-	show_run(Rules.lesson())
+	travel(Rules.lesson(), "Hold on", "Your first fight")
+
+
+## The same as show_run, by way of a wipe across the screen. A title stops it halfway.
+func travel(s: Dictionary, title_ := "", words := "") -> void:
+	wipe.cross(show_run.bind(s), title_, words)
 
 
 ## Moves to a new state of the run, and the screen it is waiting on.
@@ -163,8 +169,16 @@ func show_run(s: Dictionary) -> void:
 
 ## The title screen. The run stays as it is until it is picked up again.
 func home() -> void:
+	if title.visible:
+		_at_home()
+	else:
+		wipe.cross(_at_home)
+
+
+func _at_home() -> void:
 	fight.hide()
 	map.hide()
+	prizes.close()
 	title.crew = state.crew if can_resume() else ["Marine", "Medic", "Engineer"]
 	panels.home()
 
@@ -175,6 +189,8 @@ func can_resume() -> bool:
 
 func _go() -> void:
 	title.hide()
+	if not started or state.status in ["map", "play", "won", "lost"]:
+		prizes.close()
 	_progress()
 	save()
 	map.visible = state.status == "map"
@@ -272,10 +288,10 @@ func _score() -> void:
 func _process(_delta: float) -> void:
 	_score()
 	# Fast is only for watching things happen, never for a break, a weld or the title.
-	var watching: bool = fight.playback.busy or sheet.visible or (fight.visible and state.status != "play")
+	var watching: bool = fight.playback.busy or sheet.up or prizes.up or (fight.visible and state.status != "play")
 	Engine.time_scale = 1.8 if Look.fast and watching and not (title.visible or moment.visible or $Gone.visible) else 1.0
-	fight.locked = sheet.visible or title.visible
-	title.covered = sheet.visible
+	fight.locked = sheet.up or prizes.up or title.visible
+	title.covered = sheet.up
 	$Swirl.visible = not title.visible
 	if fight.state:
 		$Swirl.mood = 1 if map.visible else Rules.curve(fight.state.panic)
