@@ -3,7 +3,7 @@ extends Control
 
 const SAVE := "user://run.dat"
 const VERSION := 3 ## of a saved run
-const SAVED := ["runs", "playtime", "level", "best", "open", "carry", "seen", "over"] ## kept between runs
+const SAVED := ["runs", "playtime", "level", "best", "open", "carry", "seen", "over", "welded", "found", "near", "taught", "today", "fast", "suits"] ## kept between runs
 
 var state: Dictionary:
 	get: return fight.true_state()
@@ -16,7 +16,18 @@ var open: Array = [] ## the prizes earned so far, which stay earned between runs
 var carry := "" ## what the last run left for the next one
 var seen := false ## the opening has played
 var over := false ## the run is finished with, so there is nothing to go back to
+var welded: Array = [] ## every kind of weld made so far, in any run
 var fresh: Array = [] ## earned in this run
+var found: Array = [] ## every card, relic, upgrade and threat met so far, in any run
+var near := {} ## how close this run has come to each goal
+var taught := false ## the first fight is done
+var today := {"day": 0, "best": 0, "tries": 0} ## how the shared ship went
+var fast: bool:
+	get: return Look.fast
+	set(to): Look.fast = to
+var suits: Array:
+	get: return Look.worn
+	set(to): Look.worn = to
 var _told := false # one notice for a new record is enough
 var _last_touch := 0.0
 var _safe := Rect2()
@@ -26,6 +37,7 @@ var _safe := Rect2()
 @onready var sheet: Control = $Sheet
 @onready var title: Control = $Title
 @onready var toast: Control = $Toast
+@onready var moment: Control = $Moment
 @onready var panels: Node = $Panels
 
 
@@ -40,11 +52,12 @@ func _ready() -> void:
 		save())
 	fight.over.connect(_go)
 	fight.menu_pressed.connect(panels.menu)
+	fight.deck_pressed.connect(func() -> void: panels.deck("Keep playing", func() -> void: pass))
 	map.menu_pressed.connect(panels.menu)
 	map.entered.connect(func(lane: int) -> void:
 		var s := Rules.enter(state, lane)
 		Sounds.play("signal" if s.status == "signal" else "scrap" if s.status == "shop" else "door")
-		Sounds.buzz(60, 0.4)
+		Sounds.feel("gain")
 		show_run(s)
 		if s.status == "play":
 			await get_tree().process_frame # the fight lays itself out first
@@ -65,6 +78,8 @@ func _ready() -> void:
 		Music.muted = saved.get("quiet", false)
 	if saved.get("v") == VERSION: # a run from an older version can't go on, but its records stay
 		started = true
+		saved.state.merge({"daily": 0, "lesson": false})
+		saved.state.stats.merge({"edge": 0, "doors": 0, "where": [], "killer": ""})
 		fight.show_run(saved.state)
 	else:
 		fight.show_run(Rules.new_run(1, ["Marine", "Medic", "Engineer"])) # there is always a run to ask about, even before the first
@@ -94,7 +109,7 @@ func _fit_phone() -> void:
 ## Pictures and panels run to every edge. Words, cards and buttons stay inside the safe area.
 func fit(safe: Rect2) -> void:
 	_safe = safe
-	for part: Control in [fight, map, title, sheet, toast]:
+	for part: Control in [fight, map, title, sheet, moment, toast, $Gone]:
 		part.fit(safe)
 
 
@@ -106,15 +121,38 @@ func _input(event: InputEvent) -> void:
 # The run
 
 func begin(crew: Array) -> void:
+	var with := carry
+	carry = ""
+	_start(Rules.new_run(randi(), crew, level, open, with))
+
+
+## The ship that everyone gets today. What you would carry into your own next run stays put.
+func begin_daily() -> void:
+	if today.day != day():
+		today = {"day": day(), "best": 0, "tries": 0}
+	today.tries += 1
+	_start(Rules.daily(day()))
+
+
+## Days since 1970, the same number everywhere at once.
+func day() -> int:
+	return int(Time.get_unix_time_from_system()) / 86400
+
+
+func _start(s: Dictionary) -> void:
 	runs += 1
 	playtime = 0
 	fresh = []
+	near = {}
 	_told = false
 	started = true
 	over = false
-	var s := Rules.new_run(randi(), crew, level, open, carry)
-	carry = ""
 	show_run(s)
+
+
+## The first fight, before there is a crew to pick or a map to read.
+func learn() -> void:
+	show_run(Rules.lesson())
 
 
 ## Moves to a new state of the run, and the screen it is waiting on.
@@ -141,11 +179,19 @@ func _go() -> void:
 	save()
 	map.visible = state.status == "map"
 	fight.visible = not map.visible
+	if state.lesson and state.status != "play":
+		taught = true
+		save()
+		panels.taught()
+		return
 	match state.status:
 		"map": map.open(state)
 		"play": pass
 		"won", "lost":
 			Sounds.play(state.status)
+			if state.daily and state.daily == today.day:
+				today.best = maxi(today.best, Rules.total(state))
+				save()
 			panels.finish()
 		"shop": panels.trader()
 		_: panels.choose()
@@ -153,8 +199,9 @@ func _go() -> void:
 
 ## Records and unlocks.
 func _progress() -> void:
-	if not started:
+	if not started or state.lesson:
 		return
+	_meet(state.cards.map(Data.plain) + state.relics + state.upgrades + state.threats.map(func(t: Dictionary) -> String: return t.id))
 	var st: Dictionary = state.stats
 	if st.best > best.hit:
 		if best.hit and not _told:
@@ -164,10 +211,26 @@ func _progress() -> void:
 		best.name = st.bestName
 	best.chain = maxi(best.chain, st.chain)
 	for u: Dictionary in Data.UNLOCKS:
-		if not u.id in open and Rules.earned(state, u.id):
+		near[u.id] = maxi(near.get(u.id, 0), Rules.count(state, u.stat))
+		if not u.id in open and near[u.id] >= u.need:
 			open.append(u.id)
 			fresh.append(u.id)
-			toast.add(u.id, "Unlocked: " + Words.prize(u.id).name, "It can turn up from your next run.")
+			if not state.status in ["won", "lost"]: # the report of the run says it as well
+				toast.add(u.id, "Unlocked: " + Words.prize(u.id).name, Words.use(u.id))
+
+
+func _meet(ids: Array) -> void:
+	for id: String in ids:
+		if not id in found:
+			found.append(id)
+
+
+## The goals on show: not reached yet, and not waiting for another one. The nearest come first.
+func goals() -> Array:
+	var left := Data.UNLOCKS.filter(func(u: Dictionary) -> bool: return not u.id in open and (not u.has("after") or u.after in open))
+	var how := func(u: Dictionary) -> float: return near.get(u.id, 0) / float(u.need) + (0.001 if u.need > 1 else 0.0)
+	left.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return how.call(a) > how.call(b))
+	return left
 
 
 ## The heart runs on its own clock; the picture, sound and vibration all follow it.
@@ -185,7 +248,7 @@ func _beat() -> void:
 			Sounds.beat(panic, gap)
 			if Time.get_ticks_msec() - _last_touch < 30000: # idle time is not counted
 				playtime += gap
-		await get_tree().create_timer(gap).timeout
+		await get_tree().create_timer(gap, true, false, true).timeout
 
 
 ## The music for where the run is. In a fight it builds with panic, as the room does.
@@ -193,7 +256,7 @@ func _score() -> void:
 	if title.visible:
 		Music.play("map")
 		return
-	if not started or map.visible or state.status in ["won", "lost"]:
+	if not (started or state.get("lesson", false)) or map.visible or not state.at or state.status in ["won", "lost"]:
 		Music.play("map")
 		if started:
 			Music.warm(["bed%d" % state.floor, "pulse%d" % state.floor, "chase", "dread", Data.DECKS[state.floor - 1].boss])
@@ -208,6 +271,9 @@ func _score() -> void:
 
 func _process(_delta: float) -> void:
 	_score()
+	# Fast is only for watching things happen, never for a break, a weld or the title.
+	var watching: bool = fight.playback.busy or sheet.visible or (fight.visible and state.status != "play")
+	Engine.time_scale = 1.8 if Look.fast and watching and not (title.visible or moment.visible or $Gone.visible) else 1.0
 	fight.locked = sheet.visible or title.visible
 	title.covered = sheet.visible
 	$Swirl.visible = not title.visible
@@ -219,7 +285,7 @@ func _process(_delta: float) -> void:
 
 func save() -> void:
 	var data := {"muted": Sounds.muted, "vibrate": Sounds.vibrate, "quiet": Music.muted}
-	if started:
+	if started and not state.lesson:
 		data.merge({"v": VERSION, "state": state})
 	for key: String in SAVED:
 		data[key] = get(key)

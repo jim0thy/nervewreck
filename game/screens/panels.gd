@@ -34,17 +34,25 @@ func home() -> void:
 	else:
 		if main.carry:
 			line = "You bring **%s** into your next run." % Words.prize(main.carry).name
-		actions.append(["New run" if main.runs else "Start", board if main.runs else intro])
+		actions.append(["New run", board] if main.runs or main.taught else ["Start", main.learn])
 	var back := func() -> void: pass # the title screen is still there behind the panel
-	actions.append(["How to play", func() -> void: _open("How to play", _about(), [["Back", back]])])
-	actions.append(["Unlocks %d/%d" % [main.open.size(), Data.UNLOCKS.size()], locker.bind(back)])
+	if main.runs:
+		actions.append(["Today's ship", daily])
+	actions.append(["Goals %d/%d" % [main.open.size(), Data.UNLOCKS.size()], locker.bind(back)])
+	actions.append(["Collection", collection.bind("Cards", back)])
+	var about := [["Back", back]]
+	if not main.can_resume():
+		about.append(["Play the first fight", main.learn])
+	actions.append(["How to play", func() -> void: _open("How to play", _about(), about)])
 	actions.append(["Settings", settings.bind(back)])
 	main.title.open(line, actions)
 
 
-## The few rules a first run needs.
-func intro() -> void:
-	_open("Before you board", [Look.prose("Turn your ringer and your sound on.")] + _about(["**Panic", "**At", "Hold"]), [["Pick your crew", board], ["Back", main.home]])
+## After the first fight: the rest of what a first run needs.
+func taught() -> void:
+	var words := ["**That is the game.** Fear makes you stronger, until it breaks you.",
+		"**When you are done, end your turn.** The tag over a threat shows what it will do. The green bar is your health."]
+	_open("You lived", words.map(func(line: String) -> Control: return Look.prose(line)) + _about(["**At", "Hold"]) + [Look.prose("Best with your ringer and sound on.")], [["Pick your crew", board], ["Main menu", main.home]])
 
 
 ## Every rule, or only the lines that start one of these ways.
@@ -115,7 +123,6 @@ func _paint_level(b: Button, on: bool) -> void:
 
 func _tick() -> void:
 	Sounds.play("pick")
-	Sounds.buzz(10, 0.3)
 
 
 func _row(gap: int) -> HBoxContainer:
@@ -131,15 +138,16 @@ func choose() -> void:
 	var offers := Rules.offers(s)
 	if not offers: # out of a nest without its relic
 		var told := _room_words(s)
-		Sounds.play("scrap" if s.pot else "door")
-		_open(told[0], [Look.prose(told[1])] + ([Look.prose(Words.pay(s))] if s.pot else []), [["Go on", _leave.bind({})]])
+		if not s.pot:
+			Sounds.play("door")
+		_open(told[0], [Look.prose(told[1])] + ([Payday.new(s)] if s.pot else []), [["Go on", _leave.bind({})]])
 		return
 	var patch := {}
 	if offers[-1].kind == "patch":
 		patch = offers.pop_back()
 	var row := _row(9)
 	var why := Look.prose("Tap one to see what it does.")
-	why.custom_minimum_size.y = 96
+	why.custom_minimum_size.y = 70 if sheet.short() else 96
 	var taken := [{}]
 	for offer: Dictionary in offers:
 		var p := Pick.new(Words.dress(s, offer))
@@ -155,8 +163,9 @@ func choose() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 4
 	var buttons := [["Choose one", func() -> void:
-		Sounds.play("weld" if taken[0].kind == "weld" else "relic")
-		Sounds.buzz(60, 0.5)
+		if not _is_moment(taken[0]):
+			Sounds.play("relic")
+			Sounds.feel("gain")
 		_leave(taken[0])]]
 	var hurt: int = s.max - s.health
 	if patch and hurt > 0:
@@ -168,19 +177,19 @@ func choose() -> void:
 	if Rules.can_push(s):
 		buttons.append(["One more door", func() -> void:
 			Sounds.play("door")
-			Sounds.buzz(60, 0.4)
 			main.show_run(Rules.push(s))])
 	var words := _room_words(s)
 	var parts := [Look.prose(words[1]), gap, row, why]
+	var pay: Payday = null
 	if s.pot and type in ["fight", "nest", "bridge"]:
-		parts.insert(1, Look.prose(Words.pay(s)))
-		Sounds.play("scrap")
+		pay = Payday.new(s)
+		parts.insert(1, pay)
 	_open(words[0], parts, buttons)
 	sheet.go.disabled = true
 	if Rules.can_push(s):
 		sheet.explain("A tough %s, and panic stays at %d. Win it for rare cards and a relic instead." % [Data.THREATS[Rules.beyond(s)].name, s.panic])
 	if type in ["fight", "nest", "salvage", "bridge"] and not Look.still:
-		_deal(row)
+		_deal(row, pay)
 
 
 ## The title and the text for the room's choices.
@@ -239,9 +248,11 @@ func trader() -> void:
 	var buttons := [["Choose something", func() -> void:
 		var item: Dictionary = s.shop.items[chosen[0]]
 		Sounds.play("fear" if Shop.price(s, item) > s.scrap else "scrap")
-		Sounds.play("weld" if item.kind == "weld" else "relic")
-		Sounds.buzz(60, 0.5)
-		main.show_run(Shop.buy(s, chosen[0]))]]
+		if not _is_moment(item):
+			Sounds.play("relic")
+			Sounds.feel("gain")
+		main.show_run(Shop.buy(s, chosen[0]))
+		_celebrate(item)]]
 	buttons.append(["Leave", _leave.bind({})])
 	var shedding: int = s.shop.items.find_custom(func(item: Dictionary) -> bool: return item.kind == "remove")
 	if not Shop.refusal(s, s.shop.items[shedding]) and Shop.price(s, s.shop.items[shedding]) <= s.scrap:
@@ -297,33 +308,179 @@ func shed(at: int) -> void:
 
 func _leave(offer: Dictionary) -> void:
 	main.show_run(Rules.take(main.state, offer))
+	_celebrate(offer)
+
+
+## Whether taking this stops everything for a moment.
+func _is_moment(offer: Dictionary) -> bool:
+	return offer.get("kind", "") in ["weld", "relic", "upgrade"] or offer.has("relic")
+
+
+func _celebrate(offer: Dictionary) -> void:
+	if not _is_moment(offer):
+		return
+	if offer.kind != "weld":
+		main.moment.relic(offer.get("relic", offer.id))
+		return
+	var stamp := ""
+	if not offer.id in main.welded:
+		main.welded.append(offer.id)
+		main.save()
+		stamp = "New weld, %d of %d" % [main.welded.size(), Data.CARDS.values().filter(func(c: Dictionary) -> bool: return c.from != []).size()]
+	main.moment.weld(offer.id, stamp)
+
+
+## Every card you have. In a fight, the ones that are still to be drawn stand out.
+func deck(leave: String, back: Callable) -> void:
+	var s: Dictionary = main.state
+	var fighting: bool = s.status == "play"
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.set_meta("wide", 8)
+	grid.add_theme_constant_override("h_separation", 7)
+	grid.add_theme_constant_override("v_separation", 7)
+	var why := Look.prose("Tap a card to see what it does.")
+	why.custom_minimum_size.y = 74
+	for id: String in Data.CARDS: # always in the same order, so it says nothing about what comes next
+		var n: int = s.cards.count(id)
+		if not n:
+			continue
+		var tile := Tile.new(id, n, s.deck.count(id) if fighting else -1)
+		tile.pressed.connect(func() -> void:
+			for other: Tile in grid.get_children():
+				other.on = other == tile
+			why.text = _headed(("Rare " if Data.CARDS[id].rare else "") + Data.CARDS[id].name, Words.about(id), 27)
+			_tick())
+		grid.add_child(tile)
+	var words := "%d cards." % s.cards.size()
+	if fighting:
+		words = "**%d of %d left to draw.** " % [s.deck.size(), s.cards.size()] + ("The dark ones are in your hand or already used." if s.deck else "Next time you draw, the used ones are shuffled back in.")
+	_open("Your deck", [Look.prose(words), grid, why], [[leave, back]])
 
 
 ## Prizes start face down and turn over one at a time.
-func _deal(row: HBoxContainer) -> void:
+func _deal(row: HBoxContainer, pay: Payday) -> void:
 	for p: Pick in row.get_children():
 		p.down = true
-	await get_tree().create_timer(0.3).timeout
+	if pay:
+		await pay.finished
+	await get_tree().create_timer(0.2 if pay else 0.3).timeout
 	for i in 3:
 		if not is_instance_valid(row) or i >= row.get_child_count():
 			return
 		await row.get_child(i).turn(i)
 
 
-## Everything that can be earned, and how.
+## Every goal: the ones on show first, then what has been earned.
 func locker(back: Callable) -> void:
 	var best: Dictionary = main.best
-	var record := "Biggest hit **%d**, %s. Longest chain **%d**." % [best.hit, best.name, best.chain] if best.hit else "Finish a goal in a run, and its prize can turn up from the next."
-	var rows := Data.UNLOCKS.map(func(u: Dictionary) -> Control:
-		return _prize(u.id) if u.id in main.open else _line(u.id, false, "Locked", u.text))
+	var record := "Biggest hit **%d**, %s. Longest chain **%d**." % [best.hit, best.name, best.chain] if best.hit else "Reach a goal in a run, and its prize can turn up from the next."
+	var left: Array = main.goals()
+	var hidden: int = Data.UNLOCKS.size() - main.open.size() - left.size()
+	var parts := [Look.prose(record), _grid(1, 2, left.map(func(u: Dictionary) -> Control: return GoalRow.new(u, main.near.get(u.id, 0))), 30)]
+	if hidden:
+		parts.append(Look.prose("**%d more** come into view as you reach these." % hidden))
+	if main.open:
+		parts.append(Look.label("Earned", 27))
+		parts.append(_grid(1, 2, main.open.map(func(id: String) -> Control: return _prize(id)), 30))
+	_open("Goals", parts, [["Back", back]])
+
+
+func _grid(columns: int, wide: int, parts: Array, gap := 7) -> GridContainer:
 	var grid := GridContainer.new()
-	grid.set_meta("wide", 2)
-	grid.add_theme_constant_override("h_separation", 30)
-	grid.add_theme_constant_override("v_separation", 10)
-	for line: Control in rows:
-		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(line)
-	_open("Unlocks", [Look.prose(record), grid], [["Back", back]])
+	grid.columns = columns
+	grid.set_meta("wide", wide)
+	grid.add_theme_constant_override("h_separation", gap)
+	grid.add_theme_constant_override("v_separation", mini(gap, 10))
+	for part: Control in parts:
+		part.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(part)
+	return grid
+
+
+## Everything there is in the game, dark until you have met it.
+func collection(tab: String, back: Callable) -> void:
+	var usual := func(id: String) -> bool: return Data.plain(id) == id and not Data.CARDS[id].token
+	var all := {
+		"Cards": Data.CARDS.keys().filter(usual),
+		"Relics": Data.RELICS.keys() + Data.UPGRADES.keys(),
+		"Threats": Data.THREATS.keys(),
+		"Crew": Data.CREW.keys() + Data.SUITS.keys(),
+	}
+	var known := func(id: String) -> bool: return id in main.found or id in main.welded or Data.CREW.has(id) or (Data.SUITS.has(id) and id in main.open)
+	var tabs := _row(3)
+	for name_: String in all:
+		var b := Look.button(name_, "go")
+		b.custom_minimum_size.y = 44
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 20)
+		_paint_level(b, name_ == tab)
+		b.pressed.connect(func() -> void:
+			_tick()
+			collection(name_, back))
+		tabs.add_child(b)
+	var why := Look.prose("Tap one to read about it." if tab != "Crew" else "Tap a suit you have earned to wear it.")
+	why.custom_minimum_size.y = 74
+	var tiles: Array = all[tab].map(func(id: String) -> Control:
+		var tile := Tile.new(id, 1, -1, known.call(id))
+		tile.on = tab == "Crew" and _worn(id)
+		return tile)
+	for tile: Tile in tiles:
+		tile.pressed.connect(func() -> void:
+			var id := tile.id
+			if tab == "Crew" and known.call(id):
+				var who: String = Data.SUITS[id].crew if Data.SUITS.has(id) else id
+				main.suits = main.suits.filter(func(other: String) -> bool: return other != who) + ([who] if Data.SUITS.has(id) else [])
+				main.save()
+			for other: Tile in tiles:
+				other.on = _worn(other.id) if tab == "Crew" else other == tile
+			why.text = _headed(Words.prize(id).name if known.call(id) and not Data.CREW.has(id) and not Data.THREATS.has(id) else Data.THREATS[id].name if known.call(id) and Data.THREATS.has(id) else id if Data.CREW.has(id) else "Not found yet", _hint(id, known.call(id)), 27)
+			_tick())
+	var have: int = all[tab].filter(known).size()
+	_open("Collection", [tabs, Look.prose("**%d of %d**" % [have, all[tab].size()]), _grid(4, 8, tiles), why], [["Back", back]])
+
+
+func _worn(id: String) -> bool:
+	return Data.SUITS[id].crew in main.suits if Data.SUITS.has(id) else Data.CREW.has(id) and not id in main.suits
+
+
+## What the collection says about something, or where to look for it.
+func _hint(id: String, known: bool) -> String:
+	if known:
+		if Data.CREW.has(id):
+			return Data.CREW[id].role
+		if Data.THREATS.has(id):
+			var moves: Array = Data.THREATS[id].moves
+			return "%s%d health. %s." % [Data.THREATS[id].rule + ". " if Data.THREATS[id].rule else "", Data.THREATS[id].hp, ", ".join(moves.map(func(m: Dictionary) -> String: return m.name))]
+		return Words.about(id)
+	var goal := Data.UNLOCKS.find_custom(func(u: Dictionary) -> bool: return u.id == id)
+	if goal >= 0 and not id in main.open:
+		var u: Dictionary = Data.UNLOCKS[goal]
+		return "Goal: %s" % u.text if not u.has("after") or u.after in main.open else "A goal you can't see yet leads to it."
+	if Data.CARDS.has(id):
+		var from: Array = Data.CARDS[id].from
+		if from:
+			return "Weld %s." % " and ".join(from.map(func(part: String) -> String: return Data.CARDS[part].name if part in main.found else "something you haven't found"))
+		return "A card for the %s." % Data.CARDS[id].crew
+	if Data.THREATS.has(id):
+		return "Still out there."
+	return "Traders sell it." if Data.UPGRADES.has(id) else "Look in salvage rooms, nests and Traders."
+
+
+## The same ship for everyone, for one day.
+func daily() -> void:
+	var day: int = main.day()
+	var s := Rules.daily(day)
+	var crew := _grid(3, 3, s.crew.map(func(who: String) -> Control:
+		var p := Pick.new({"crew": who, "name": who, "role": Data.CREW[who].role})
+		p.on = true
+		return p), 9)
+	var words := "Everyone gets the same crew and the same map today, on %s, with nothing locked. The next ship arrives at midnight, UTC." % Data.LEVELS[s.level - 1].name
+	var record := "Your best today: **%d points**." % main.today.best if main.today.day == day and main.today.best else "Go as deep as you can. Rooms, bosses, kills and close calls all score."
+	var parts := [Look.prose(words), crew, Look.prose(record)]
+	if main.can_resume():
+		parts.append(Look.prose("**This ends the run you left on the %s.**" % Data.DECKS[main.state.floor - 1].name.to_lower()))
+	_open("Ship of %s" % Words.date(day), parts, [["Board the ship", main.begin_daily], ["Back", main.home]])
 
 
 func _prize(id: String, before := "") -> Control:
@@ -334,7 +491,8 @@ func _prize(id: String, before := "") -> Control:
 func _line(id: String, got: bool, title: String, words: String) -> Control:
 	var row := _row(12)
 	var icon := TextureRect.new()
-	icon.texture = Look.card_picture(id)
+	icon.texture = Look.prize_picture(id)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.custom_minimum_size = Vector2(50, 40)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -363,30 +521,40 @@ func finish() -> void:
 	if harder and main.level == s.level:
 		main.level += 1 # a win offers the next level up
 		main.save()
-	var why := "The Captain is down. The ship is quiet, and you walk out of it." if won else "The threats got you." if s.health <= 0 \
-		else "Only the Android is left to file the report." if s.crew else "Nobody is left to hold the line."
-	var parts: Array = [Look.prose(why)] + main.fresh.map(_prize.bind("Unlocked: "))
-	if not main.fresh:
-		var left := Data.UNLOCKS.filter(func(u: Dictionary) -> bool: return not u.id in main.open)
-		if left:
-			parts.append(_line(left[0].id, false, "Next to unlock", left[0].text))
+	var parts: Array = [Look.prose("**%s**" % Words.ending(s), 21), Report.new(s)]
+	if s.daily:
+		var line := " + ".join(Rules.score(s).map(func(part: Array) -> String: return "%s %d" % [part[0].to_lower(), part[1]]))
+		parts.append(Look.prose("[font_size=30][color=#ffd02e]%d points[/color][/font_size]  Best today %d\n%s." % [Rules.total(s), maxi(main.today.best, Rules.total(s)), line[0].to_upper() + line.substr(1) if line else "Nothing scored"]))
+	parts += main.fresh.map(_prize.bind("Unlocked: "))
+	var near: Array = main.goals().slice(0, 3)
+	if near:
+		parts.append(Look.label("Within reach", 27))
+		parts.append(_grid(1, 3, near.map(func(u: Dictionary) -> Control: return GoalRow.new(u, main.near.get(u.id, 0))), 20))
 	parts.append(_table({
 		"Threat level": "%s, %d of %d" % [Data.LEVELS[s.level - 1].name, s.level, Data.LEVELS.size()],
-		"Reached": "%s, room %d" % [Data.DECKS[s.floor - 1].name, s.at[0] + 1],
 		"Playing time": "%d min" % maxi(1, roundi(main.playtime / 60)),
-		"Biggest hit": "%d, %s" % [st.best, st.bestName] if st.best else "none",
-		"Your record": "%d, %s" % [best.hit, best.name] if best.hit else "none",
+		"Your record hit": "%d, %s" % [best.hit, best.name] if best.hit else "none",
 		"Longest chain": "%d card%s" % [st.chain, "" if st.chain == 1 else "s"],
 		"Turns ended at 90 or more": "%d of %d" % [st.turnsHigh, s.turns],
-		"Turns ended below 40": "%d of %d" % [st.turnsLow, s.turns],
 		"Attacks broken": str(st.broken),
-		"Crew broken": ", ".join(st.breaks) if st.breaks else "none",
 	}))
-	_open("You made it out" if won else "Nervewrecked", parts, [["Take one thing with you", keep]])
+	var title := "You made it out" if won else "Nervewrecked"
+	if s.daily:
+		_open(title, parts, [["Try it again", func() -> void:
+			main.over = true
+			daily()], ["Copy result", func() -> void:
+			DisplayServer.clipboard_set("Nervewreck, ship of %s: %d points, try %d. %s" % [Words.date(s.daily), Rules.total(s), main.today.tries, Words.ending(s)])
+			main.toast.add("", "Copied", "Paste it to someone who thinks they can beat it.")
+			finish()], ["Main menu", func() -> void:
+			main.over = true
+			main.save()
+			main.home()]])
+		return
+	_open(title, parts, [["Again, same crew", keep.bind(true)], ["Change crew", keep.bind(false)]])
 
 
-## Every run leaves something for the next one.
-func keep() -> void:
+## Every run leaves something for the next one. Then it starts, or first you pick a crew.
+func keep(same: bool) -> void:
 	var s: Dictionary = main.state
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -415,8 +583,11 @@ func keep() -> void:
 		main.over = true
 		main.save()
 		Sounds.play("rare")
-		Sounds.buzz(200, 0.7)
-		board()], ["Back", finish]])
+		Sounds.feel("gain")
+		if same:
+			main.begin(s.started)
+		else:
+			board()], ["Back", finish]])
 	sheet.go.disabled = true
 
 
@@ -438,20 +609,17 @@ func _table(lines: Dictionary) -> GridContainer:
 
 func menu() -> void:
 	var s: Dictionary = main.state
-	var cards := []
-	for id: String in s.cards:
-		var n: int = s.cards.count(id)
-		var line: String = ("Rare " if Data.CARDS[id].rare else "") + Data.CARDS[id].name + (" ×%d" % n if n > 1 else "")
-		if not line in cards:
-			cards.append(line)
 	var owned: Array = s.relics.map(func(id: String) -> Control: return Look.prose("**%s.** %s" % [Data.RELICS[id].name, Data.RELICS[id].text]))
 	owned += s.upgrades.map(func(id: String) -> Control: return Look.prose("**%s.** %s" % [Data.UPGRADES[id].name, Data.UPGRADES[id].text]))
-	owned.append(Look.prose("**Your cards.** %s." % ", ".join(cards)))
+	if not owned:
+		owned.append(Look.prose("No relics yet. Salvage rooms, nests and Traders have them."))
 	var buttons := [
 		["Keep playing", func() -> void: pass],
+		["Your deck", deck.bind("Back", menu)],
 		["How to play", func() -> void: _open("How to play", _about(), [["Back", menu]])],
 		["Settings", settings.bind(menu)],
-		["Unlocks", locker.bind(menu)],
+		["Goals", locker.bind(menu)],
+		["Collection", collection.bind("Cards", menu)],
 	]
 	if store.ON:
 		buttons.append(["Try the shop", shop])
@@ -465,9 +633,10 @@ func settings(back: Callable) -> void:
 		what.set(setting, not what.get(setting))
 		main.save()
 		settings(back)
-	_open("Settings", [Look.prose("With the music off, the heartbeat still follows your panic.")], [
+	_open("Settings", [Look.prose("Fights run %s. With the music off, the heartbeat still follows your panic." % ("fast" if main.fast else "at normal speed"))], [
 		["Turn music on" if Music.muted else "Turn music off", switch.bind(Music, "muted")],
 		["Turn all sound on" if Sounds.muted else "Turn all sound off", switch.bind(Sounds, "muted")],
+		["Fights at normal speed" if main.fast else "Speed up fights", switch.bind(main, "fast")],
 		["Turn vibration off" if Sounds.vibrate else "Turn vibration on", switch.bind(Sounds, "vibrate")],
 		["Back", back],
 	])

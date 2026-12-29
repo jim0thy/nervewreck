@@ -8,6 +8,7 @@ var _panels: Array[PackedVector2Array] = []
 var _who: Array = []
 var _now := {} # for each member: how lit and how red
 var _want := {}
+var _panic := 0
 
 
 func lay(area: Rect2) -> void:
@@ -20,6 +21,7 @@ func lay(area: Rect2) -> void:
 
 func show_state(s: Dictionary, risk: String) -> void:
 	_who = s.started
+	_panic = 100 if s.last else s.panic
 	queue_redraw()
 	for who: String in _who:
 		var here: bool = who in s.crew
@@ -53,19 +55,21 @@ func _draw() -> void:
 			box = box.expand(p)
 		if not _want[who].here:
 			Look.draw_shape(self, panel, Look.INK, Look.INK, 4)
+			_draw_face(panel, box, Look.face(who, 0, true), Vector2.ZERO, Color(0.45, 0.42, 0.5))
 			for d: Array in [[box.position, box.end], [Vector2(box.end.x, box.position.y), Vector2(box.position.x, box.end.y)]]:
-				draw_line(d[0].lerp(d[1], 0.2), d[0].lerp(d[1], 0.8), Look.BLOOD, 5, true)
+				draw_line(d[0].lerp(d[1], 0.12), d[0].lerp(d[1], 0.88), Color(Look.RED, 0.8), 4, true)
 			continue
 		var back: Color = BACK[who].lerp(Look.CREW[who][0].darkened(0.35), n.lit).lerp(Look.RED.darkened(0.2), n.red * lerpf(0.6, 1, alarm))
 		draw_colored_polygon(panel, back)
 		var square := maxf(box.size.x, box.size.y) * 1.5
 		Page.through(self, panel, Look.picture("rays"), Rect2(box.get_center() - Vector2(square, square) / 2, Vector2(square, square)), Color(1, 1, 1, maxf(n.lit, n.red)))
-		var k := minf(box.size.y / 74, box.size.x / 80)
-		var big := Vector2(128, 120) * k
-		var at := Vector2(box.get_center().x - big.x / 2, box.end.y - 84 * k)
-		if n.red > 0.5 and _shaking():
-			at += Vector2(2, -2)
-		Page.through(self, panel, Look.picture(who), Rect2(at, big))
+		_draw_face(panel, box, Look.face(who, _panic), Vector2(2, -2) if n.red > 0.5 and _shaking() else Vector2.ZERO)
 		Look.draw_shape(self, panel, Look.NONE, Look.INK, 4)
 		if n.red > 0.5 and alarm > 0:
 			Look.draw_shape(self, panel, Look.NONE, Color(Look.GOLD, alarm), 2)
+
+
+func _draw_face(panel: PackedVector2Array, box: Rect2, picture: Texture2D, nudge: Vector2, tint := Color.WHITE) -> void:
+	var k := minf(box.size.y / 66, box.size.x / 74)
+	var big := Vector2(128, 120) * k
+	Page.through(self, panel, picture, Rect2(Vector2(box.get_center().x - big.x / 2, box.end.y - 78 * k) + nudge, big), tint)

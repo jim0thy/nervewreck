@@ -83,15 +83,29 @@ func settle() -> void:
 		t.tween_property(card, "scale", Vector2(1.05, 1.05) if i == pick else Vector2.ONE, 0.18)
 
 
+## The middle of a card's top edge on the screen, or INF if it isn't held.
+func spot(id: String) -> Vector2:
+	for card in _cards:
+		if card.id == id:
+			return card.global_position + Vector2(card.size.x / 2, 0) * scale
+	return Vector2.INF
+
+
 ## The multiplier stepped up, so every number jumps.
 func jump() -> void:
 	for i in _cards.size():
 		_cards[i].jump(i * 0.045)
 
 
-## Where each card starts and ends, for the fire behind them.
+## Which cards would kill something, for Card.burn.
+func set_burns(burns: Array) -> void:
+	for i in _cards.size():
+		_cards[i].burn = burns[i] if i < burns.size() else 0
+
+
+## Where each card starts and ends, and how high it burns, for the fire behind them.
 func spans() -> Array:
-	return _cards.filter(func(c: Card) -> bool: return not c.dragged).map(func(c: Card) -> Vector2: return Vector2(c.position.x, c.position.x + c.size.x))
+	return _cards.filter(func(c: Card) -> bool: return not c.dragged).map(func(c: Card) -> Vector3: return Vector3(c.position.x, c.position.x + c.size.x, c.heat))
 
 
 func _at(point: Vector2) -> int:

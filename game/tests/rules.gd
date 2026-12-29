@@ -70,16 +70,69 @@ func _check_rules() -> void:
 	_check_cards()
 	_check_tension()
 	_check_run()
-	for u: Dictionary in Data.UNLOCKS:
-		same((Data.CARDS if Data.CARDS.has(u.id) else Data.RELICS)[u.id].extra, true, u.id + " is locked at first")
+	_check_goals()
 	# Every card, relic, rest, threat and attack mark has its picture.
 	for id: String in Data.CARDS.keys() + Data.RELICS.keys() + Data.RESTS.keys() + Data.UPGRADES.keys() + ["bandage"]:
 		same(ResourceLoader.exists("res://art/card-%s.png" % Data.plain(id)), true, "picture of " + id)
 	for id: String in ["relic", "scrap", "heal", "air"]:
 		same(ResourceLoader.exists("res://art/egg-%s.png" % id) and ResourceLoader.exists("res://art/mark-haul-%s.png" % id), true, "picture of an egg with " + id)
+	for id: String in Threat.POSED:
+		for pose: String in ["hit", "hurt"]:
+			same(ResourceLoader.exists("res://art/%s-%s.png" % [id, pose]), true, id + " " + pose)
 	for id: String in Data.THREATS:
 		same(ResourceLoader.exists("res://art/%s.png" % id), true, "picture of " + id)
 		same(ResourceLoader.exists("res://sounds/%s.wav" % id), true, "sound of " + id)
+
+
+func _check_goals() -> void:
+	var seen: Array = []
+	for u: Dictionary in Data.UNLOCKS:
+		for table: Dictionary in [Data.CARDS, Data.RELICS, Data.SIGNALS]:
+			if table.has(u.id):
+				same(table[u.id].get("extra", false), true, u.id + " is locked at first")
+		same(Words.prize(u.id).name != "", true, u.id + " has a name")
+		same(not u.has("after") or u.after in seen, true, u.id + " comes after its own goal")
+		same(Rules.earned(fight({}, []), u.id), false, u.id + " takes some doing")
+		seen.append(u.id)
+	var extras := func(table: Dictionary) -> Array: return table.keys().filter(func(id: String) -> bool: return table[id].get("extra", false) and Data.plain(id) == id)
+	for id: String in extras.call(Data.CARDS) + extras.call(Data.RELICS) + extras.call(Data.SIGNALS):
+		same(id in seen, true, id + " can be earned")
+	for id: String in Data.SUITS:
+		same(ResourceLoader.exists("res://art/%s-b.png" % Data.SUITS[id].crew), true, "picture of " + id)
+	same(Rules.earned(fight({"stats": Rules.new_run(1, CREW).stats.merged({"best": 60}, true)}, []), "spill"), true, "a goal reached")
+	# The relics that only goals bring.
+	var egg := func(over := {}) -> Dictionary: return foe("egg", over)
+	var s := last(Rules.end_turn(fight({"relics": ["slowburn"], "panic": 60, "threats": [egg.call()]}, [])))
+	same(s.threats[0].hp, 97, "Slow Burn")
+	s = last(Rules.end_turn(fight({"relics": ["held"], "panic": 0, "health": 40, "threats": [foe("crawler")]}, ["burst", "sedate", "flare"])))
+	var bare := last(Rules.end_turn(fight({"panic": 0, "health": 40, "threats": [foe("crawler")]}, ["burst", "sedate", "flare"])))
+	same(s.health - bare.health, mini(6, 40 - bare.health), "Held Breath")
+	s = last(Rules.end_turn(fight({"relics": ["barbs"], "block": 99, "threats": [foe("crawler")]}, [])))
+	same(s.threats[0].hp, 92, "Barbed Plate")
+	s = last(Rules.play(fight({"relics": ["crowbar"], "panic": 0, "threats": [egg.call()]}, ["burst"]), 0))
+	same(s.threats[0].hp, 100 - Data.CARDS.burst.damage * 2, "Crowbar")
+	s = last(Rules.play(fight({"relics": ["scav"], "panic": 0, "health": 20, "threats": [foe("crawler", {"step": 2, "charge": 1})]}, ["burst"]), 0))
+	same([s.threats[0].stunned, s.health], [true, 23], "Scavenger")
+	s = fight({"relics": ["echo"], "panic": 0, "oxygen": 9, "threats": [foe("crawler")], "deck": ["brace", "brace", "brace"]}, ["shotgun", "shotgun", "burst"])
+	s = last(Rules.play(s, 2))
+	var before: int = s.hand.size()
+	s = last(Rules.play(s, 0))
+	s = last(Rules.play(s, 0))
+	same([before, s.hand.size()], [2, 1], "Echo, once a turn")
+	# The first fight goes the same way for everyone, and ends in a kill at x5.
+	s = Rules.lesson()
+	var times: Array = []
+	for id: String in Rules.LESSON:
+		same(Rules.lesson_card(s), id, "the next card")
+		s = last(Rules.play(s, s.hand.find(id)))
+		times.append(Rules.curve(s.panic))
+	same([s.status, times, s.panic, s.stats.breaks], ["cleared", [3, 3, 5], 96, []], "the first fight")
+	# The same ship for everyone, and another one tomorrow.
+	same(Rules.daily(20000), Rules.daily(20000), "today's ship")
+	same(Rules.daily(20000).map != Rules.daily(20001).map, true, "tomorrow's ship")
+	same(range(4).map(func(i: int) -> int: return Rules.daily(20000 + i).crew.size()), [3, 3, 3, 3], "its crew")
+	s = fight({"floor": 2, "at": [3, 0], "kills": 4, "status": "lost"}, [])
+	same(Rules.total(s), (Data.ROWS.size() + 3) * Data.DAILY.room + Data.DAILY.boss + 4 * Data.DAILY.kill, "its score")
 
 
 ## One check for each thing only some cards do.
@@ -118,6 +171,8 @@ func _check_cards() -> void:
 	same([s.oxygen, last(Rules.end_turn(s)).oxygen], [2, 5], "an oxygen tank")
 	s = Rules.new_run(1, CREW)
 	s.cards += ["scream", "radio", "o2"]
+	same(Words.payslip({"pot": {"fight": 3, "close": 2, "break": 1}}), [["Attack broken", 1], ["Close call", 2], ["Room cleared", 3]], "a payslip")
+	same(Data.SCRAP.keys().filter(func(id: String) -> bool: return not id in Words.PAID_FOR), ["over", "per", "most", "vault"], "everything that pays has a name")
 	same(["distress", "fireball"].map(func(id: String) -> bool: return Rules.can_weld(s, id)), [true, true], "what they weld into")
 	s.cards.erase("radio")
 	same(["radio", "scream", "breach"].map(func(id: String) -> bool: return Rules.completes(s, id)), [true, false, false], "the missing half")

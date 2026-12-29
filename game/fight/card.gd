@@ -8,6 +8,8 @@ var picked := false
 var dragged := false
 var tilt := 0.0
 var glide: Tween ## moving to its place in the hand
+var burn := 0 ## 1 if it would kill something, 2 if it would clear the room
+var heat := 0.0 ## how high its flames are
 var bump := 1.0 ## how big the number is, for when the multiplier steps up
 var _picture: Texture2D
 var _front := layer(_draw_front) # Godot redraws whatever turns, so the picture is on a sheet of its own
@@ -25,6 +27,7 @@ func _process(_delta: float) -> void:
 	if not dragged:
 		var sway := 0.0 if picked or Look.still else sin(Time.get_ticks_msec() / 1080.0 + _seed) * 0.8
 		rotation_degrees = lerpf(rotation_degrees, 0.0 if picked else tilt + sway, 0.3)
+	heat = lerpf(heat, [0.0, 0.8, 1.2][burn], 1 - exp(-_delta * 9))
 	refresh([face, picked, bump, Look.shine() if Data.CARDS[id].rare else 0.0], _front)
 
 

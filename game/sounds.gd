@@ -12,12 +12,29 @@ const CARDS := {
 	"firing": "rifle", "cornered": "shotgun", "finish": "rifle", "shock": "blast", "cry": "team", "grit": "punch", "weak": "scan", "scalpel": "rivet", "transfuse": "inject",
 	"scream": "screamer", "radio": "far_radio", "distress": "team", "o2": "air",
 	"numb": "inject", "arc": "turret", "overheat": "rail", "drillarm": "rivet", "protocol": "rail", "calc": "punch",
+	"tracer": "rifle", "cover": "rifle", "auto": "rifle", "button": "inject", "relay": "turret", "shaped": "blast", "lockdown": "form", "purge": "frost", "triage": "bandage",
 }
 ## These are never quite the same twice. Anything with a tune in it stays in tune.
 const VARIED := ["shot0", "shot1", "shot2", "rifle", "shotgun", "flare", "blast", "punch", "rivet", "rail", "frost", "turret", "guard", "hurt", "pick",
-	"crawler", "screamer", "stalker", "bloom", "hatchling", "hatch", "runner", "shatter", "scrap", "door"]
+	"crawler", "screamer", "stalker", "bloom", "hatchling", "hatch", "runner", "stowaway", "sleeper", "sentinel", "shatter", "scrap", "door"]
+
+## Vibration, as [seconds in, milliseconds, strength from 0 to 1]. Short ones feel like a tap, and
+## a long weak one after a short strong one feels heavy. Only what matters has one, so that it
+## still means something forty minutes in. One never cuts off a heavier one.
+const FEEL := {
+	"beat": [[0.0, 30, 0.5], [0.17, 20, 0.35]],
+	"tap": [[0.0, 10, 0.5]],
+	"knock": [[0.0, 25, 0.75]],
+	"warn": [[0.0, 15, 0.9], [0.09, 15, 0.9]],
+	"gain": [[0.0, 15, 0.6], [0.09, 30, 0.9]],
+	"thud": [[0.0, 45, 1.0], [0.06, 90, 0.5]],
+	"kill": [[0.0, 55, 1.0], [0.07, 160, 0.55]],
+	"crush": [[0.0, 500, 1.0]],
+}
 
 var vibrate := true
+var _felt := 0 # how heavy the last vibration was, by its place in FEEL
+var _felt_until := 0
 var muted := false:
 	set(value):
 		muted = value
@@ -67,10 +84,20 @@ func note(id: String, semitones: float, level := 1.0) -> void:
 	play(id, level, pow(2, semitones / 12))
 
 
-## strength runs from 0 to 1.
-func buzz(ms: int, strength: float) -> void:
-	if vibrate:
-		Input.vibrate_handheld(ms, clampf(strength, 0.05, 1.0))
+func feel(id: String) -> void:
+	var weight := FEEL.keys().find(id)
+	var now := Time.get_ticks_msec()
+	if not vibrate or (now < _felt_until and weight < _felt):
+		return
+	_felt = weight
+	_felt_until = now + int(FEEL[id][-1][0] * 1000) + FEEL[id][-1][1]
+	for part: Array in FEEL[id]:
+		if part[0]:
+			_after(part[0], func() -> void:
+				if _felt == weight:
+					Input.vibrate_handheld(part[1], part[2]))
+		else:
+			Input.vibrate_handheld(part[1], part[2])
 
 
 ## Called on every heartbeat, so the breathing and ringing ears follow it too.
@@ -82,9 +109,8 @@ func beat(panic: int, gap: float) -> void:
 			play(_far.pick_random(), randf_range(0.5, 1.0), randf_range(0.8, 1.15))
 	var p := panic / 100.0
 	play("beat", minf(1, 0.12 + 0.8 * p * p))
-	if panic >= 65:
-		buzz(35, p * 0.6)
-		_after(0.17, buzz.bind(25, p * 0.4))
+	if panic >= 90:
+		feel("beat")
 	_fade("ring", 0.025 if panic >= 90 else 0.0, 0.8)
 	var deep := (panic - 55) / 45.0 * 0.3 if panic >= 65 else 0.0
 	_fade("breath", deep, 0.2)
@@ -95,10 +121,10 @@ func beat(panic: int, gap: float) -> void:
 func shot(power: float) -> void:
 	play("shot%d" % (0 if power < 0.25 else 1 if power < 0.7 else 2), 0.5 + power * 0.5)
 	Music.duck(power)
-	buzz(40 + int(power * 140), 0.35 + power * 0.65)
+	feel("tap" if power < 0.25 else "knock" if power < 0.7 else "thud")
 
 
-## A break: everything stops at once, then the ship fades back in.
+## A break: everything stops at once, then the ship comes back.
 func dead_air(seconds: float) -> void:
 	for id: String in _players:
 		if not id in LOOPS:
@@ -106,7 +132,7 @@ func dead_air(seconds: float) -> void:
 	AudioServer.set_bus_volume_db(0, SILENT)
 	var t := create_tween()
 	t.tween_interval(seconds)
-	t.tween_method(func(v: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(v)), 0.001, 1.0, 1.2)
+	t.tween_method(func(v: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(v)), 0.001, 1.0, 0.1)
 
 
 func _after(seconds: float, what: Callable) -> void:

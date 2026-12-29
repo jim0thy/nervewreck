@@ -9,6 +9,8 @@ const SMALL := ["egg", "hatchling", "runner"]
 ## The light in each room when calm, and at the top of the panic meter.
 const LIGHT := {
 	"corridor": [Color("1f6670"), Color("c8301c")],
+	"cabins": [Color("2f4f9c"), Color("a02460")],
+	"bridgeway": [Color("565070"), Color("c8401c")],
 	"nest": [Color("4a2c72"), Color("a01232")],
 	"cargo": [Color("80601c"), Color("dc6a14")],
 	"quarters": [Color("24508a"), Color("9a1c5a")],
@@ -23,7 +25,7 @@ static func setting(s: Dictionary) -> String:
 	var type: String = Rules.room(s).type
 	if type == "bridge":
 		return ["cargo", "quarters", "command"][s.floor - 1]
-	return "nest" if type == "nest" else "corridor"
+	return "nest" if type == "nest" else ["corridor", "cabins", "bridgeway"][s.floor - 1]
 
 
 static func weight(id: String) -> float:

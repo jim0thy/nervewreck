@@ -13,7 +13,7 @@ const ABOUT := """**Panic multiplies your damage**, up to ×5 at 90. A card's pa
 **Bosses** each have a rule of their own, and at half health they change form.
 **Scrap** is your pay for a fight. Close calls, broken attacks and big overkills pay extra. Spend it at a Trader.
 A kill gives back 1 oxygen. Tap a threat to see every attack it has.
-Hold a card to see what it does. Swipe it up to play it, or tap it twice. The ship has three decks, and something waits at the top of each.
+Hold a card to see what it does. Swipe it up to play it, or tap it twice. The tag over a threat is what it does when you end your turn. The ship has three decks, and something waits at the top of each.
 When a run ends, you choose one thing you were carrying and start the next one with it."""
 
 
@@ -22,22 +22,83 @@ static func signed(n: int) -> String:
 
 
 static func prize(id: String) -> Dictionary:
-	return Data.CARDS[id] if Data.CARDS.has(id) else Data.UPGRADES[id] if Data.UPGRADES.has(id) else Data.RELICS[id]
+	if Data.SIGNALS.has(id):
+		return {"name": Data.SIGNALS[id].title, "text": "A signal that you may now come across."}
+	return Data.CARDS[id] if Data.CARDS.has(id) else Data.UPGRADES[id] if Data.UPGRADES.has(id) else Data.SUITS[id] if Data.SUITS.has(id) else Data.RELICS[id]
 
+
+## What an unlock is good for, from now on.
+static func use(id: String) -> String:
+	return "Wear it from the Collection." if Data.SUITS.has(id) else "It can turn up from your next run."
+
+
+## What each of them does when they break.
+const SNAP := {
+	"Marine": "The Marine stops hearing orders",
+	"Medic": "The Medic has stopped answering",
+	"Engineer": "The Engineer says the ship is talking",
+}
+
+
+## How close it was: the first line of a run's report.
+static func ending(s: Dictionary) -> String:
+	if s.status == "won":
+		return "You walked out with %d health left." % s.health
+	var left := Rules.living(s)
+	var hp: int = left.reduce(func(sum: int, t: Dictionary) -> int: return sum + t.hp, 0)
+	var boss: String = Data.THREATS[Data.DECKS[s.floor - 1].boss].name
+	var first := "They had %d health left between them." % hp
+	if left.size() == 1:
+		first = "The %s had %d health left." % [Data.THREATS[left[0].id].name, hp]
+	elif left.is_empty():
+		first = "So close."
+	var rooms: int = s.map.size() - 1 - s.at[0]
+	return first if rooms == 0 else "%s The %s was %d room%s away." % [first, boss, rooms, "" if rooms == 1 else "s"]
+
+
+## What ended it.
+static func cause(s: Dictionary) -> String:
+	if s.status == "won":
+		return "The Captain is down"
+	if s.stats.get("killer"):
+		return "The %s got you" % Data.THREATS[s.stats.killer].name
+	return "Your last breath ran out" if s.health <= 0 else "Only the Android is left" if s.crew else "Nobody is left"
+
+
+## Where each of the crew broke.
+static func broke(s: Dictionary, who: String) -> String:
+	var at: int = s.stats.breaks.find(who)
+	var where: Array = s.stats.get("where", [])
+	return "" if at < 0 else "Broke" if at >= where.size() else "%s, room %d" % [Data.DECKS[where[at][0] - 1].name, where[at][1] + 1]
+
+
+## What the first fight says while it waits for each card.
+const LESSON := {
+	"adren": "Swipe Adrenaline up. Your panic rises.",
+	"burst": "Panic is damage. Now ×3. Fire!",
+	"shotgun": "At 100, someone breaks. Go to 96.",
+}
+
+
+## A day in the calendar, from days since 1970.
+static func date(day: int) -> String:
+	var d := Time.get_date_dict_from_unix_time(day * 86400)
+	return "%d %s" % [d.day, ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][d.month - 1]]
 
 ## "a, b and c"
 static func listed(all: Array) -> String:
 	return ", ".join(all) if all.size() < 2 else "%s and %s" % [", ".join(all.slice(0, -1)), all[-1]]
 
 
-## What the last fight paid.
-static func pay(s: Dictionary) -> String:
-	var names := {"fight": "the fight", "nest": "clearing the nest", "egg": "what was in the eggs", "bridge": "the bridge", "door": "the second fight", "runner": "the Runner", "close": "a close call",
-		"break": "breaking attacks", "overkill": "overkill", "magnet": "your Magnet", "hazard": "the hazard", "savings": "savings"}
-	var total := 0
-	for what: String in s.pot:
-		total += s.pot[what]
-	return "**+%d scrap:** %s. You have %d." % [total, listed(s.pot.keys().map(func(what: String) -> String: return "%d for %s" % [s.pot[what], names[what]])), s.scrap]
+const PAID_FOR := {"fight": "Room cleared", "nest": "Nest cleared", "egg": "Eggs", "bridge": "Boss down", "door": "One more door", "runner": "Runner caught", "close": "Close call",
+	"break": "Attack broken", "overkill": "Overkill", "magnet": "Magnet", "hazard": "Hazard", "savings": "Savings"}
+
+
+## What the last fight paid, smallest first: [[what for, scrap], ...].
+static func payslip(s: Dictionary) -> Array:
+	var lines: Array = s.pot.keys().map(func(what: String) -> Array: return [PAID_FOR[what], s.pot[what]])
+	lines.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1])
+	return lines
 
 
 ## What you took out of a nest.
@@ -131,7 +192,7 @@ static func outlook(s: Dictionary, cast: Dictionary) -> Dictionary:
 		if cast.dead:
 			words += ". That kills you."
 		elif cast.breaks:
-			words += ", and the %s breaks" % " and ".join(cast.breaks)
+			words += ", %s breaks" % " and ".join(cast.breaks)
 		else:
 			words += ", panic to %d" % cast.panic
 	return {"words": words, "bad": bad}
@@ -165,12 +226,12 @@ static func attack(m: Dictionary, times: int) -> String:
 	return ", ".join(list) if list else "gone, and its prizes with it" if m.flee else "a Hatchling comes out" if m.hatch else "no attack yet"
 
 
-## What is said while the screen is black.
+## What is left when someone breaks.
 static func gone(s: Dictionary) -> String:
 	var who: String = s.stats.breaks[-1]
 	if s.status == "lost":
-		return "The %s is gone." % who
-	return "The %s is gone.\nYou pick up their %s." % [who, listed(Data.CREW[who].leaves.map(func(id: String) -> String: return Data.CARDS[id].name))]
+		return "The %s is gone, and so is the run." % who
+	return "Their cards go too. You pick up their %s." % [listed(Data.CREW[who].leaves.map(func(id: String) -> String: return Data.CARDS[id].name))]
 
 
 ## A card's full rules, away from a fight.

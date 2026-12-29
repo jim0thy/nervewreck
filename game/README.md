@@ -1,6 +1,6 @@
 # Nervewreck
 
-A whole run: three decks of the ship, each with its own boss, four crew, a Trader, corridor hazards, nests, four threat levels, relics, upgrades, welds, rare cards, records, unlocks, and one thing carried over from run to run. The same Godot 4.8 project makes the iPhone app and the web page.
+A whole run: three decks of the ship, each with its own boss, four crew, a Trader, corridor hazards, nests, four threat levels, relics, upgrades, welds, rare cards, 30 goals, a collection, one shared ship a day, and one thing carried over from run to run. The same Godot 4.8 project makes the iPhone app and the web page.
 
 Open this folder in Godot and press Play. To build:
 
@@ -16,9 +16,11 @@ Run the iPhone version from Xcode, not from the phone's home screen, when testin
 ## What to check on the phone
 
 - **Touch:** does swiping a card up feel as good as it does on the first web page?
-- **Vibration:** the heartbeat from panic 65, hits counting up, kills, and a crew member breaking.
+- **Vibration:** a light tap for a card, a heavy thud for a kill or a weld, a long one for a break, and the heartbeat only from panic 90. `FEEL` in `sounds.gd` has them all. They go through Godot's own vibration call. Sharper taps would need an add-on for Core Haptics, and a Mac to build it.
 - **Sound:** through the speaker, through headphones, and after a phone call. The heartbeat should stay in time with the music.
 - **Speed:** time from tapping the icon to the first screen, and whether movement stays smooth.
+- **First fight:** a new player goes from Start straight into a fight that tells them which card to play and ends in a ×5 kill. It should take under a minute.
+- **Fast fights:** Settings > Speed up fights. A break, a weld and the title keep their own pace.
 - **Opening:** it plays once, on the first launch, and a tap skips it. To see it again, delete the app and reinstall it.
 - **Leaving:** close the app mid-fight, open it again and press Continue.
 - **iPhone Duo:** build with Xcode 27.1 or later, or iOS shows the game in a smaller box. Run it in the Duo simulator closed, open both ways up, and beside another app. Fold and unfold it mid-fight, with a panel open, and while holding a card. Nothing should sit under the side bar.
@@ -28,7 +30,7 @@ Run the iPhone version from Xcode, not from the phone's home screen, when testin
 
 - `rules/`: the game itself, with no drawing or sound. `data.gd` has every number and name. `rules.gd` reads a run and moves it from room to room. `turn.gd` plays a card or ends a turn. `shop.gd` is the Trader. `words.gd` puts sentences together from the numbers.
 - `fight/`: `fight.gd` shows a fight and takes input, and `playback.gd` plays the steps the rules return. The rest are the pieces of that screen.
-- `screens/`: the opening and title screen (`title.gd`), the map, the panels and what they say, the notices, and the look: colours, lettering and boxes.
+- `screens/`: the opening and title screen (`title.gd`), the map, the panels and what they say, the pay after a fight (`payday.gd`), the full screen for a new weld or relic (`moment.gd`), the page for a break (`snap.gd`), the pictures on a run's report (`report.gd`), goals (`goal_row.gd`), the notices, and the look: colours, lettering and boxes.
 - `main.gd`: which screen a run is on, records, unlocks and saving.
 - `sounds.gd`: sound effects and vibration. `music.gd`: the music, in layers that follow panic. `main.gd`'s `_score()` says which piece plays where.
 - `store.gd`: the one-off purchase. It is off while the game is being tested, so everything is open. Set `ON` to true to bring it back.
@@ -40,9 +42,11 @@ The screens have three shapes, chosen by `Look.shape()`: a phone, an opened fold
 
 A piece of the screen that extends `Part` draws itself again only when something it shows has changed. That is most of what keeps the game light on a phone.
 
-To change a number, change it in `rules/data.gd`. A new card, relic, upgrade or rest also needs a picture, `art/card-<id>.png`. A new threat needs `art/<id>.png` and `sounds/<id>.wav`, and a boss also needs `art/<id>2.png` for its second form.
+To change a number, change it in `rules/data.gd`. A new card, relic, upgrade or rest also needs a picture, `art/card-<id>.png`. A new threat needs `art/<id>.png` and `sounds/<id>.wav`, and a boss also needs `art/<id>2.png` for its second form. The ordinary threats also have `art/<id>-hit.png` and `art/<id>-hurt.png`, shown for a moment as they strike and are struck; list them in `POSED` in `fight/threat.gd`.
 
-The look is an ink comic. Every picture is drawn in code: `python3 art-source/make.py`, from the top of the repository, writes them all into `art/`. Threats are in `threats.py`, crew in `crew.py`, cards and symbols in `cards.py`, rooms and decks in `scenes.py`, and the opening and the title lettering in `title.py`. A fight is one room that fills the screen: `fight/page.gd` picks its picture and light, `stage.gd` draws it and the dark that closes in with panic, and `effects.gd` slams a crew panel in for a strong hit. Lettering is Bangers for names and numbers, and Barlow Condensed for sentences, both under the SIL Open Font Licence in `fonts/`.
+Goals are `UNLOCKS` in `data.gd`, and `Rules.count()` counts what they ask for. A goal with `after` stays hidden until that one is reached. Prizes add variety, not power: cards, relics, signals and second suits. The first fight is `Rules.lesson()`, and `fight/coach.gd` points at the next card. The ship of the day is `Rules.daily()`: its map, crew and prizes come from the date alone, so there is no server, and scores are compared by copying them.
+
+The look is an ink comic. Every picture is drawn in code: `python3 art-source/make.py`, from the top of the repository, writes them all into `art/`. Threats are in `threats.py`, crew in `crew.py`, cards and symbols in `cards.py`, rooms and decks in `scenes.py`, and the opening and the title lettering in `title.py`. A fight is one room that fills the screen: `fight/page.gd` picks its picture and light, `stage.gd` draws it and the dark that closes in with panic, and `effects.gd` slams a crew panel in for a strong hit. Each human crew member has four faces, `Marine.png` to `Marine-3.png`: calm, uneasy, terrified and broken, and `Look.face()` picks one. `-b` in a name is the second suit, and `snap-Marine.png` is the page for a break. Each deck has its own corridor: `corridor`, `cabins` and `bridgeway` in `scenes.py`. Only cards that would kill something burn, and they burn higher if they would clear the room. Lettering is Bangers for names and numbers, and Barlow Condensed for sentences, both under the SIL Open Font Licence in `fonts/`.
 
 All sound is made in code too, with no recordings, samples or bought music, so there is nothing to license. `python3 sound-source/make.py`, from the top of the repository, writes the effects into `sounds/` and the music into `music/`. Add names to make only those. It needs numpy, scipy and ffmpeg. Every piece of music is in D minor at 120 beats a minute and lasts 16 or 32 seconds, so that any of them can play together. Heartbeats land on the music's sixteenths, and effects with a tune use the notes D F G A C.
 
@@ -55,6 +59,8 @@ This includes 400 whole recorded runs (`tests/runs.txt`), which have to go exact
 After changing numbers, see how whole runs go: threat level, hot or cold style, first run, how many.
 
     godot --headless --path game -s tools/bots.gd -- 1 hot 0 20
+
+Add `all` at the end to let in everything the goals unlock.
 
 The aim is about 45, 30, 12 and 3% wins on the four levels, half of the runs with something carried over, and 100 to 110 turns in a won run, which should be about 40 minutes for a person.
 

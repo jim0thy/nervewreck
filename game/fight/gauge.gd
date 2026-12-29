@@ -93,9 +93,9 @@ func _draw() -> void:
 	var then: int = top if breaks else view.panic
 	var words := "Panic %d" % state.panic
 	if breaks:
-		words += " → %d" % top
+		words += " to %d" % top
 	elif then != state.panic:
-		words += " → %d (×%d)" % [then, Rules.mult(view)]
+		words += " to %d (×%d)" % [then, Rules.mult(view)]
 	Look.text(self, Vector2(100, 18), words, 23, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, 0, true)
 	_draw_devices(108 + Look.measure(words, 23, true))
 

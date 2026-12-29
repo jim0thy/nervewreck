@@ -46,7 +46,7 @@ func turn(nth: int) -> void:
 	down = false
 	if look.rare:
 		Sounds.play("rare")
-		Sounds.buzz(200, 0.7)
+		Sounds.feel("gain")
 		glare = 1
 	else:
 		Sounds.note("flip", nth * 3)
@@ -72,7 +72,7 @@ func _draw() -> void:
 	var middle := area.x / 2
 	if look.has("role"):
 		Look.card(self, box, look.crew, 114, Look.GOLD if on else Look.TEXT, 2.0 if on else 0.0)
-		draw_texture_rect_region(Look.picture(look.crew), Rect2(middle - 62, 9, 124, 102), Rect2(0, 0, 448, 368))
+		draw_texture_rect_region(Look.face(look.crew, 0), Rect2(middle - 62, 9, 124, 102), Rect2(0, 0, 448, 368))
 		Look.text(self, Vector2(middle, 130), look.name, 28, Look.INK)
 		_lines(look.role, 15, 151, 14, Look.INK)
 		return
