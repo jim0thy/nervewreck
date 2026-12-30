@@ -58,7 +58,7 @@ func _pulsing() -> bool:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(-bleed.x, 0, size.x + bleed.x + bleed.y, size.y + 1), Look.INK.lerp(Look.TEXT, snappedf(_hurt, 0.2)))
+	draw_rect(Rect2(-bleed.x, 0, size.x + bleed.x + bleed.y, size.y + 1), (Look.INK.lerp(Look.RED, 0.75 if _pulsing() else 0.4) if _dying else Look.INK).lerp(Look.TEXT, snappedf(_hurt, 0.2)))
 	var y := size.y / 2 - 2
 	var up := 2.0 if _pulsing() else 0.0
 	for part: Rect2 in [Rect2(23, y - 16 - up, 11, 32), Rect2(12.5, y - 5.5 - up, 32, 11)]:
@@ -89,5 +89,5 @@ func _draw() -> void:
 	for i in _notes.size():
 		var kills := _notes[i] in ["Kills you", "Leaves 1"]
 		var note := Rect2(bar.end.x + 8, y + (i - _notes.size() / 2.0) * (tall if i == 0 else tall + 1), 80, tall - 1)
-		Look.draw_shape(self, Look.cut(note), Look.GOLD if kills else Look.RAISE)
-		Look.text(self, note.get_center(), _notes[i], 21 if _notes.size() == 1 else 17, Look.INK if kills else Look.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
+		Look.draw_shape(self, Look.cut(note), Look.TEXT if kills else Look.RAISE)
+		Look.text(self, note.get_center(), _notes[i], 21 if _notes.size() == 1 else 17, Look.RED if kills else Look.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0, true)

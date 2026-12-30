@@ -9,6 +9,8 @@ var _who: Array = []
 var _now := {} # for each member: how lit and how red
 var _want := {}
 var _panic := 0
+var _doomed: Array = [] # about to break
+var _edge := "" # who would break next
 
 
 func lay(area: Rect2) -> void:
@@ -19,8 +21,10 @@ func lay(area: Rect2) -> void:
 	queue_redraw()
 
 
-func show_state(s: Dictionary, risk: String) -> void:
+func show_state(s: Dictionary, risk: String, doomed := []) -> void:
 	_who = s.started
+	_doomed = doomed
+	_edge = risk if s.panic >= 65 else ""
 	_panic = 100 if s.last else s.panic
 	queue_redraw()
 	for who: String in _who:
@@ -37,7 +41,7 @@ func _process(delta: float) -> void:
 		n.lit = move_toward(n.lit, _want[who].lit, delta * 6)
 		n.red = move_toward(n.red, _want[who].red, delta * 6)
 		shown.append_array([who, n.lit, n.red])
-	refresh(shown)
+	refresh(shown + [_doomed, _edge, not Look.still and Look.blink(500, 250)])
 
 
 ## At the top step of panic, whoever is on edge can't keep still.
@@ -67,6 +71,13 @@ func _draw() -> void:
 		Look.draw_shape(self, panel, Look.NONE, Look.INK, 4)
 		if n.red > 0.5 and alarm > 0:
 			Look.draw_shape(self, panel, Look.NONE, Color(Look.GOLD, alarm), 2)
+		var doomed: bool = who in _doomed
+		if doomed or who == _edge:
+			var words := "Breaking" if doomed else "On edge"
+			var tag := Rect2(box.position.x + 3, box.end.y - 22, box.size.x - 6, 20)
+			var lit: bool = doomed and not Look.still and Look.blink(500, 250)
+			Look.draw_shape(self, Look.cut(tag, 3), Look.TEXT if lit else Look.RED if doomed else Look.INK, Look.INK, 2.6)
+			Look.text(self, tag.get_center(), words, mini(18, int(18 * (tag.size.x - 8) / Look.measure(words, 18, true))), Look.RED if lit else Look.TEXT if doomed else Look.GOLD, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
 
 
 func _draw_face(panel: PackedVector2Array, box: Rect2, picture: Texture2D, nudge: Vector2, tint := Color.WHITE) -> void:

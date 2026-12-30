@@ -17,7 +17,7 @@ const ABOUT := """**Panic is damage.** Up to ×5 at 90.
 const TIPS := {
 	"attack": "This is what it does next",
 	"end": "Nothing left to play. End your turn",
-	"limit": "At {limit} the {who} breaks. Careful",
+	"limit": "At {limit}, whoever acted last breaks",
 	"charge": "Hit it for {n} to stop this attack",
 	"runner": "It has rare prizes. Don’t let it go",
 	"egg": "Break an egg to take what’s inside",
@@ -208,6 +208,42 @@ static func outlook(s: Dictionary, cast: Dictionary) -> Dictionary:
 	return {"words": words, "bad": bad}
 
 
+## What is about to go badly wrong, if anything: { kind, title, words }. then is the run once
+## the picked card is played, and cast is what ending the turn after that would do.
+static func peril(s: Dictionary, then: Dictionary, cast: Dictionary) -> Dictionary:
+	var top := Rules.limit(s)
+	if then.stats.breaks.size() > s.stats.breaks.size():
+		if then.status == "lost":
+			return {"kind": "dead", "title": "This ends the run", "words": "Panic hits %d and nobody is left" % top}
+		return {"kind": "break", "title": "This breaks the " + then.stats.breaks[-1], "words": "Panic hits %d. You lose their cards" % top}
+	if cast.is_empty() or cast.clears:
+		return {}
+	if s.last:
+		return {"kind": "last", "title": "Last breath", "words": "Get out now, or the run ends" if Rules.can_leave(then) else "Win this turn, or the run ends"}
+	if cast.dead or cast.last:
+		var raw := then.duplicate()
+		raw.merge({"health": 999, "max": 999}, true)
+		var short: int = Rules.forecast(raw).damage - then.health + 1
+		var way := "Get out, or block %d more" % short if Rules.can_leave(then) else "Block %d more, or stop an attack" % short
+		if cast.last:
+			return {"kind": "last", "title": "You’re about to die", "words": way + ". One last breath left"}
+		return {"kind": "dead", "title": "You die this turn", "words": way}
+	if cast.breaks:
+		if cast.breaks.size() >= Rules.humans(then).size():
+			return {"kind": "dead", "title": "The run ends this turn", "words": "Panic hits %d and nobody is left" % top}
+		var more := 0
+		for t: Dictionary in Rules.living(then):
+			more += 0 if t.stunned else Rules.move(t).panic
+		return {"kind": "break", "title": "The %s is about to break" % " and ".join(cast.breaks), "words": "Panic %d, and +%d is coming. They break at %d" % [then.panic, more, top]}
+	return {}
+
+
+## Why someone broke: what pushed panic over, and why it was them.
+static func strain(who: String, limit: int, cause: String, more: int) -> Array:
+	return ["Panic hit %d. %s added %d." % [limit, cause, more] if cause and more > 0 else "Panic hit %d." % limit,
+		"The %s acted last, so they broke." % who]
+
+
 ## An attack in symbols, for over a threat's head: [[picture, text], ...].
 static func marks(m: Dictionary, times: int) -> Array:
 	var n: int = m.damage * (times if m.fear else 1)
@@ -241,7 +277,7 @@ static func gone(s: Dictionary) -> String:
 	var who: String = s.stats.breaks[-1]
 	if s.status == "lost":
 		return "The %s is gone, and so is the run." % who
-	return "Their cards go too. You pick up their %s." % [listed(Data.CREW[who].leaves.map(func(id: String) -> String: return Data.CARDS[id].name))]
+	return "Their cards are gone. You pick up their %s." % [listed(Data.CREW[who].leaves.map(func(id: String) -> String: return Data.CARDS[id].name))]
 
 
 ## What a card does, away from a fight: the main thing in big and small, and the rest in notes.

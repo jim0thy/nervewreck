@@ -35,6 +35,7 @@ var _aim_marks := preload("res://fight/aim.gd").new()
 var tally := preload("res://fight/tally.gd").new() ## the damage done this turn
 var tips: Array = [] ## the hints given so far, in any run
 var spent := false # nothing left to play this turn
+var _danger := preload("res://fight/danger.gd").new()
 var _coach := preload("res://fight/coach.gd").new()
 var _sure := false # End turn has been tapped once, and it would cost someone
 
@@ -99,6 +100,10 @@ func _ready() -> void:
 	add_child(tally)
 	move_child(tally, effects.get_index())
 	hand.landed.connect(func(at: Vector2, who: String) -> void: effects.ring(at, Look.CREW[who][0]))
+	_danger.fight = self
+	_danger.set_anchors_preset(PRESET_FULL_RECT)
+	add_child(_danger)
+	move_child(_danger, effects.get_index())
 	_coach.fight = self
 	add_child(_coach)
 	move_child(_coach, effects.get_index())
@@ -418,7 +423,7 @@ func view(warning := "") -> void:
 	var then := Rules.after(state, hand.pick) if picked else state # the run once the picked card is played
 	var looking: bool = state.status == "play" and not busy
 	var cast := Rules.forecast(then) if looking and then.status == "play" else {}
-	gauge.show_state(state, then, then.stats.breaks.size() > state.stats.breaks.size())
+	gauge.show_state(state, then, then.stats.breaks.size() > state.stats.breaks.size(), cast)
 	vitals.show_state(state, then, looking, cast)
 	air.show_state(state, then, busy)
 	var times := Rules.mult(then)
@@ -434,7 +439,17 @@ func view(warning := "") -> void:
 		_standing = standing
 		_layout()
 	var actor: String = Data.CARDS[state.hand[hand.pick]].crew if picked else state.edge
-	crew.show_state(state, state.edge if actor == "" or Data.CREW[actor].immune else actor)
+	var peril := Words.peril(state, then, cast) if looking else {}
+	crew.show_state(state, state.edge if actor == "" or Data.CREW[actor].immune else actor, then.stats.breaks.slice(state.stats.breaks.size()) + cast.get("breaks", []))
+	if picked and looking:
+		var does := "%s: %s" % [Data.CARDS[state.hand[hand.pick]].name, Words.effect(state, hand.pick).long]
+		var before := Words.peril(state, state, Rules.forecast(state))
+		if peril and before: # it is known by now, so say what the card does
+			peril.words = does
+		elif before and then.status == "play":
+			peril = {"kind": "saved", "title": "That saves the " + state.edge if before.kind == "break" else "That keeps you alive", "words": does}
+	_danger.warn(peril)
+	var alarmed: bool = peril.get("kind", "saved") != "saved"
 	_pile.show_state(state)
 	var theirs: bool = busy and playback.card == "" # the threats are moving
 	_pile.modulate.a = 0.45 if theirs else 1.0
@@ -442,7 +457,7 @@ func view(warning := "") -> void:
 	_aim_marks.show_targets(range(threats.size()).filter(func(i: int) -> bool:
 		return state.threats[i].hp > 0 and (then.threats[i].id != state.threats[i].id or ["hp", "shell", "charge"].any(func(key: String) -> bool: return then.threats[i][key] < state.threats[i][key]))) if picked and looking else [])
 	end.text = "Sure?" if _sure else "End turn"
-	end.modulate = Color(1.0, 0.35, 0.3) if state.last or _sure else Color.WHITE # the last breath
+	end.modulate = Color(1.0, 0.35, 0.3) if state.last or _sure or (alarmed and not picked) else Color.WHITE # the last breath
 	end.modulate.a = 0.45 if theirs or Rules.lesson_card(state) else 1.0
 	if busy:
 		_say(playback.said)

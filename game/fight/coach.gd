@@ -19,7 +19,7 @@ func _init() -> void:
 
 func _process(delta: float) -> void:
 	var state: Dictionary = fight.state
-	var free: bool = not state.is_empty() and not fight.playback.busy and not fight.locked and fight.is_visible_in_tree() and state.status == "play"
+	var free: bool = not state.is_empty() and not fight.playback.busy and not fight.locked and fight.is_visible_in_tree() and state.status == "play" and not fight._danger.on
 	_card = Rules.lesson_card(state) if free else ""
 	if _card or not free or state.lesson:
 		_end()
@@ -33,7 +33,7 @@ func _process(delta: float) -> void:
 		_ring = _about(state)
 	visible = _card != "" or _hint != ""
 	for part: Control in [fight.info, fight._pile]: # this takes their place
-		part.modulate.a = 0.0 if visible else 1.0
+		part.modulate.a = 0.0 if visible or (fight._danger.on and fight.info.size.x >= 300) else 1.0
 	if not visible:
 		return
 	_tip = fight.hand.spot(_card) - global_position if _card else Vector2.ZERO

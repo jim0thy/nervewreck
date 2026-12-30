@@ -11,6 +11,7 @@ var busy := false
 var hurry := false ## the player has tapped to move things along
 var said := "" ## what the current step says
 var card := "" ## the card these steps came from, if it was one
+var _attack := [] # the last threat to act this turn, and its move
 var landing := {} ## the true state while a hit is still counting up on screen
 
 var gone: Control ## the black screen for a break
@@ -22,6 +23,7 @@ func run(steps: Array, played := "") -> void:
 	busy = true
 	card = played
 	hurry = false
+	_attack = []
 	if not played:
 		fight.tally.clear()
 	for step: Dictionary in steps:
@@ -32,9 +34,11 @@ func run(steps: Array, played := "") -> void:
 		var mood := Rules.curve(fight.state.panic)
 		fight.state = step.state
 		if step.kind == "break":
-			await _break(step.state)
+			await _break(step, before)
 			continue
 		fight.render(_thrown(step, before) if step.kind in ["hit", "card"] else Vector2.INF)
+		if step.by >= 0:
+			_attack = [step.state.threats[step.by].id, step.move]
 		_show(step, before)
 		_surge(mood)
 		fight.moved.emit()
@@ -68,7 +72,31 @@ func _hold(seconds: float) -> void:
 
 
 ## Dead air: no picture, no sound, no heartbeat. Then a whole page of that person snapping.
-func _break(s: Dictionary) -> void:
+func _break(step: Dictionary, before: Dictionary) -> void:
+	var s: Dictionary = step.state
+	var who: String = s.stats.breaks[-1]
+	var top := Rules.limit(before)
+	# First the meter goes over the top, with a word on what did it. Panic falls as they break, so
+	# without this nobody would see it get there.
+	var cause := _culprit(s, before)
+	landing = s
+	fight.state = before.duplicate()
+	fight.state.panic = top
+	fight.render()
+	fight.crew.show_state(fight.state, who, [who])
+	fight.gauge.burst()
+	if cause:
+		fight.effects.pop(cause[2], "+%d panic" % cause[1], 40, Look.WARN, 0.4)
+	fight.effects.banner(_in_scene(0, 0.62).y, "Panic hits %d" % top, "The %s can’t take any more" % who, Look.RED)
+	fight.effects.flash(_scene_box(), Look.RED, 0.8)
+	fight.shake(1)
+	Sounds.play("fear")
+	Sounds.play("surge5")
+	Sounds.feel("warn")
+	hurry = false
+	await _hold(1.25)
+	landing = {}
+	fight.state = s
 	fight.gauge.flat = true
 	Sounds.dead_air(1.0)
 	Sounds.feel("crush")
@@ -76,8 +104,25 @@ func _break(s: Dictionary) -> void:
 	fight.moved.emit()
 	fight.render()
 	await get_tree().create_timer(1.1).timeout
-	await gone.page(s.stats.breaks[-1], Words.gone(s))
+	await gone.page(who, Words.strain(who, top, cause[0] if cause else "", cause[1] if cause else 0) + [Words.gone(s)])
 	fight.gauge.flat = false
+	if s.status == "play":
+		fight.effects.pop(fight.gauge.middle() + Vector2(130, -70), "Panic falls to %d" % s.panic, 30, Look.CREAM, 0.8)
+
+
+## What pushed panic over: [its name, how much it added, where it is], or nothing.
+func _culprit(now: Dictionary, before: Dictionary) -> Array:
+	if card:
+		var c: Dictionary = Data.CARDS[card]
+		return [c.name, maxi(c.panic, c.setPanic - before.panic), fight.gauge.middle() + Vector2(110, 0)]
+	for i: int in before.threats.size(): # its attack is only on record once it is over
+		var t: Dictionary = before.threats[i]
+		if t.hp > 0 and now.threats[i].id == t.id and now.threats[i].step != t.step and Rules.move(t).panic:
+			return ["The " + Data.THREATS[t.id].name, Rules.move(t).panic, fight.threats[i].heart()]
+	if _attack and _attack[1].get("panic", 0):
+		var at: int = before.threats.find_custom(func(t: Dictionary) -> bool: return t.id == _attack[0])
+		return ["The " + Data.THREATS[_attack[0]].name, _attack[1].panic, fight.threats[maxi(0, at)].heart()]
+	return []
 
 
 ## A hit before it lands: panic moves, the base number appears, the multiplier slams into it, and it counts up.

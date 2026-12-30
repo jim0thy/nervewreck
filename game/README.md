@@ -45,6 +45,8 @@ Movement is in one place, `screens/motion.gd`: rise, slam, pop, bump, press and 
 
 Players learn by playing, so keep words short. The first fight goes straight into a first run. After that `fight/coach.gd` gives each hint in `Words.TIPS` once ever, when it first matters, and never blocks anything. A card or relic says everything it does on its face: `Words.gist()` writes a card's lines, and a relic's text in `data.gd` has to stay under about ten words to fit.
 
+`fight/danger.gd` is the alarm: a band across the screen whenever ending the turn, or the card you hold, would end the run or break someone. `Words.peril()` decides what it says. A break is shown in three parts, because panic falls to 50 as it happens: the meter hits 100, the page says what pushed it and who acted last, and then panic falls.
+
 A piece of the screen that extends `Part` draws itself again only when something it shows has changed. That is most of what keeps the game light on a phone.
 
 To change a number, change it in `rules/data.gd`. A new card, relic, upgrade or rest also needs a picture, `art/card-<id>.png`. A new threat needs `art/<id>.png` and `sounds/<id>.wav`, and a boss also needs `art/<id>2.png` for its second form. The ordinary threats also have `art/<id>-hit.png` and `art/<id>-hurt.png`, shown for a moment as they strike and are struck; list them in `POSED` in `fight/threat.gd`.
