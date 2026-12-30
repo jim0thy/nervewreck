@@ -17,6 +17,7 @@ const LIFT := {"crawler": 34.0} ## faces that sit low in the drawing
 
 var id := ""
 var body := Control.new()
+var _tag := PackedVector2Array() # the outline of its next attack
 var tag := Control.new() ## its labels, kept apart so that no other creature covers them
 var brood := false ## one of the eggs in a nest: smaller, with fewer labels
 var floor_ := 0.0 ## how far the room goes on below this control
@@ -120,10 +121,9 @@ func freeze() -> void:
 	_skin.set_shader_parameter("struck", true)
 
 
-## Where the tag with its next attack is, on the screen.
-func tag_box() -> Rect2:
-	var wide := minf(size.x, 110)
-	return Rect2(tag.global_position + Vector2((size.x - wide) / 2, -16), Vector2(wide, 48))
+## The outline of the tag with its next attack, on the screen.
+func tag_shape() -> PackedVector2Array:
+	return tag.get_global_transform() * _tag
 
 
 ## The middle of the creature on the screen.
@@ -292,8 +292,10 @@ func _draw_attack() -> void:
 		wide += 21 + (2 + Look.measure(m[1], 25) if m[1] else 0.0) + 7
 	var full := maxf(wide, Look.measure("No attack" if _t.stunned else title, 15 if _marks else 20)) + 20
 	var k := minf(1, (size.x + 8) / full)
+	var plate := Look.cut(Rect2(-full / 2, -21, full, 43), 5)
+	_tag = Transform2D(-0.035, Vector2(k, k), 0, Vector2(size.x / 2, 8)) * plate
 	tag.draw_set_transform(Vector2(size.x / 2, 8), -0.035, Vector2(k, k))
-	Look.draw_shape(tag, Look.cut(Rect2(-full / 2, -21, full, 43), 5), Look.GOLD if _t.stunned or _t.charge > 0 or id == "runner" else Look.TEXT, Look.INK, 3.2, 2)
+	Look.draw_shape(tag, plate, Look.GOLD if _t.stunned or _t.charge > 0 or id == "runner" else Look.TEXT, Look.INK, 3.2, 2)
 	Look.text(tag, Vector2(0, -11 if _marks or _t.stunned else 1), title, 15 if _marks or _t.stunned else 20, Look.INK)
 	if _t.stunned:
 		Look.text(tag, Vector2(0, 8), "No attack", 20, Look.INK)
@@ -311,8 +313,10 @@ func _draw_marks() -> void:
 	var wide := -5.0
 	for m: Array in _marks:
 		wide += 19 + (2 + Look.measure(m[1], 21) if m[1] else 0.0) + 5
+	var plate := Look.cut(Rect2(-wide / 2 - 8, -13, wide + 16, 26), 4)
+	_tag = Transform2D(-0.035, Vector2(size.x / 2, minf(22, size.y * 0.17))) * plate
 	tag.draw_set_transform(Vector2(size.x / 2, minf(22, size.y * 0.17)), -0.035)
-	Look.draw_shape(tag, Look.cut(Rect2(-wide / 2 - 8, -13, wide + 16, 26), 4), Look.TEXT, Look.INK, 2.8, 2)
+	Look.draw_shape(tag, plate, Look.TEXT, Look.INK, 2.8, 2)
 	var x := -wide / 2
 	for m: Array in _marks:
 		tag.draw_texture_rect(Look.picture("mark-" + m[0]), Rect2(x, -9, 19, 19), false)

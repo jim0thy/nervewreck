@@ -14,6 +14,7 @@ var flip := 1.0 ## 0 is face down, 1 is face up
 var armed := false ## held high enough to be played when it is let go
 var burn := 0 ## 1 if it would kill something, 2 if it would clear the room
 var heat := 0.0 ## how high its flames are
+var ring := 0.0 ## how far out a hint's highlight is, or 0 for none
 var bump := 1.0 ## how big the number is, for when the multiplier steps up
 var _picture: Texture2D
 var _front := layer(_draw_front) # Godot redraws whatever turns, so the picture is on a sheet of its own
@@ -41,7 +42,7 @@ func _process(delta: float) -> void:
 	flip = move_toward(flip, 1.0, delta / 0.2)
 	_front.scale.x = 1.0 if Look.still else maxf(0.02, absf(cos(flip * PI)))
 	heat = lerpf(heat, [0.0, 0.8, 1.2][burn], 1 - exp(-delta * 9))
-	refresh([face, picked, bump, armed, flip < 0.5, Look.shine() if Data.CARDS[id].rare else 0.0], _front)
+	refresh([face, picked, bump, armed, ring, flip < 0.5, Look.shine() if Data.CARDS[id].rare else 0.0], _front)
 
 
 ## On a spring, so it swings into place and leans the way it is going.
@@ -80,6 +81,9 @@ func _draw_front() -> void:
 		return
 	if armed: # let go and it plays
 		Look.rounded(_front, Rect2(Vector2.ZERO, size).grow(9), Look.GOLD, Look.INK, 3, 13)
+	elif ring: # drawn here so that it turns with the card and stays under the cost
+		Look.rounded(_front, Rect2(Vector2.ZERO, size).grow(ring + 2), Look.INK, Look.NONE, 0, 11)
+		Look.rounded(_front, Rect2(Vector2.ZERO, size).grow(ring), Look.GOLD, Look.NONE, 0, 10)
 	Look.card(_front, Rect2(Vector2.ZERO, size), c.crew, split, Look.GOLD if picked or c.rare else Look.HOT if face.fatal else Look.TEXT, 3.0 if picked else 0.0, c.rare)
 	var k := minf(1, (size.x - 10) / 66)
 	_front.draw_texture_rect(_picture, Rect2(middle - 40 * k, 37 - 32 * k, 80 * k, 64 * k), false)

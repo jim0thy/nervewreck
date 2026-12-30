@@ -14,6 +14,11 @@ func show_state(s: Dictionary, view: Dictionary, busy: bool) -> void:
 	queue_redraw()
 
 
+## The outline of the three crew marks on the screen.
+func team_shape() -> PackedVector2Array:
+	return get_global_transform() * Look.cut(Rect2(size.x - 48, size.y / 2 - 13, 45, 26))
+
+
 func team_spot() -> Vector2:
 	return global_position + Vector2(size.x - 24, size.y / 2)
 

@@ -8,7 +8,7 @@ var _card := ""
 var _tip := Vector2.ZERO
 var _hint := ""
 var _words := ""
-var _ring := Rect2()
+var _ring := PackedVector2Array() # the outline of what the hint is about, on the screen
 var _turn := [] # the turn that had a hint; one is enough
 var _since := 0.0
 
@@ -31,13 +31,14 @@ func _process(delta: float) -> void:
 		_look(state)
 	if _hint:
 		_ring = _about(state)
+	var hop := 0.0 if Look.still else absf(sin(Time.get_ticks_msec() / 260.0)) * 12
+	fight.hand.ring(5 + hop * 0.2 if _hint == "hold" else 0.0)
 	visible = _card != "" or _hint != ""
 	for part: Control in [fight.info, fight._pile]: # this takes their place
 		part.modulate.a = 0.0 if visible or (fight._danger.on and fight.info.size.x >= 300) else 1.0
 	if not visible:
 		return
 	_tip = fight.hand.spot(_card) - global_position if _card else Vector2.ZERO
-	var hop := 0.0 if Look.still else absf(sin(Time.get_ticks_msec() / 260.0)) * 12
 	refresh([_card, _hint, _tip.round(), _ring, snappedf(hop, 0.5), minf(_since, 0.2), fight.size])
 
 
@@ -83,16 +84,14 @@ func _fits(id: String, state: Dictionary) -> bool:
 
 
 ## What the hint is about, on the screen.
-func _about(state: Dictionary) -> Rect2:
+func _about(state: Dictionary) -> PackedVector2Array:
 	match _hint:
-		"attack": return fight.threats[state.target].tag_box()
-		"charge": return fight.threats[maxi(0, _charging(state))].tag_box()
-		"runner": return fight.threats[maxi(0, _runner(state))].tag_box()
-		"end", "close": return fight.end.get_global_rect()
-		"limit": return fight.gauge.get_global_rect()
-		"team": return Rect2(fight.air.team_spot() - Vector2(27, 19), Vector2(54, 38))
-		"hold": return Rect2(fight.hand.spot(state.hand[0]) - Vector2(38, 0) * fight.hand.scale, Vector2(76, 130) * fight.hand.scale) if state.hand else Rect2()
-	return Rect2()
+		"attack": return fight.threats[state.target].tag_shape()
+		"charge": return fight.threats[maxi(0, _charging(state))].tag_shape()
+		"runner": return fight.threats[maxi(0, _runner(state))].tag_shape()
+		"end", "close": return fight.end.get_global_transform() * Look.cut(Rect2(Vector2.ZERO, fight.end.size - Vector2(0, 6)), 6)
+		"team": return fight.air.team_shape()
+	return PackedVector2Array() # a card draws its own, and there is no room around the panic bar
 
 
 func _charging(state: Dictionary) -> int:
@@ -106,10 +105,10 @@ func _runner(state: Dictionary) -> int:
 func _draw() -> void:
 	var hop := 0.0 if Look.still else absf(sin(Time.get_ticks_msec() / 260.0)) * 12
 	if _hint:
-		if _ring.size.x > 0:
-			var box := Rect2(_ring.position - global_position, _ring.size).grow(3 + hop * 0.5)
-			Look.draw_shape(self, Look.cut(box, 5), Look.NONE, Look.INK, 9)
-			Look.draw_shape(self, Look.cut(box, 5), Look.NONE, Look.GOLD, 5)
+		if _ring:
+			var line: PackedVector2Array = Geometry2D.offset_polygon(get_global_transform().affine_inverse() * _ring, 6 + hop * 0.25, Geometry2D.JOIN_MITER)[0]
+			Look.draw_shape(self, line, Look.NONE, Look.INK, 8)
+			Look.draw_shape(self, line, Look.NONE, Look.GOLD, 4)
 		_say(_words, 1.0 if Look.still else ease(minf(1, _since / 0.14), 0.4))
 		return
 	if not _card or _tip == Vector2.INF:

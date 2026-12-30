@@ -218,16 +218,17 @@ static func peril(s: Dictionary, then: Dictionary, cast: Dictionary) -> Dictiona
 		return {"kind": "break", "title": "This breaks the " + then.stats.breaks[-1], "words": "Panic hits %d. You lose their cards" % top}
 	if cast.is_empty() or cast.clears:
 		return {}
+	var stuck := Rules.stuck(then) # then there is no use in saying what would help
 	if s.last:
-		return {"kind": "last", "title": "Last breath", "words": "Get out now, or the run ends" if Rules.can_leave(then) else "Win this turn, or the run ends"}
+		return {"kind": "last", "title": "Last breath", "words": "Nothing left to play" if stuck else "Get out now, or the run ends" if Rules.can_leave(then) else "Win this turn, or the run ends"}
 	if cast.dead or cast.last:
 		var raw := then.duplicate()
 		raw.merge({"health": 999, "max": 999}, true)
 		var short: int = Rules.forecast(raw).damage - then.health + 1
 		var way := "Get out, or block %d more" % short if Rules.can_leave(then) else "Block %d more, or stop an attack" % short
 		if cast.last:
-			return {"kind": "last", "title": "You’re about to die", "words": way + ". One last breath left"}
-		return {"kind": "dead", "title": "You die this turn", "words": way}
+			return {"kind": "last", "title": "You’re about to die", "words": "But you get one last turn to win" if stuck else way + ". One last breath left"}
+		return {"kind": "dead", "title": "You die this turn", "words": "Nothing left to play" if stuck else way}
 	if cast.breaks:
 		if cast.breaks.size() >= Rules.humans(then).size():
 			return {"kind": "dead", "title": "The run ends this turn", "words": "Panic hits %d and nobody is left" % top}

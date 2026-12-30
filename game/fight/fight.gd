@@ -289,12 +289,12 @@ func _let_go() -> void:
 
 
 ## One tap ends the turn, unless that would kill you, use up the last breath or break someone.
-## Then it takes two.
+## Then it takes two, but only while there is still something else you could do.
 func _end_turn() -> void:
 	if not can_act() or Rules.lesson_card(state):
 		return
 	var cast := Rules.forecast(state)
-	if (cast.dead or cast.last or cast.breaks) and not _sure:
+	if (cast.dead or cast.last or cast.breaks) and not _sure and not Rules.stuck(state):
 		_let_go()
 		hand.settle()
 		_sure = true
@@ -456,7 +456,7 @@ func view(warning := "") -> void:
 	_aim_marks.show_targets(range(threats.size()).filter(func(i: int) -> bool:
 		return state.threats[i].hp > 0 and (then.threats[i].id != state.threats[i].id or ["hp", "shell", "charge"].any(func(key: String) -> bool: return then.threats[i][key] < state.threats[i][key]))) if picked and looking else [])
 	end.text = "Sure?" if _sure else "End turn"
-	end.modulate = Color(1.0, 0.35, 0.3) if state.last or _sure or (alarmed and not picked) else Color.WHITE # the last breath
+	end.modulate = Color(1.0, 0.35, 0.3) if _sure or ((state.last or alarmed) and not picked and not Rules.stuck(state)) else Color.WHITE # the last breath
 	end.modulate.a = 0.45 if theirs or Rules.lesson_card(state) else 1.0
 	if busy:
 		_say(playback.said)
