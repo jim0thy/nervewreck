@@ -83,7 +83,7 @@ func _break(step: Dictionary, before: Dictionary) -> void:
 	fight.state = before.duplicate()
 	fight.state.panic = top
 	fight.render()
-	fight.crew.show_state(fight.state, who, [who])
+	fight.crew.show_state(fight.state, [who])
 	fight.gauge.burst()
 	if cause:
 		fight.effects.pop(cause[2], "+%d panic" % cause[1], 40, Look.WARN, 0.4)
@@ -104,7 +104,7 @@ func _break(step: Dictionary, before: Dictionary) -> void:
 	fight.moved.emit()
 	fight.render()
 	await get_tree().create_timer(1.1).timeout
-	await gone.page(who, Words.strain(who, top, cause[0] if cause else "", cause[1] if cause else 0) + [Words.gone(s)])
+	await gone.page(who, Words.strain(who, top, cause[0] if cause else "", cause[1] if cause else 0, card != "") + [Words.gone(s)])
 	fight.gauge.flat = false
 	if s.status == "play":
 		fight.effects.pop(fight.gauge.middle() + Vector2(130, -70), "Panic falls to %d" % s.panic, 30, Look.CREAM, 0.8)

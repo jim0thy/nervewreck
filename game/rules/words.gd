@@ -3,7 +3,7 @@ class_name Words
 
 ## The rules, for anyone who looks them up. Everyone else meets them one at a time, in TIPS.
 const ABOUT := """**Panic is damage.** Up to ×5 at 90.
-**At {limit} someone breaks.** Their cards go with them.
+**At {limit} someone breaks,** and their cards go too. It is whoever played the card that did it, or whoever acted last if a threat did.
 **Close call.** End a turn at 90 or more, unbroken: +1 oxygen.
 **All together.** All three crew in one turn: a bonus hit on every threat.
 **Kills** give back 1 oxygen.
@@ -17,7 +17,7 @@ const ABOUT := """**Panic is damage.** Up to ×5 at 90.
 const TIPS := {
 	"attack": "This is what it does next",
 	"end": "Nothing left to play. End your turn",
-	"limit": "At {limit}, whoever acted last breaks",
+	"limit": "Panic at {limit} costs you a crew member",
 	"charge": "Hit it for {n} to stop this attack",
 	"runner": "It has rare prizes. Don’t let it go",
 	"egg": "Break an egg to take what’s inside",
@@ -134,7 +134,7 @@ static func effect(s: Dictionary, i: int) -> Dictionary:
 		return face # the room is over
 	var w := Rules.worth(s, id)
 	if w.breaks:
-		face.merge({"big": "Breaks", "small": "the " + c.crew, "long": "breaks the %s, no effect" % c.crew, "fatal": true}, true)
+		face.merge({"big": "Breaks", "small": signed(w.panic - s.panic) + " panic", "long": "%s panic makes %d. Whoever plays it breaks" % [signed(w.panic - s.panic), w.panic], "fatal": true}, true)
 		return face
 	var bits := [] # [on the card, in the sentence]
 	if c.device:
@@ -234,14 +234,15 @@ static func peril(s: Dictionary, then: Dictionary, cast: Dictionary) -> Dictiona
 		var more := 0
 		for t: Dictionary in Rules.living(then):
 			more += 0 if t.stunned else Rules.move(t).panic
-		return {"kind": "break", "title": "The %s is about to break" % " and ".join(cast.breaks), "words": "Panic %d, and +%d is coming. They break at %d" % [then.panic, more, top]}
+		return {"kind": "break", "title": "The %s is about to break" % " and ".join(cast.breaks), "words": "Panic %d, and +%d is coming. They acted last" % [then.panic, more]}
 	return {}
 
 
-## Why someone broke: what pushed panic over, and why it was them.
-static func strain(who: String, limit: int, cause: String, more: int) -> Array:
+## Why someone broke: what pushed panic over, and why it was them. own is whether it was a card
+## of theirs.
+static func strain(who: String, limit: int, cause: String, more: int, own: bool) -> Array:
 	return ["Panic hit %d. %s added %d." % [limit, cause, more] if cause and more > 0 else "Panic hit %d." % limit,
-		"The %s acted last, so they broke." % who]
+		("The %s played it, so they broke." if own else "The %s acted last, so they broke.") % who]
 
 
 ## An attack in symbols, for over a threat's head: [[picture, text], ...].

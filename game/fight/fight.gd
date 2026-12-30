@@ -438,13 +438,12 @@ func view(warning := "") -> void:
 	if standing != _standing:
 		_standing = standing
 		_layout()
-	var actor: String = Data.CARDS[state.hand[hand.pick]].crew if picked else state.edge
 	var peril := Words.peril(state, then, cast) if looking else {}
-	crew.show_state(state, state.edge if actor == "" or Data.CREW[actor].immune else actor, then.stats.breaks.slice(state.stats.breaks.size()) + cast.get("breaks", []))
+	crew.show_state(state, then.stats.breaks.slice(state.stats.breaks.size()) + cast.get("breaks", []))
 	if picked and looking:
 		var does := "%s: %s" % [Data.CARDS[state.hand[hand.pick]].name, Words.effect(state, hand.pick).long]
 		var before := Words.peril(state, state, Rules.forecast(state))
-		if peril and before: # it is known by now, so say what the card does
+		if peril and (before or then.stats.breaks.size() > state.stats.breaks.size()): # the danger is known, so say what the card does
 			peril.words = does
 		elif before and then.status == "play":
 			peril = {"kind": "saved", "title": "That saves the " + state.edge if before.kind == "break" else "That keeps you alive", "words": does}
@@ -468,7 +467,7 @@ func view(warning := "") -> void:
 	else:
 		var tip := ""
 		if cast and not ahead.bad:
-			tip = "Close call: end here for +1 oxygen." if cast.close else "At %d, the %s breaks." % [Rules.limit(state), state.edge] if state.panic >= 65 else ""
+			tip = "Close call: end here for +1 oxygen." if cast.close else "At %d, you lose someone." % Rules.limit(state) if state.panic >= 65 else ""
 		if _sure:
 			tip = "Tap again to do it anyway."
 		_say(warning if warning else ahead.words, tip, ahead.bad)

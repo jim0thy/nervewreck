@@ -83,6 +83,10 @@ func _draw_front() -> void:
 	Look.card(_front, Rect2(Vector2.ZERO, size), c.crew, split, Look.GOLD if picked or c.rare else Look.HOT if face.fatal else Look.TEXT, 3.0 if picked else 0.0, c.rare)
 	var k := minf(1, (size.x - 10) / 66)
 	_front.draw_texture_rect(_picture, Rect2(middle - 40 * k, 37 - 32 * k, 80 * k, 64 * k), false)
+	if face.fatal: # who it would cost you
+		var spot := Rect2(size.x - 41, 30, 40, 38)
+		Look.draw_shape(_front, Look.cut(spot, 3), Look.RED, Look.INK, 3)
+		_front.draw_texture_rect_region(Look.face(c.crew, 0, true), spot.grow(-2), Rect2(72, 20, 304, 286))
 	var lines := Look.wrap(c.name, 16, size.x - 6)
 	for i in lines.size():
 		Look.text(_front, Vector2(middle, 82 + (i - (lines.size() - 1) / 2.0) * 13.5), lines[i], 16, Look.INK)
