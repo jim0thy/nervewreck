@@ -74,9 +74,13 @@ All sound is made in code too, with no recordings, samples or bought music, so t
     godot --headless --path game -s tests/rules.gd
     godot --headless --path game -s tests/saves.gd
 
-The second one opens the real game to check the menu, saving, and two devices sharing iCloud. It prints an error about a failed decompression, which is it trying a damaged save.
+`saves.gd` opens the real game to check the menu, saving, and two devices sharing iCloud. It prints an error about a failed decompression, which is it trying a damaged save.
 
-The first includes 400 whole recorded runs (`tests/runs.txt`), which have to go exactly the same way. A deliberate change to the rules or numbers will fail them. Add `-- record` to write new checksums, and say so in the commit. The rules no longer match the first web version (`prototypes/ship-deck`), which stays as it was.
+    godot --headless --fixed-fps 60 --path game -s tests/sounds.gd -- 20
+
+That one checks the music's layers, then plays music and sounds much harder than a fight does, for that many seconds. **Never change the volume of an `AudioStreamPlayer` while it plays.** In Godot 4.8 that can close the whole game, because the old volume may be freed while the audio thread is reading it. Fade a bus instead: each piece of music, `breath` and `ring` have their own in `default_bus_layout.tres`, named after the file. A new piece of music needs one too. `Sounds.play()` always sets up a player that isn't playing.
+
+`rules.gd` includes 400 whole recorded runs (`tests/runs.txt`), which have to go exactly the same way. A deliberate change to the rules or numbers will fail them. Add `-- record` to write new checksums, and say so in the commit. The rules no longer match the first web version (`prototypes/ship-deck`), which stays as it was.
 
 After changing numbers, see how whole runs go: threat level, hot or cold style, first run, how many.
 

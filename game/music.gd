@@ -2,6 +2,10 @@ extends Node
 ## The music: a bed for the place you are in, and layers over it that follow panic. Every
 ## piece has the same key and speed and is 16 or 32 seconds long, so any of them fit together.
 ## sound-source/music.py makes them.
+##
+## Each piece has a bus of its own, named after its file, and fades by the bus. Never change the
+## volume of a player while it plays: Godot 4.8 can free the old volume while the audio thread is
+## still reading it, and then the whole game closes. A bus's volume is safe to change.
 
 const GRID := 0.125 ## seconds: every note, and every heartbeat, falls on this
 const LOUDNESS := 0.55
@@ -21,6 +25,7 @@ var muted := false:
 
 var _bus := AudioServer.get_bus_index("Music")
 var _players := {}
+var _level := {} # how loud each piece is now
 var _want := {} # how loud each piece should be; the rest fade out
 var _bed := ""
 var _web := OS.has_feature("web")
@@ -39,10 +44,10 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		p.stream = load("res://music/" + file)
 		p.stream.loop = true
-		p.bus = "Music"
-		p.volume_linear = 0
+		p.bus = file.get_basename()
 		add_child(p)
-		_players[file.get_basename()] = p
+		_players[p.bus] = p
+		_set_level(p.bus, 0)
 
 
 ## Says what should be playing now. Safe to call on every frame.
@@ -122,9 +127,15 @@ func _process(delta: float) -> void:
 		var p: AudioStreamPlayer = _players[id]
 		var want: float = _want.get(id, 0.0)
 		# Tension arrives fast and leaves slowly.
-		p.volume_linear = move_toward(p.volume_linear, want, delta * (1.6 if want > p.volume_linear else 0.35))
-		if p.playing and not id in _want and not p.volume_linear:
+		if _level[id] != want:
+			_set_level(id, move_toward(_level[id], want, delta * (1.6 if want > _level[id] else 0.35)))
+		if p.playing and not id in _want and not _level[id]:
 			p.stop()
+
+
+func _set_level(id: String, level: float) -> void:
+	_level[id] = level
+	AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(id), level)
 
 
 ## Starts every layer of a piece at once, silent ones too, so that they stay in step. They join
@@ -142,6 +153,6 @@ func _start() -> void:
 	_zero = _clock() - at
 	for id: String in _want:
 		var p: AudioStreamPlayer = _players[id]
-		if not p.playing or not p.volume_linear:
+		if not p.playing or not _level[id]:
 			p.play(fmod(at, p.stream.get_length()))
 	AudioServer.unlock()

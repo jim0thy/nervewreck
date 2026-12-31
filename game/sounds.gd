@@ -2,7 +2,8 @@ extends Node
 ## Plays the sounds that sound-source/effects.py made, and the vibration that goes with them.
 
 const SILENT := -80.0
-const LOOPS := ["ship", "breath", "ring"]
+const LOOPS := ["ship", "breath", "ring"] ## each on a bus of its own, except the ship, which never fades
+const VOICES := 4 ## how many of the same sound can overlap
 ## What a card sounds like as it lands. The rest go by what they change.
 const CARDS := {
 	"burst": "rifle", "close": "rifle", "suppress": "rifle", "shotgun": "shotgun", "berserk": "shotgun", "flare": "flare",
@@ -40,7 +41,7 @@ var muted := false:
 		muted = value
 		AudioServer.set_bus_mute(0, muted)
 
-var _players := {}
+var _voices := {} # the players of each sound, the one that started longest ago first
 var _far: Array[String] = [] ## noises from somewhere else on the ship
 var _far_in := 8.0
 
@@ -50,22 +51,39 @@ func _ready() -> void:
 		if not file.ends_with(".wav"):
 			continue
 		var id := file.get_basename()
-		var p := AudioStreamPlayer.new()
-		p.stream = load("res://sounds/" + file)
-		p.max_polyphony = 4
-		add_child(p)
-		_players[id] = p
+		var p := _add_voice(load("res://sounds/" + file))
+		_voices[id] = [p]
 		if id.begins_with("far_"):
 			_far.append(id)
 		if id in LOOPS:
 			p.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			p.stream.loop_end = roundi(p.stream.get_length() * p.stream.mix_rate)
-			p.volume_db = 0.0 if id == "ship" else SILENT
+			if id != "ship":
+				p.bus = id
+				AudioServer.set_bus_volume_db(AudioServer.get_bus_index(id), SILENT)
 			p.play()
 
 
+func _add_voice(sound: AudioStream) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.stream = sound
+	add_child(p)
+	return p
+
+
+## A player for this sound that is safe to set up: one that has finished, a new one, or the one
+## that started longest ago, cut short. music.gd says why a playing one's volume must not change.
+func _voice(id: String) -> AudioStreamPlayer:
+	var all: Array = _voices[id]
+	var at := all.find_custom(func(v: AudioStreamPlayer) -> bool: return not v.playing)
+	var p: AudioStreamPlayer = _add_voice(all[0].stream) if at < 0 and all.size() < VOICES else all.pop_at(maxi(at, 0))
+	p.stop() # lets go of the last play, even one that has only just run out
+	all.append(p)
+	return p
+
+
 func play(id: String, level := 1.0, pitch := 1.0) -> void:
-	var p: AudioStreamPlayer = _players[id]
+	var p := _voice(id)
 	p.volume_db = linear_to_db(level)
 	p.pitch_scale = pitch * (randf_range(0.95, 1.05) if id in VARIED else 1.0)
 	p.play()
@@ -126,9 +144,10 @@ func shot(power: float) -> void:
 
 ## A break: everything stops at once, then the ship comes back.
 func dead_air(seconds: float) -> void:
-	for id: String in _players:
+	for id: String in _voices:
 		if not id in LOOPS:
-			_players[id].stop()
+			for p: AudioStreamPlayer in _voices[id]:
+				p.stop()
 	AudioServer.set_bus_volume_db(0, SILENT)
 	var t := create_tween()
 	t.tween_interval(seconds)
@@ -140,4 +159,5 @@ func _after(seconds: float, what: Callable) -> void:
 
 
 func _fade(id: String, level: float, time: float) -> void:
-	create_tween().tween_property(_players[id], "volume_db", maxf(SILENT, linear_to_db(level)), time)
+	var bus := AudioServer.get_bus_index(id)
+	create_tween().tween_method(func(v: float) -> void: AudioServer.set_bus_volume_db(bus, v), AudioServer.get_bus_volume_db(bus), maxf(SILENT, linear_to_db(level)), time)
