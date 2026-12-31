@@ -394,6 +394,13 @@ def signal():
     return over((static, 0.7), (talk, 0.5, 0.3), (sine(440, n) * swell(n, 0.4, 0.6), 0.05))
 
 
+def comms():
+    """The commander's radio opening: a click, a breath of static and two low notes."""
+    n = int(0.16 * RATE)
+    hiss = band(noise(n), 900, 4200) * swell(n, 0.01, 0.1)
+    return band(over((tick(0.012, 2400), 1.0), (hiss, 0.45, 0.01), (tone(587, 587, 0.09), 0.5, 0.05), (tone(880, 880, 0.12), 0.45, 0.13)), 380, 4500)
+
+
 def weld():
     n = int(0.8 * RATE)
     arc = high(noise(n), 2500) * (low(noise(n), 90) > 0.004) * swell(n, 0.01, 0.2)
@@ -478,7 +485,7 @@ ALL = {
     "air": (air, SOFT, 0.1), "team": (team, LOUD, 0.2), "close": (close, MID, 0.35), "hush": (hush, SOFT, 0.1), "rare": (rare, MID, 0.35),
     "unlock": (unlock, SOFT, 0.25), "last": (last, LOUD, 0.4), "caught": (caught, MID, 0.25), "fled": (fled, SOFT, 0.35), "scrap": (scrap, SOFT, 0.1),
     "tap": (tap, QUIET, 0), "whoosh": (whoosh, QUIET + 2, 0.05), "deal": (deal, QUIET, 0), "stamp": (stamp, SOFT, 0.04),
-    "pick": (pick, QUIET, 0), "panel": (panel, MID, 0.05), "door": (door, MID, 0.35), "signal": (signal, SOFT, 0.15), "weld": (weld, MID, 0.15),
+    "pick": (pick, QUIET, 0), "panel": (panel, MID, 0.05), "door": (door, MID, 0.35), "signal": (signal, SOFT, 0.15), "comms": (comms, SOFT, 0.05), "weld": (weld, MID, 0.15),
     "ship": (ship, -36, 0), "ring": (ringing, -14, 0), "won": (won, MID, 0.4), "lost": (lost, MID, 0.4),
     "far_groan": (far_groan, -33, 2.5), "far_bang": (far_bang, -31, 2.5), "far_vent": (far_vent, -35, 2.0), "far_drip": (far_drip, -34, 2.5), "far_voice": (far_voice, -36, 3.0), "far_radio": (far_radio, -36, 1.5),
 }
