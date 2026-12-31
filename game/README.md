@@ -5,7 +5,8 @@ A whole run: three decks of the ship, each with its own boss, four crew, a Trade
 Open this folder in Godot and press Play. To build:
 
     game/tools/iphone.sh YOUR_APPLE_TEAM_ID     # an Xcode project, on a Mac with Xcode
-    GODOT=path/to/godot game/web/build.sh       # the web page, into game/build/web
+    GODOT=path/to/godot game/web/build.sh       # the web page for claude.ai, into game/build/web
+    GODOT=path/to/godot game/web/build.sh --pages   # the same for GitHub Pages
 
 The game needs iOS 17 or later, because the purchase add-on does.
 
