@@ -62,9 +62,7 @@ func open(line: String, actions: Array) -> void:
 	for i in actions.size():
 		var button := Look.button(actions[i][0], "alt" if i else "go")
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
-		button.pressed.connect(func() -> void:
-			Sounds.play("pick")
-			actions[i][1].call())
+		button.pressed.connect(func() -> void: actions[i][1].call())
 		if i == 0:
 			_list.add_child(button)
 			continue
@@ -75,6 +73,7 @@ func open(line: String, actions: Array) -> void:
 		button.custom_minimum_size.y = 46
 		button.add_theme_font_size_override("font_size", 20)
 		row.add_child(button)
+	_list.hide() # so that they come up again
 	if not visible:
 		show()
 		_enter("")
@@ -131,19 +130,17 @@ func _process(delta: float) -> void:
 func _animate() -> void:
 	var up := not _shot and not covered
 	_logo.visible = not _shot
+	if up and not _list.visible: # one after another, under the thumb
+		for i in _list.get_child_count():
+			Motion.rise(_list.get_child(i), (0.3 if _t < 0.3 else 0.0) + i * 0.05, 46)
 	_list.visible = up
 	# The lettering lands hard, then the buttons come up under the thumb.
 	var land := 1.0 if Look.still else clampf(_t / 0.22, 0, 1)
 	var thump := 0.0 if Look.still else 0.025 * exp(-_beat * 7)
 	_logo.scale = Vector2.ONE * (lerpf(1.9, 1, land * land) + thump)
 	_logo.modulate.a = land
-	_list.modulate.a = _risen()
-	_list.position = _menu_box().position + Vector2(0, (1 - _risen()) * 60)
+	_list.position = _menu_box().position
 	queue_redraw()
-
-
-func _risen() -> float:
-	return 1.0 if Look.still else ease(clampf((_t - 0.25) / 0.35, 0, 1), 0.4)
 
 
 # Where things go

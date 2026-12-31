@@ -11,4 +11,5 @@ void fragment() {
 	float wave = sin(a * 14.0) + 0.55 * sin(a * 9.0 + 1.3);
 	float edge = max(fwidth(wave), 0.001);
 	COLOR = mix(dark, light, smoothstep(-edge, edge, wave - 0.35));
+	COLOR.rgb *= 1.12 - 0.5 * smoothstep(0.15, 0.75, length((UV - vec2(0.5, 0.8)) * vec2(1.0, 1.6)));
 }

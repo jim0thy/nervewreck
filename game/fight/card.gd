@@ -7,28 +7,58 @@ var face := {}
 var picked := false
 var dragged := false
 var tilt := 0.0
-var glide: Tween ## moving to its place in the hand
+var home := Vector2.ZERO ## where the hand wants it
+var big := 1.0 ## and how large
+var wait := 0.0 ## until it is dealt, in seconds
+var flip := 1.0 ## 0 is face down, 1 is face up
+var armed := false ## held high enough to be played when it is let go
 var burn := 0 ## 1 if it would kill something, 2 if it would clear the room
 var heat := 0.0 ## how high its flames are
+var ring := 0.0 ## how far out a hint's highlight is, or 0 for none
 var bump := 1.0 ## how big the number is, for when the multiplier steps up
 var _picture: Texture2D
 var _front := layer(_draw_front) # Godot redraws whatever turns, so the picture is on a sheet of its own
 var _seed := randf() * TAU
+var _speed := Vector2.ZERO
 
 
 func _init(card_id: String) -> void:
 	id = card_id
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_picture = Look.card_picture(id)
+	_front.pivot_offset_ratio = Vector2(0.5, 0.5)
 	resized.connect(func() -> void: pivot_offset = size / 2)
 
 
-func _process(_delta: float) -> void:
-	if not dragged:
-		var sway := 0.0 if picked or Look.still else sin(Time.get_ticks_msec() / 1080.0 + _seed) * 0.8
-		rotation_degrees = lerpf(rotation_degrees, 0.0 if picked else tilt + sway, 0.3)
-	heat = lerpf(heat, [0.0, 0.8, 1.2][burn], 1 - exp(-_delta * 9))
-	refresh([face, picked, bump, Look.shine() if Data.CARDS[id].rare else 0.0], _front)
+func _process(delta: float) -> void:
+	delta = minf(delta, 0.033)
+	if wait > 0:
+		wait -= delta
+		if wait > 0:
+			return
+		Sounds.play("deal")
+	visible = true
+	_follow(delta)
+	flip = move_toward(flip, 1.0, delta / 0.2)
+	_front.scale.x = 1.0 if Look.still else maxf(0.02, absf(cos(flip * PI)))
+	heat = lerpf(heat, [0.0, 0.8, 1.2][burn], 1 - exp(-delta * 9))
+	refresh([face, picked, bump, armed, ring, flip < 0.5, Look.shine() if Data.CARDS[id].rare else 0.0], _front)
+
+
+## On a spring, so it swings into place and leans the way it is going.
+func _follow(delta: float) -> void:
+	if Look.still:
+		position = home
+		scale = Vector2.ONE * big
+		rotation_degrees = 0.0 if picked else tilt
+		return
+	var stiff := 1500.0 if dragged else 420.0
+	_speed += ((home - position) * stiff - _speed * sqrt(stiff) * 1.45) * delta
+	position += _speed * delta
+	scale = scale.lerp(Vector2.ONE * big, 1 - exp(-delta * 16))
+	var sway := 0.0 if picked else sin(Time.get_ticks_msec() / 1080.0 + _seed) * 0.8
+	var lean := clampf(_speed.x * 0.022, -20, 20)
+	rotation_degrees = lerpf(rotation_degrees, (0.0 if picked else tilt + sway) + lean, 1 - exp(-delta * 18))
 
 
 func jump(delay: float) -> void:
@@ -43,9 +73,24 @@ func _draw_front() -> void:
 	var middle := size.x / 2
 	var own: Array = Look.CREW[c.crew]
 	var split := 69.0
+	if flip < 0.5: # its back
+		Look.rounded(_front, Rect2(Vector2.ZERO, size), Look.TEXT, Look.INK, 2, 7)
+		_front.draw_rect(Rect2(Vector2.ZERO, size).grow(-6), Look.EMBER)
+		_front.draw_rect(Rect2(Vector2.ZERO, size).grow(-6), Look.INK, false, 2.6, true)
+		Look.inked(_front, size / 2, "N", 44, Look.GOLD, 8)
+		return
+	if armed: # let go and it plays
+		Look.rounded(_front, Rect2(Vector2.ZERO, size).grow(9), Look.GOLD, Look.INK, 3, 13)
+	elif ring: # drawn here so that it turns with the card and stays under the cost
+		Look.rounded(_front, Rect2(Vector2.ZERO, size).grow(ring + 2), Look.INK, Look.NONE, 0, 11)
+		Look.rounded(_front, Rect2(Vector2.ZERO, size).grow(ring), Look.GOLD, Look.NONE, 0, 10)
 	Look.card(_front, Rect2(Vector2.ZERO, size), c.crew, split, Look.GOLD if picked or c.rare else Look.HOT if face.fatal else Look.TEXT, 3.0 if picked else 0.0, c.rare)
 	var k := minf(1, (size.x - 10) / 66)
 	_front.draw_texture_rect(_picture, Rect2(middle - 40 * k, 37 - 32 * k, 80 * k, 64 * k), false)
+	if face.fatal: # who it would cost you
+		var spot := Rect2(size.x - 41, 30, 40, 38)
+		Look.draw_shape(_front, Look.cut(spot, 3), Look.RED, Look.INK, 3)
+		_front.draw_texture_rect_region(Look.face(c.crew, 0, true), spot.grow(-2), Rect2(72, 20, 304, 286))
 	var lines := Look.wrap(c.name, 16, size.x - 6)
 	for i in lines.size():
 		Look.text(_front, Vector2(middle, 82 + (i - (lines.size() - 1) / 2.0) * 13.5), lines[i], 16, Look.INK)

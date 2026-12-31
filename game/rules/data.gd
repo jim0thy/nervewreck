@@ -19,10 +19,10 @@ const RULES := {
 
 ## leaves is what the others pick up when someone breaks.
 const CREW := {
-	"Marine": {"role": "Lands big hits. Spikes panic.", "immune": false, "leaves": ["burst", "shotgun"]},
-	"Medic": {"role": "Raises or lowers panic precisely.", "immune": false, "leaves": ["sedate", "dress"]},
-	"Engineer": {"role": "Builds devices that act every turn. Best below 40 panic.", "immune": false, "leaves": ["turret", "plate"]},
-	"Android": {"role": "Same numbers at any panic. Never breaks, never multiplied.", "immune": true, "leaves": []},
+	"Marine": {"role": "Big hits, big panic", "immune": false, "leaves": ["burst", "shotgun"]},
+	"Medic": {"role": "Controls your panic", "immune": false, "leaves": ["sedate", "dress"]},
+	"Engineer": {"role": "Machines that hit every turn", "immune": false, "leaves": ["turret", "plate"]},
+	"Android": {"role": "Steady. Never breaks", "immune": true, "leaves": []},
 }
 
 ## What a card has unless it says otherwise.
@@ -149,32 +149,32 @@ const _CARDS := {
 }
 
 const RELICS := {
-	"redline": {"extra": false, "name": "Red Line", "text": "Panic can reach 130 before anyone breaks. The multiplier still stops at 5."},
-	"tags": {"extra": false, "name": "Dog Tags", "text": "When someone breaks, every threat takes 35 damage. From then on your multiplier is 1 higher for each crew member lost."},
-	"wind": {"extra": false, "name": "Second Wind", "text": "The first card each turn that lifts panic to 90 or more gives you 1 oxygen."},
-	"exhale": {"extra": false, "name": "Exhale", "text": "Every kill lowers panic by 20 and heals 3."},
-	"skin": {"extra": false, "name": "Thick Skin", "text": "At 65 panic or more, each block card blocks 3 more."},
-	"ice": {"extra": false, "name": "Ice Water", "text": "Below 40 panic your multiplier is 4."},
-	"battery": {"extra": false, "name": "Spare Battery", "text": "Every fight starts with a Drone running. It deals 3 damage every turn."},
-	"quiet": {"extra": false, "name": "Quiet Boots", "text": "End your turn below 40 panic and you start the next with 1 more oxygen."},
-	"magnet": {"extra": false, "name": "Magnet", "text": "Every fight you win pays 3 more scrap."},
-	"miser": {"extra": false, "name": "Miser", "text": "Your cards deal 1 more damage for every 12 scrap you hold, up to 3. The multiplier applies."},
-	"trophy": {"extra": false, "name": "Trophy Rack", "text": "Every 10 kills in this run, your cards deal 1 more damage for good. The multiplier applies."},
-	"wedge": {"extra": false, "name": "Wedge", "text": "Breaking a charging attack gives you 1 oxygen and draws a card."},
-	"primer": {"extra": false, "name": "Primer", "text": "The first card you play in every fight costs no oxygen."},
-	"lamp": {"extra": false, "name": "Head Lamp", "text": "Draw 2 more cards on the first turn of every fight."},
-	"plating": {"extra": false, "name": "Door Plate", "text": "Every fight starts with 8 block."},
-	"flask": {"extra": false, "name": "Hip Flask", "text": "A close call also heals 6."},
-	"spill": {"extra": true, "name": "Spillover", "text": "Damage beyond a kill carries on into the next threat."},
-	"fuse": {"extra": true, "name": "Short Fuse", "text": "Every third card in a turn deals 4 damage to every threat."},
-	"chorus": {"extra": true, "name": "Chorus", "text": "All together strikes a second time for almost half the damage."},
-	"airline": {"extra": true, "name": "Air Line", "text": "Every kill on your turn draws a card."},
-	"slowburn": {"extra": true, "name": "Slow Burn", "text": "When you end your turn, every threat takes 1 damage for every 20 panic."},
-	"scav": {"extra": true, "name": "Scavenger", "text": "Every attack you break heals 3."},
-	"held": {"extra": true, "name": "Held Breath", "text": "Each card still in your hand when you end your turn blocks 2."},
-	"barbs": {"extra": true, "name": "Barbed Plate", "text": "When you block all of an attack, its threat takes 8 damage."},
-	"echo": {"extra": true, "name": "Echo", "text": "The first card you play each turn that costs 2 or more draws a card."},
-	"crowbar": {"extra": true, "name": "Crowbar", "text": "Eggs take double damage."},
+	"redline": {"extra": false, "name": "Red Line", "text": "The crew break at 130 panic, not 100"},
+	"tags": {"extra": false, "name": "Dog Tags", "text": "When someone breaks: 35 damage to all, and +1 multiplier"},
+	"wind": {"extra": false, "name": "Second Wind", "text": "Reach 90 panic: +1 oxygen, once a turn"},
+	"exhale": {"extra": false, "name": "Exhale", "text": "Every kill: −20 panic, +3 health"},
+	"skin": {"extra": false, "name": "Thick Skin", "text": "At 65 panic: block cards block 3 more"},
+	"ice": {"extra": false, "name": "Ice Water", "text": "Below 40 panic: multiplier ×4"},
+	"battery": {"extra": false, "name": "Spare Battery", "text": "Start fights with a Drone: 3 damage a turn"},
+	"quiet": {"extra": false, "name": "Quiet Boots", "text": "End a turn below 40 panic: +1 oxygen"},
+	"magnet": {"extra": false, "name": "Magnet", "text": "+3 scrap after every fight"},
+	"miser": {"extra": false, "name": "Miser", "text": "+1 damage for every 12 scrap you hold, up to 3"},
+	"trophy": {"extra": false, "name": "Trophy Rack", "text": "+1 damage for every 10 kills"},
+	"wedge": {"extra": false, "name": "Wedge", "text": "Break an attack: +1 oxygen and a card"},
+	"primer": {"extra": false, "name": "Primer", "text": "Your first card each fight is free"},
+	"lamp": {"extra": false, "name": "Head Lamp", "text": "Draw 2 more cards on turn one"},
+	"plating": {"extra": false, "name": "Door Plate", "text": "Start fights with 8 block"},
+	"flask": {"extra": false, "name": "Hip Flask", "text": "Close calls also heal 6"},
+	"spill": {"extra": true, "name": "Spillover", "text": "Extra damage from a kill hits the next threat"},
+	"fuse": {"extra": true, "name": "Short Fuse", "text": "Every third card: 4 damage to all"},
+	"chorus": {"extra": true, "name": "Chorus", "text": "All together hits twice"},
+	"airline": {"extra": true, "name": "Air Line", "text": "Every kill: draw a card"},
+	"slowburn": {"extra": true, "name": "Slow Burn", "text": "End a turn: 1 damage to all for every 20 panic"},
+	"scav": {"extra": true, "name": "Scavenger", "text": "Break an attack: +3 health"},
+	"held": {"extra": true, "name": "Held Breath", "text": "End a turn: 2 block for each card you kept"},
+	"barbs": {"extra": true, "name": "Barbed Plate", "text": "Block a whole attack: 8 damage back"},
+	"echo": {"extra": true, "name": "Echo", "text": "First card each turn that costs 2 or more: draw 1"},
+	"crowbar": {"extra": true, "name": "Crowbar", "text": "Double damage to eggs"},
 }
 ## A second suit for each crew member. It changes nothing but how they look.
 const SUITS := {
@@ -317,13 +317,13 @@ const _THREATS := {
 }
 
 const ROOMS := {
-	"fight": {"name": "Threats", "prize": "a new card"},
-	"nest": {"name": "Nest", "prize": "whatever you can carry out"},
-	"salvage": {"name": "Salvage", "prize": "weld two cards, or a relic"},
-	"airlock": {"name": "Airlock", "prize": "rest"},
-	"signal": {"name": "Signal", "prize": "unknown"},
-	"shop": {"name": "Trader", "prize": "whatever you can afford"},
-	"bridge": {"name": "Bridge", "prize": "the way out of this deck"},
+	"fight": {"name": "Threats", "prize": "Win a new card"},
+	"nest": {"name": "Nest", "prize": "Grab prizes and get out"},
+	"salvage": {"name": "Salvage", "prize": "Weld two cards, or take a relic"},
+	"airlock": {"name": "Airlock", "prize": "Rest up"},
+	"signal": {"name": "Signal", "prize": "Something is transmitting"},
+	"shop": {"name": "Trader", "prize": "Spend your scrap"},
+	"bridge": {"name": "Bridge", "prize": "The boss. The way off this deck"},
 }
 ## The ship is three decks. tough and power scale the threats' health and damage on each.
 const DECKS := [
@@ -354,9 +354,9 @@ const PACKS := {
 const HAZARDS := {
 	"steam": {"name": "Steam leak", "text": "+8 panic every turn"},
 	"cold": {"name": "Cold store", "text": "−12 panic every turn"},
-	"thin": {"name": "Thin air", "text": "1 less oxygen a turn, but a kill gives 2"},
-	"fuel": {"name": "Fuel leak", "text": "Hits of 20 or more burn the others for 6"},
-	"breach": {"name": "Hull breach", "text": "From turn 4, you lose 4 health a turn"},
+	"thin": {"name": "Thin air", "text": "−1 oxygen a turn, +2 for a kill"},
+	"fuel": {"name": "Fuel leak", "text": "Hits of 20 or more burn the others"},
+	"breach": {"name": "Hull breach", "text": "From turn 4: −4 health a turn"},
 }
 ## A nest is a raid. Every egg holds a prize: break it before it hatches and the prize is
 ## yours. You can get out on any turn, and after the last one a Matron comes back.
@@ -393,12 +393,12 @@ const PRICES := {
 }
 ## Lasting changes, one of each.
 const UPGRADES := {
-	"tank": {"name": "Spare Tank", "text": "Every fight starts with 1 more oxygen."},
-	"vest": {"name": "Hard Suit", "text": "Your health can reach 10 more, and you recover 10 now."},
-	"hand": {"name": "Deep Pockets", "text": "Draw 1 more card every turn."},
-	"drill": {"name": "Weak Points", "text": "Charging attacks take a quarter less damage to break."},
-	"vault": {"name": "Strongbox", "text": "Savings pay up to 6 scrap after a fight, instead of 3."},
-	"deal": {"name": "Old Friends", "text": "Everything a Trader sells costs a quarter less."},
+	"tank": {"name": "Spare Tank", "text": "+1 oxygen at the start of fights"},
+	"vest": {"name": "Hard Suit", "text": "+10 health, now and for good"},
+	"hand": {"name": "Deep Pockets", "text": "Draw 1 more card every turn"},
+	"drill": {"name": "Weak Points", "text": "Charged attacks are easier to break"},
+	"vault": {"name": "Strongbox", "text": "Savings pay up to 6 scrap, not 3"},
+	"deal": {"name": "Old Friends", "text": "Traders charge a quarter less"},
 }
 
 ## Higher levels hit harder and frighten more. Health moves less, so fights don't get longer.
@@ -414,30 +414,30 @@ const LEVELS := [
 const DEED := {"heal": 0, "base": 0, "rush": 0, "next": -1, "relic": false}
 
 const _RESTS := {
-	"sleep": {"name": "Sleep", "text": "Recover 16 health.", "heal": 16},
-	"settle": {"name": "Settle", "text": "Start every fight on this deck with 20 less panic.", "base": -20},
-	"wire": {"name": "Stay Wired", "text": "Start every fight on this deck with 25 more panic, and 1 more oxygen on the first turn.", "base": 25, "rush": 1},
+	"sleep": {"name": "Sleep", "text": "+16 health", "heal": 16},
+	"settle": {"name": "Settle", "text": "This deck: fights start 20 calmer", "base": -20},
+	"wire": {"name": "Stay Wired", "text": "This deck: fights start at +25 panic, with +1 oxygen", "base": 25, "rush": 1},
 }
 ## Every outcome is shown before you choose. Nothing here is rolled in secret.
 const _SIGNALS := {
-	"voice": {"title": "It knows your name", "text": "The radio has been off for an hour. It says the {who}’s name, twice, in a voice from home.", "choices": [
-		{"name": "Answer it", "text": "Your next fight starts at 85 panic.", "next": 85, "relic": true},
-		{"name": "Pull the battery", "text": "Recover 8 health.", "heal": 8}]},
-	"knocking": {"title": "Knocking", "text": "Something is knocking on the inside of a locked cabin. It stops when you stop walking.", "choices": [
-		{"name": "Open it", "text": "Lose 9 health.", "heal": -9, "relic": true},
-		{"name": "Keep walking", "text": "Your next fight starts at 20 panic.", "next": 20}]},
-	"distress": {"title": "Your own distress call", "text": "It is the {who}’s voice, calling for help. The recording is dated tomorrow.", "choices": [
-		{"name": "Listen to the end", "text": "Start every fight on this deck with 15 more panic.", "base": 15, "relic": true},
-		{"name": "Wipe the tape", "text": "Start every fight on this deck with 10 less panic.", "base": -10}]},
-	"pods": {"title": "The sleeping pods", "text": "Four pods. Three hold people who look like you. The fourth is open, and warm.", "choices": [
-		{"name": "Climb in", "text": "Recover all health. Your next fight starts at 85 panic.", "heal": 99, "next": 85},
-		{"name": "Strip the pod", "text": "Lose 5 health.", "heal": -5, "relic": true}]},
-	"mirror": {"extra": true, "title": "The long mirror", "text": "Your reflections are half a second late. The {who}’s is early.", "choices": [
-		{"name": "Break the glass", "text": "Lose 7 health.", "heal": -7, "relic": true},
-		{"name": "Stare back", "text": "Your next fight starts at 85 panic. Every fight on this deck starts with 1 more oxygen.", "next": 85, "rush": 1}]},
-	"galley": {"extra": true, "title": "The galley is still warm", "text": "Three plates, steaming. One of them has the {who}’s name on it.", "choices": [
-		{"name": "Sit and eat", "text": "Recover 20 health. Start every fight on this deck with 10 more panic.", "heal": 20, "base": 10},
-		{"name": "Search the cupboards", "text": "Your next fight starts at 80 panic.", "next": 80, "relic": true}]},
+	"voice": {"title": "It knows your name", "text": "The radio is off. It says the {who}’s name.", "choices": [
+		{"name": "Answer it", "text": "Next fight starts at 85 panic", "next": 85, "relic": true},
+		{"name": "Pull the battery", "text": "+8 health", "heal": 8}]},
+	"knocking": {"title": "Knocking", "text": "From inside a locked cabin. It stops when you stop.", "choices": [
+		{"name": "Open it", "text": "−9 health", "heal": -9, "relic": true},
+		{"name": "Keep walking", "text": "Next fight starts at 20 panic", "next": 20}]},
+	"distress": {"title": "Your own distress call", "text": "It is the {who}’s voice. It is dated tomorrow.", "choices": [
+		{"name": "Listen to the end", "text": "This deck: fights start at +15 panic", "base": 15, "relic": true},
+		{"name": "Wipe the tape", "text": "This deck: fights start 10 calmer", "base": -10}]},
+	"pods": {"title": "The sleeping pods", "text": "Three hold people who look like you. The fourth is open.", "choices": [
+		{"name": "Climb in", "text": "Full health. Next fight starts at 85 panic", "heal": 99, "next": 85},
+		{"name": "Strip the pod", "text": "−5 health", "heal": -5, "relic": true}]},
+	"mirror": {"extra": true, "title": "The long mirror", "text": "Your reflections are late. The {who}’s is early.", "choices": [
+		{"name": "Break the glass", "text": "−7 health", "heal": -7, "relic": true},
+		{"name": "Stare back", "text": "Next fight starts at 85 panic. This deck: +1 oxygen", "next": 85, "rush": 1}]},
+	"galley": {"extra": true, "title": "The galley is still warm", "text": "Three plates. One has the {who}’s name on it.", "choices": [
+		{"name": "Sit and eat", "text": "+20 health. This deck: fights start at +10 panic", "heal": 20, "base": 10},
+		{"name": "Search the cupboards", "text": "Next fight starts at 80 panic", "next": 80, "relic": true}]},
 }
 ## The same ship for everyone, for one day.
 const DAILY := {"level": 2, "room": 10, "boss": 50, "kill": 3, "close": 5, "broken": 3, "out": 100, "health": 2}

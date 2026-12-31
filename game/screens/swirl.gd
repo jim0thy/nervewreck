@@ -2,10 +2,10 @@ extends ColorRect
 ## The backdrop: rays that turn slowly behind everything, in the colour of the panic.
 
 const INKS := {
-	1: [Color("1f4650"), Color("285863")],
-	2: [Color("5a4016"), Color("6c4e1c")],
-	3: [Color("6e3014"), Color("843c18")],
-	5: [Color("7a1626"), Color("93202e")],
+	1: [Color("121a2a"), Color("1a2a3e")],
+	2: [Color("221529"), Color("38202f")],
+	3: [Color("35121f"), Color("571c22")],
+	5: [Color("550c1e"), Color("861a2a")],
 }
 
 var mood := 1

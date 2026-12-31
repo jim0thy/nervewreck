@@ -366,6 +366,22 @@ def panel():
     return over((rush(700, 3000, 0.1, 1.0, 0.09), 0.5), (thud(85, 0.2), 1.0, 0.09), (crack(0.02), 0.4, 0.09))
 
 
+def tap():
+    return over((tick(0.012, 1600), 0.7), (tone(210, 130, 0.05), 0.9), (tick(0.01, 4200), 0.25, 0.012))
+
+
+def whoosh():
+    return over((rush(500, 3600, 0.26, 0.8, 0.14), 0.8), (rush(180, 700, 0.22, 1.2, 0.1), 0.5))
+
+
+def deal():
+    return over((band(noise(int(0.045 * RATE)), 1800, 7500) * swell(int(0.045 * RATE), 0.008, 0.035), 0.8), (tick(0.014, 2000), 0.5, 0.028), (thud(150, 0.05), 0.25, 0.028))
+
+
+def stamp():
+    return over((thud(95, 0.16), 1.2), (crack(0.025), 0.6), (tick(0.03, 1500), 0.6))
+
+
 def door():
     motor = low(saws(glide(70, 105, 0.6), int(0.6 * RATE), 3) + 0.6 * noise(int(0.6 * RATE)), 1200) * swell(int(0.6 * RATE), 0.08, 0.1)
     return over((rush(3800, 1400, 0.3, 0.9, 0.02), 0.7), (motor, 0.6, 0.08), (thud(48, 0.7), 1.2, 0.66), (metal(130, 1.3, 11), 0.7, 0.66))
@@ -461,6 +477,7 @@ ALL = {
     "surge2": (lambda: surge(2), MID, 0.2), "surge3": (lambda: surge(3), LOUD - 1, 0.25), "surge5": (lambda: surge(5), HUGE - 1, 0.3),
     "air": (air, SOFT, 0.1), "team": (team, LOUD, 0.2), "close": (close, MID, 0.35), "hush": (hush, SOFT, 0.1), "rare": (rare, MID, 0.35),
     "unlock": (unlock, SOFT, 0.25), "last": (last, LOUD, 0.4), "caught": (caught, MID, 0.25), "fled": (fled, SOFT, 0.35), "scrap": (scrap, SOFT, 0.1),
+    "tap": (tap, QUIET, 0), "whoosh": (whoosh, QUIET + 2, 0.05), "deal": (deal, QUIET, 0), "stamp": (stamp, SOFT, 0.04),
     "pick": (pick, QUIET, 0), "panel": (panel, MID, 0.05), "door": (door, MID, 0.35), "signal": (signal, SOFT, 0.15), "weld": (weld, MID, 0.15),
     "ship": (ship, -36, 0), "ring": (ringing, -14, 0), "won": (won, MID, 0.4), "lost": (lost, MID, 0.4),
     "far_groan": (far_groan, -33, 2.5), "far_bang": (far_bang, -31, 2.5), "far_vent": (far_vent, -35, 2.0), "far_drip": (far_drip, -34, 2.5), "far_voice": (far_voice, -36, 3.0), "far_radio": (far_radio, -36, 1.5),

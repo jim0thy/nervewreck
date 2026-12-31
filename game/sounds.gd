@@ -16,7 +16,7 @@ const CARDS := {
 }
 ## These are never quite the same twice. Anything with a tune in it stays in tune.
 const VARIED := ["shot0", "shot1", "shot2", "rifle", "shotgun", "flare", "blast", "punch", "rivet", "rail", "frost", "turret", "guard", "hurt", "pick",
-	"crawler", "screamer", "stalker", "bloom", "hatchling", "hatch", "runner", "stowaway", "sleeper", "sentinel", "shatter", "scrap", "door"]
+	"crawler", "screamer", "stalker", "bloom", "hatchling", "hatch", "runner", "stowaway", "sleeper", "sentinel", "shatter", "scrap", "door", "tap", "whoosh", "deal", "stamp"]
 
 ## Vibration, as [seconds in, milliseconds, strength from 0 to 1]. Short ones feel like a tap, and
 ## a long weak one after a short strong one feels heavy. Only what matters has one, so that it

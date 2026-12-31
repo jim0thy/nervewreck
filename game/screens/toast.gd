@@ -33,9 +33,16 @@ func add(icon: String, title: String, words: String) -> void:
 		queue_redraw()
 		Sounds.play("unlock")
 		Sounds.feel("gain")
-		scale.y = 1.0 if Look.still else 0.0
-		create_tween().tween_property(self, "scale:y", 1.0, 0.22)
-		await get_tree().create_timer(2.6, true, false, true).timeout
+		offset_transform_enabled = true
+		var out := Vector2(-get_parent_area_size().x * 1.2, 0)
+		if not Look.still:
+			offset_transform_position = out
+			create_tween().tween_property(self, "offset_transform_position", Vector2.ZERO, 0.32).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		await get_tree().create_timer(2.5, true, false, true).timeout
+		if not Look.still:
+			var t := create_tween()
+			t.tween_property(self, "offset_transform_position", -out, 0.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			await t.finished
 		hide()
 		_queue.pop_front()
 
@@ -43,7 +50,7 @@ func add(icon: String, title: String, words: String) -> void:
 func _draw() -> void:
 	if _now.is_empty():
 		return
-	Look.draw_shape(self, PackedVector2Array([Vector2(-Look.BLEED, 0), Vector2(size.x + Look.BLEED, 0), Vector2(size.x + Look.BLEED, size.y - 7), Vector2(-Look.BLEED, size.y - 1)]), Look.INK, Look.GOLD, 4)
+	Look.draw_shape(self, PackedVector2Array([Vector2(-Look.BLEED * 2, 0), Vector2(size.x + Look.BLEED, 0), Vector2(size.x + Look.BLEED, size.y - 7), Vector2(-Look.BLEED * 2, size.y - 1)]), Look.INK, Look.GOLD, 4)
 	var x := 16.0
 	if _now.icon:
 		draw_texture_rect(Look.prize_picture(_now.icon), Look.fitted(Look.prize_picture(_now.icon), Rect2(10, 10, 48, 38.4)), false)
