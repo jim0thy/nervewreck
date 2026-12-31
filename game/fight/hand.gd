@@ -134,6 +134,11 @@ func outline(id: String) -> PackedVector2Array:
 	return _cards[at].outline() if at >= 0 else PackedVector2Array()
 
 
+## The same for every card that can be played.
+func outlines() -> Array:
+	return _cards.filter(func(c: Card) -> bool: return c.face.playable).map(func(c: Card) -> PackedVector2Array: return c.outline())
+
+
 ## The multiplier stepped up, so every number jumps.
 func jump() -> void:
 	for i in _cards.size():

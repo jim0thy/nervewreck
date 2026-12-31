@@ -52,17 +52,20 @@ func _follow(delta: float) -> void:
 		rotation_degrees = 0.0 if picked else tilt
 		return
 	var stiff := 1500.0 if dragged else 420.0
-	_speed += ((home - position) * stiff - _speed * sqrt(stiff) * 1.45) * delta
-	position += _speed * delta
+	var steps := maxi(1, ceili(delta * 60 - 0.1)) # in one long step, a slow screen would fling it away
+	for i in steps:
+		_speed += ((home - position) * stiff - _speed * sqrt(stiff) * 1.45) * delta / steps
+		position += _speed * delta / steps
 	scale = scale.lerp(Vector2.ONE * big, 1 - exp(-delta * 16))
 	var sway := 0.0 if picked else sin(Time.get_ticks_msec() / 1080.0 + _seed) * 0.8
 	var lean := clampf(_speed.x * 0.022, -20, 20)
 	rotation_degrees = lerpf(rotation_degrees, (0.0 if picked else tilt + sway) + lean, 1 - exp(-delta * 18))
 
 
-## Its corners on the screen.
+## Its corners on the screen, with room for the cost, which sticks out.
 func outline() -> PackedVector2Array:
-	return get_global_transform() * PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)])
+	var box := Rect2(Vector2.ZERO, size).grow(5)
+	return get_global_transform() * PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
 
 
 func jump(delay: float) -> void:

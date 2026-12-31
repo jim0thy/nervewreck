@@ -126,6 +126,18 @@ func trade(s: Dictionary, items: Array, buy: Callable, others: Array) -> void:
 		_enter()
 
 
+## Whether everything lies where it belongs.
+func settled() -> bool:
+	return not busy and _picks.all(func(p: Pick) -> bool: return p.position.distance_to(_spots[p][0] - _card / 2) < 2)
+
+
+## The outlines on the screen of what is on the table: all of it, or only the welds or relics.
+func outlines(kind: String) -> Array:
+	return _picks.filter(func(p: Pick) -> bool:
+		return not (kind == "weld" and not p.look.from) and not (kind == "relic" and not Data.RELICS.has(p.look.icon))
+	).map(func(p: Pick) -> PackedVector2Array: return p.get_global_transform() * PackedVector2Array([Vector2.ZERO, Vector2(p.size.x, 0), p.size, Vector2(0, p.size.y)]))
+
+
 func close() -> void:
 	up = false
 	busy = false
