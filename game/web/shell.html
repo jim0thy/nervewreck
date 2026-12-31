@@ -25,9 +25,9 @@ $GODOT_HEAD_INCLUDE
   const config = $GODOT_CONFIG;
   const wait = document.getElementById('wait'), fill = document.getElementById('fill'), say = document.getElementById('say');
   const stop = why => { say.textContent = 'It could not start: ' + why; };
-  // The pictures, sounds and rules arrive as a script, because a page here can't serve Godot's own .pck files.
+  // On claude.ai the pictures, sounds and rules arrive as a script, because a page there can't serve Godot's own .pck files.
   const real = window.fetch.bind(window);
-  window.fetch = (what, ...rest) => {
+  if (window.PACK) window.fetch = (what, ...rest) => {
     if (!String(what.url || what).split('?')[0].endsWith('.pck')) return real(what, ...rest);
     return Promise.resolve(new Response(Uint8Array.from(atob(window.PACK), c => c.charCodeAt(0))));
   };
