@@ -1,5 +1,5 @@
 extends Control
-## The opening and the title screen, up to the main menu. What the menu says comes from panels.gd.
+## The opening, the splash and the title screen, up to the main menu. What the menu says comes from panels.gd.
 
 signal ready_to_play ## the opening is over, or was skipped
 
@@ -9,6 +9,7 @@ const SHOTS := [
 	["crew", 3.2, "Three of you go in."],
 	["eyes", 3.8, "Something is still aboard."],
 ]
+const SPLASH := 1.9 ## seconds the title has the whole screen, when the game opens
 const FEAR := {"ship": 10, "crew": 26, "eyes": 55, "": 18} ## how hard the heart beats in each
 const NIGHT := Color("1c3f4a")
 const ALARM := Color("a8283a")
@@ -21,6 +22,7 @@ var covered := false ## a panel is open over the menu
 
 var _shot := "" # the picture of the opening now showing, or none once the menu is up
 var _t := 0.0 # seconds since this picture came up
+var _wait := 0.0 # seconds before the menu comes up
 var _beat := 9.0 # seconds since the last heartbeat
 var _safe := Rect2(0, 0, 390, 844)
 var _line := "" # above the buttons
@@ -43,9 +45,10 @@ func fit(safe: Rect2) -> void:
 	_layout()
 
 
-## The opening, unless it has been seen: then straight to the menu.
+## The opening, unless it has been seen: then the splash. The menu follows either.
 func start(seen: bool) -> void:
 	show()
+	_wait = SPLASH
 	_enter("" if seen else SHOTS[0][0])
 
 
@@ -76,6 +79,7 @@ func open(line: String, actions: Array) -> void:
 	_list.hide() # so that they come up again
 	if not visible:
 		show()
+		_wait = 0
 		_enter("")
 	_layout()
 
@@ -110,9 +114,13 @@ func _next() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and _shot:
+	if not (event is InputEventMouseButton and event.pressed):
+		return
+	if _shot:
 		_enter("")
 		ready_to_play.emit()
+	elif _t > 0.25: # let the lettering land
+		_wait = minf(_wait, _t)
 
 
 func _process(delta: float) -> void:
@@ -128,18 +136,18 @@ func _process(delta: float) -> void:
 
 
 func _animate() -> void:
-	var up := not _shot and not covered
+	var up := not _shot and not covered and _t >= _wait
 	_logo.visible = not _shot
 	if up and not _list.visible: # one after another, under the thumb
 		for i in _list.get_child_count():
-			Motion.rise(_list.get_child(i), (0.3 if _t < 0.3 else 0.0) + i * 0.05, 46)
+			Motion.rise(_list.get_child(i), (0.3 if _t < _wait + 0.3 else 0.0) + i * 0.05, 46)
 	_list.visible = up
 	# The lettering lands hard, then the buttons come up under the thumb.
 	var land := 1.0 if Look.still else clampf(_t / 0.22, 0, 1)
 	var thump := 0.0 if Look.still else 0.025 * exp(-_beat * 7)
 	_logo.scale = Vector2.ONE * (lerpf(1.9, 1, land * land) + thump)
 	_logo.modulate.a = land
-	_list.position = _menu_box().position
+	_place()
 	queue_redraw()
 
 
@@ -149,7 +157,22 @@ func _wide() -> bool:
 	return Look.shape(_safe) == Look.WIDE
 
 
+## How far the menu still is from its place, from 1 at the splash to 0.
+func _away() -> float:
+	if _shot or not _wait:
+		return 0.0
+	return 1 - ease(clampf((_t - _wait) / 0.35, 0, 1), 1.0 if Look.still else 0.3)
+
+
 func _menu_box() -> Rect2:
+	var box := _menu_place()
+	# Just past the edge, with the heartbeat line that runs along it.
+	var past := Vector2(size.x + 80 - box.position.x, 0) if _wide() else Vector2(0, size.y + 60 - box.position.y)
+	box.position += past * _away()
+	return box
+
+
+func _menu_place() -> Rect2:
 	var tall := _list.get_combined_minimum_size().y
 	if _wide(): # beside the picture, where the right thumb is
 		return Rect2(_safe.end.x - 24 - 340, _safe.get_center().y - tall / 2 + 10, 340, tall)
@@ -165,13 +188,17 @@ func _stage() -> Rect2:
 
 func _layout() -> void:
 	_list.size = Vector2(_menu_box().size.x, 0)
+	_animate()
+
+
+func _place() -> void:
+	_list.position = _menu_box().position
 	var stage := _stage()
 	var left := maxf(stage.position.x, _safe.position.x)
 	var room := minf(stage.end.x, _safe.end.x) - left
 	var width := minf(room - 12, 620)
 	_logo.size = Vector2(width, width * 230 / 1006)
 	_logo.position = Vector2(left + room / 2, _safe.position.y + 10 + _logo.size.y / 2)
-	_animate()
 
 
 # Drawing
@@ -283,6 +310,8 @@ func _draw_title() -> void:
 
 ## The dark panel behind the buttons. Its edge is a heartbeat.
 func _draw_panel(stage: Rect2) -> void:
+	if _away() == 1:
+		return
 	var edge := PackedVector2Array()
 	var length := size.y if _wide() else size.x
 	var at := fmod(_beat * 1.15, 9.0) * length if not Look.still else length * 0.5
@@ -293,8 +322,9 @@ func _draw_panel(stage: Rect2) -> void:
 		var y := -30 * exp(-d * d * 2.2) + 17 * exp(-(d + 1.1) * (d + 1.1) * 3) + 5 * exp(-(d - 2.6) * (d - 2.6))
 		y += lerpf(5, -5, x / length)
 		edge.append(Vector2(stage.end.x + 8 + y, size.y - x) if _wide() else Vector2(x, stage.end.y + y))
+	var far := size.max(stage.end) + Vector2(60, 60) # past the edge, even while the menu is still coming
 	var shape := edge.duplicate()
-	shape.append_array([Vector2(size.x + 20, -20), Vector2(size.x + 20, size.y + 20)] if _wide() else [Vector2(size.x + 20, size.y + 20), Vector2(-20, size.y + 20)])
+	shape.append_array([Vector2(far.x, -20), Vector2(far.x, size.y + 20)] if _wide() else [Vector2(size.x + 20, far.y), Vector2(-20, far.y)])
 	draw_colored_polygon(shape, Look.INK)
 	draw_polyline(edge, Look.INK, 11, true)
 	draw_polyline(edge, Look.RED, 5, true)
