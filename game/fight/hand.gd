@@ -128,10 +128,10 @@ func spot(id: String) -> Vector2:
 	return Vector2.INF
 
 
-## Highlights the last card, whose neighbour can't cover it. 0 is off.
-func ring(out: float) -> void:
-	for card in _cards:
-		card.ring = out if card == _cards.back() else 0.0
+## The outline of a card on the screen, tilted as it is. Empty if it isn't held.
+func outline(id: String) -> PackedVector2Array:
+	var at := _cards.rfind_custom(func(c: Card) -> bool: return c.id == id)
+	return _cards[at].outline() if at >= 0 else PackedVector2Array()
 
 
 ## The multiplier stepped up, so every number jumps.

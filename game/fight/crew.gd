@@ -32,6 +32,12 @@ func show_state(s: Dictionary, doomed := []) -> void:
 			_now[who] = {"lit": 0.0, "red": 0.0}
 
 
+## Someone's panel on the screen. Empty if there is no room for the crew.
+func outline(who: String) -> PackedVector2Array:
+	var i := _who.find(who)
+	return get_global_transform() * _panels[i] if visible and i >= 0 and i < _panels.size() else PackedVector2Array()
+
+
 func _process(delta: float) -> void:
 	var shown := [alarm, _shaking()]
 	for who: String in _who:

@@ -19,6 +19,11 @@ func team_shape() -> PackedVector2Array:
 	return get_global_transform() * Look.cut(Rect2(size.x - 48, size.y / 2 - 13, 45, 26))
 
 
+## The outline of the oxygen on the screen.
+func tank_shape() -> PackedVector2Array:
+	return get_global_transform() * Look.cut(Rect2(-2, size.y / 2 - 18, size.x - 54, 36))
+
+
 func team_spot() -> Vector2:
 	return global_position + Vector2(size.x - 24, size.y / 2)
 

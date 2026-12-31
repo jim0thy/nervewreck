@@ -44,7 +44,7 @@ static func write(path: String, bytes: PackedByteArray) -> bool:
 ## The records of two devices as one. Nothing earned on either is lost.
 static func merge(a: Dictionary, b: Dictionary) -> Dictionary:
 	var all := a.duplicate(true)
-	for key: String in ["open", "welded", "found", "tips"]:
+	for key: String in ["open", "welded", "found", "heard"]:
 		for id: Variant in b.get(key, []):
 			if not id in all[key]:
 				all[key].append(id)

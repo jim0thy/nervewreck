@@ -3,8 +3,8 @@ extends Control
 
 const SAVE := "run.dat"
 const VERSION := 3 ## of a saved run
-const SAVED := ["runs", "playtime", "level", "best", "open", "carry", "seen", "over", "welded", "found", "near", "taught", "today", "fast", "suits", "tips", "when"] ## kept between runs
-const RECORDS := ["runs", "best", "open", "seen", "welded", "found", "taught", "today", "tips"] ## of all of a player's devices together
+const SAVED := ["runs", "playtime", "level", "best", "open", "carry", "seen", "over", "welded", "found", "near", "taught", "today", "fast", "suits", "heard", "guided", "when"] ## kept between runs
+const RECORDS := ["runs", "best", "open", "seen", "welded", "found", "taught", "today", "heard"] ## of all of a player's devices together
 const RUN := ["playtime", "level", "carry", "over", "near", "suits", "when"] ## go with the run, from whichever device played last
 
 var state: Dictionary:
@@ -30,9 +30,12 @@ var fast: bool:
 var suits: Array:
 	get: return Look.worn
 	set(to): Look.worn = to
-var tips: Array: ## the hints already given, each of them once
-	get: return fight.tips
-	set(to): fight.tips = to
+var heard: Array: ## what the mission commander has taught already, each of it once
+	get: return guide.heard
+	set(to): guide.heard = to
+var guided: bool: ## he may speak up
+	get: return guide.on
+	set(to): guide.on = to
 var when := 0.0 ## the run last changed, in seconds since 1970
 var _was := 0 # the run as it was then
 var _loaded := false
@@ -46,6 +49,7 @@ var _safe := Rect2()
 @onready var sheet: Control = $Sheet
 @onready var prizes: Control = $Prizes
 @onready var title: Control = $Title
+@onready var guide: Control = $Guide
 @onready var toast: Control = $Toast
 @onready var moment: Control = $Moment
 @onready var wipe: Control = $Wipe
@@ -120,7 +124,7 @@ func _fit_phone() -> void:
 ## Pictures and panels run to every edge. Words, cards and buttons stay inside the safe area.
 func fit(safe: Rect2) -> void:
 	_safe = safe
-	for part: Control in [fight, map, title, prizes, sheet, moment, toast, wipe, $Gone]:
+	for part: Control in [fight, map, title, prizes, sheet, guide, moment, toast, wipe, $Gone]:
 		part.fit(safe)
 
 
@@ -268,7 +272,9 @@ func _beat() -> void:
 		_listen()
 		var panic: int = title.fear if title.visible else state.panic
 		var gap := Music.to_beat(60.0 / minf(155, 50 + panic))
-		if title.visible:
+		if guide.up: # everything waits, the heart as well
+			pass
+		elif title.visible:
 			title.beat()
 			Sounds.beat(panic, gap)
 		elif not fight.gauge.flat:
@@ -304,7 +310,7 @@ func _process(_delta: float) -> void:
 	# Fast is only for watching things happen, never for a break, a weld or the title.
 	var watching: bool = fight.playback.busy or sheet.up or prizes.up or (fight.visible and state.status != "play")
 	Engine.time_scale = 1.8 if Look.fast and watching and not (title.visible or moment.visible or $Gone.visible) else 1.0
-	fight.locked = sheet.up or prizes.up or title.visible
+	fight.locked = sheet.up or prizes.up or title.visible or guide.up
 	title.covered = sheet.up
 	$Swirl.visible = not title.visible
 	if fight.state:

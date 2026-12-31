@@ -1,7 +1,7 @@
 class_name Words
 ## Every sentence that is put together from the numbers.
 
-## The rules, for anyone who looks them up. Everyone else meets them one at a time, in TIPS.
+## The rules, for anyone who looks them up. Everyone else meets them one at a time, in COMMANDER.
 const ABOUT := """**Panic is damage.** Up to ×5 at 90.
 **At {limit} someone breaks,** and their cards go too. It is whoever played the card that did it, or whoever acted last if a threat did.
 **Close call.** End a turn at 90 or more, unbroken: +1 oxygen.
@@ -13,17 +13,52 @@ const ABOUT := """**Panic is damage.** Up to ×5 at 90.
 **Last breath.** Once a run, a deadly hit gives you one more turn to win.
 **Scrap** buys things from Traders."""
 
-## Each is shown once ever, the first time it matters. coach.gd decides when.
-const TIPS := {
-	"attack": "This is what it does next",
-	"end": "Nothing left to play. End your turn",
-	"limit": "Panic at {limit} costs you a crew member",
-	"charge": "Hit it for {n} to stop this attack",
-	"runner": "It has rare prizes. Don’t let it go",
-	"egg": "Break an egg to take what’s inside",
-	"close": "Survive this turn for +1 oxygen",
-	"team": "Use all three crew for a bonus hit",
-	"hold": "Hold a card to read it",
+## What the mission commander says, each once ever, the first time it matters. The ones that come
+## first here go first. Each page is [what it points at, his words]. guide.gd knows when each fits,
+## what the names in braces stand for, and where things are on the screen. Keep them short.
+const COMMANDER := {
+	"last": [["health", "One health left. You get this one turn, with extra oxygen. Win it now or the run is over."]],
+	"dying": [["health", "Listen! {damage} damage is coming and you have {health} health. Block it, stop an attack or kill something."]],
+	"breaking": [
+		["crew", "We’re about to lose the {who}! Panic is {panic}, and what’s coming takes it to {limit}. Then they break."],
+		["panic", "Bring panic down, or stop the attack. An attack breaks whoever acted last."]],
+	"lost": [["crew", "The {who} is gone, and most of their cards too. Carry on with who’s left. Lose everyone who can panic and it’s over."]],
+	"hello": [
+		["", "Mission commander here. I’ll be on your radio until you know your way around."],
+		["foe", "That’s a {foe}. The tag over it is its next attack: {attack}."],
+		["health", "This is your health. The whole crew shares it. If it hits zero, you’re dead."],
+		["panic", "This is panic. Stress makes your crew hit harder. Right now, every hit counts ×{times}."]],
+	"edge": [["panic", "Careful. At {limit}, someone breaks, and you lose them and their cards. This shot takes you to {after}."]],
+	"nest": [
+		["", "This is a nest. You’re here to steal, not to fight. Break an egg to take the prize inside."],
+		["out", "The number on an egg is its turns until it hatches. Get out before the Matron comes back."]],
+	"boss": [["rule", "That’s the boss of this deck. It has a rule of its own, up here. Beat it and you move on."]],
+	"room": [["rule", "This room makes trouble of its own. {name}: {rule}."]],
+	"oxygen": [["air", "Cards cost oxygen. The blue number on a card is its price. You get a new supply every turn."]],
+	"end": [["end", "You can’t play anything else. End your turn. They’ll attack, then you draw new cards."]],
+	"runner": [["foe", "A runner! It won’t hurt you, but it carries rare prizes. Kill it before it gets away."]],
+	"charge": [["foe", "It’s charging up a big attack. Deal {charge} damage to it this turn and the attack stops."]],
+	"panics": [["foe", "Not every attack draws blood. This one scares your crew: +{fright} panic."]],
+	"block": [["shield", "{damage} damage is coming. {card} blocks some of it, but only until your next turn."]],
+	"limit": [["panic", "You’re hitting hard now, but watch it. At {limit} panic, someone breaks and you lose them."]],
+	"close": [["end", "Nerves of steel. End your turn up here without breaking, and you get 1 extra oxygen."]],
+	"team": [["team", "One light for each of the crew. Use all three in one turn for a bonus hit on everything."]],
+	"device": [["panic", "Your machine is running, up here. It works by itself every turn until the fight ends."]],
+	"list": [["foe", "Its attacks come in a fixed order. Tap the creature to see them all, and plan ahead."]],
+	"shells": [["foe", "It’s about to grow a shell, which soaks up {shell} damage. Hit it hard before that."]],
+	"fears": [["foe", "This one feeds on fear. The higher your panic, the harder it hits."]],
+	"hits": [["foe", "That’s {hits} hits, one after another. Add them up before you decide you’re safe."]],
+	"grows": [["foe", "This one gets stronger every turn. Don’t leave it until last."]],
+	"chokes": [["foe", "This attack steals your air. You’d have {choke} less oxygen next turn."]],
+	"heals": [["foe", "It heals {heal} with this move. Hit it hard, or you’ll be here all day."]],
+	"lays": [["foe", "She’s about to lay an egg. Break it before it hatches."]],
+	"read": [["hand", "Tap a card to see what it would do right now. Nothing happens until you play it."]],
+	"map": [["exits", "This is the ship. The {boss} waits at the far end. Tap a room to see what’s inside, then go in."]],
+	"hazard": [["marked", "See the yellow mark? That room has a hazard. Tap it to find out what kind."]],
+	"shop": [["", "A Trader. They take the scrap you pick up. If you’re short, you can pay with panic in your next fight."]],
+	"weld": [["", "A weld turns two of your cards into one stronger card. You lose the two you started with."]],
+	"relic": [["", "Relics aren’t cards. Take one and it works by itself for the whole run."]],
+	"prize": [["", "Good work. Pick a new card. It stays in your deck for the rest of this run."]],
 }
 
 
@@ -86,7 +121,7 @@ static func broke(s: Dictionary, who: String) -> String:
 const LESSON := {
 	"adren": "Swipe Adrenaline up. Your panic rises.",
 	"burst": "Panic is damage. Now ×3. Fire!",
-	"shotgun": "At 100, someone breaks. Go to 96.",
+	"shotgun": "Finish it. Stay under 100.",
 }
 
 

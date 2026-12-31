@@ -33,7 +33,6 @@ var _strip := Control.new()
 var _pile := preload("res://fight/pile.gd").new()
 var _aim_marks := preload("res://fight/aim.gd").new()
 var tally := preload("res://fight/tally.gd").new() ## the damage done this turn
-var tips: Array = [] ## the hints given so far, in any run
 var spent := false # nothing left to play this turn
 var _danger := preload("res://fight/danger.gd").new()
 var _coach := preload("res://fight/coach.gd").new()

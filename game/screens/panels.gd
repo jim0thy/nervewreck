@@ -41,7 +41,7 @@ func home() -> void:
 		actions.append(["Today's ship", daily])
 	actions.append(["Goals %d/%d" % [main.open.size(), Data.UNLOCKS.size()], locker.bind(back)])
 	actions.append(["Collection", collection.bind("Cards", back)])
-	var about := [["Back", back]]
+	var about := [["Back", back], ["Teach me again", _teach_again.bind(back)]]
 	if not main.can_resume():
 		about.append(["Play the first fight", main.learn])
 	actions.append(["How to play", func() -> void: _open("How to play", _about(), about)])
@@ -56,6 +56,14 @@ func taught() -> void:
 		main.home()
 	else:
 		main.begin(main.state.started, "You lived")
+
+
+## The commander starts over, from the first thing he says.
+func _teach_again(back: Callable) -> void:
+	main.guide.again()
+	main.save()
+	main.toast.add("", "Commander here", "I’ll go through it all again.")
+	back.call()
 
 
 func _about() -> Array:
@@ -537,7 +545,7 @@ func menu() -> void:
 	var buttons := [
 		["Keep playing", func() -> void: pass],
 		["Your deck", deck.bind("Back", menu)],
-		["How to play", func() -> void: _open("How to play", _about(), [["Back", menu]])],
+		["How to play", func() -> void: _open("How to play", _about(), [["Back", menu], ["Teach me again", _teach_again.bind(menu)]])],
 		["Settings", settings.bind(menu)],
 		["Goals", locker.bind(menu)],
 		["Collection", collection.bind("Cards", menu)],
@@ -559,6 +567,7 @@ func settings(back: Callable) -> void:
 		row.call("Sound", "", Sounds, "muted", true),
 		row.call("Vibration", "", Sounds, "vibrate", false),
 		row.call("Fast fights", "", main, "fast", false),
+		row.call("Commander", "Explains things as you play", main, "guided", false),
 	], 10)], [["Back", back]])
 
 

@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="main"]
 [ext_resource type="Script" path="res://screens/swirl.gd" id="swirl"]
@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://screens/prizes.gd" id="prizes"]
 [ext_resource type="Script" path="res://screens/panels.gd" id="panels"]
 [ext_resource type="Script" path="res://store.gd" id="store"]
+[ext_resource type="Script" path="res://screens/guide.gd" id="guide"]
 [ext_resource type="PackedScene" path="res://fight/fight.tscn" id="fight"]
 [ext_resource type="Shader" path="res://shaders/swirl.gdshader" id="swirl_shader"]
 
@@ -72,6 +73,15 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("sheet")
+
+[node name="Guide" type="Control" parent="."]
+z_index = 22
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("guide")
 
 [node name="Moment" type="Control" parent="."]
 z_index = 25

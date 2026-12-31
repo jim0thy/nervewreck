@@ -88,6 +88,11 @@ func spot(row: int, lane: int) -> Vector2:
 	return plan.position + plan.size * (Vector2(along, across) if _shape == Look.WIDE else Vector2(across, 1 - along))
 
 
+## The outline of a room on the screen.
+func outline(row: int, lane: int) -> PackedVector2Array:
+	return get_global_transform() * Look.cut(Rect2(spot(row, lane), Vector2.ZERO).grow(28 * _zoom), 5)
+
+
 ## Where the ship is. On a wide screen it lies on its side, with the bridge to the right.
 func _plan() -> Rect2:
 	var plan := (Vector2(PLAN.y, PLAN.x) if _shape == Look.WIDE else PLAN) * _zoom
