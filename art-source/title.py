@@ -55,3 +55,5 @@ def logo():
     return o
 
 TITLE=dict(sky=(sky,(0,0,600,600),2.4),ship=(ship,(0,-26,480,230),3),eyes=(eyes,(-140,-128,280,390),2.6),logo=(logo,(0,0,1006,230),1.4))
+# The iPhone launch screen. Square, with room at the sides, because iOS fits the whole picture to the screen.
+LAUNCH=(logo,(-115,-510,1260,1260),1)

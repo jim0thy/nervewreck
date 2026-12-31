@@ -9,7 +9,7 @@ config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://icon.svg"
 boot_splash/bg_color=Color(0.043, 0.039, 0.063, 1)
 boot_splash/show_image=false
-boot_splash/image="res://launch.png"
+boot_splash/image="res://art/launch.png"
 
 [autoload]
 
