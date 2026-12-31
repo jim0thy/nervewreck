@@ -31,11 +31,11 @@ func home() -> void:
 			line = "**Your last run is over.** Choose what to take from it."
 		actions.append(["Continue", func() -> void: main.travel(main.state)])
 		if not s.status in ["won", "lost"]:
-			actions.append(["New run", board])
+			actions.append(["New game", board])
 	else:
 		if main.carry:
 			line = "You bring **%s** into your next run." % Words.prize(main.carry).name
-		actions.append(["New run", board] if main.runs or main.taught else ["Start", main.learn])
+		actions.append(["New game", board] if main.runs or main.taught else ["New game", main.learn])
 	var back := func() -> void: pass # the title screen is still there behind the panel
 	if main.runs:
 		actions.append(["Today's ship", daily])

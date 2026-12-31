@@ -23,7 +23,8 @@ Run the iPhone version from Xcode, not from the phone's home screen, when testin
 - **First fight:** a new player goes from Start straight into a fight that tells them which card to play and ends in a ×5 kill. It should take under a minute.
 - **Fast fights:** Settings > Speed up fights. A break, a weld and the title keep their own pace.
 - **Opening:** it plays once, on the first launch, and a tap skips it. To see it again, delete the app and reinstall it.
-- **Leaving:** close the app mid-fight, open it again and press Continue.
+- **Leaving:** close the app mid-fight and open it again: the title fills the screen, then the menu offers Continue and New game. Switch to another app and back, and the fight is still there.
+- **iCloud** (needs `--icloud`, below): play a room on one device, close the app, and open it on another with the same Apple account. Continue should go on from there.
 - **iPhone Duo:** build with Xcode 27.1 or later, or iOS shows the game in a smaller box. Run it in the Duo simulator closed, open both ways up, and beside another app. Fold and unfold it mid-fight, with a panel open, and while holding a card. Nothing should sit under the side bar.
 - **Shop** (off for now, see `ON` in `store.gd`): Menu > Try the shop. Buy, cancel, restore, then delete the app, reinstall and restore.
 
@@ -34,6 +35,7 @@ Run the iPhone version from Xcode, not from the phone's home screen, when testin
 - `screens/`: the opening and title screen (`title.gd`), the map, the panels and what they say, the table where prizes turn over and the Trader sells (`prizes.gd`), the wipe between screens (`wipe.gd`), the pay after a fight (`payday.gd`), the full screen for a new weld or relic (`moment.gd`), the page for a break (`snap.gd`), the pictures on a run's report (`report.gd`), goals (`goal_row.gd`), the notices, and the look: colours, lettering and boxes.
 - `main.gd`: which screen a run is on, records, unlocks and saving.
 - `sounds.gd`: sound effects and vibration. `music.gd`: the music, in layers that follow panic. `main.gd`'s `_score()` says which piece plays where.
+- `cloud.gd`: joins the saves of a player's devices. `ios/icloud.mm` is the part that talks to Apple.
 - `store.gd`: the one-off purchase. It is off while the game is being tested, so everything is open. Set `ON` to true to bring it back.
 - `tools/bots.gd`: simple players that play whole runs, to check the balance.
 - `web/`: the page around the web version.
@@ -49,6 +51,16 @@ Players learn by playing, so keep words short. The first fight goes straight int
 
 A piece of the screen that extends `Part` draws itself again only when something it shows has changed. That is most of what keeps the game light on a phone.
 
+## iCloud saves
+
+Off unless you build with `game/tools/iphone.sh YOUR_APPLE_TEAM_ID --icloud`. Apple signs iCloud only for paid Developer Program members, so a free account can't build it. The game always saves on the phone first and never waits for iCloud.
+
+Records from every device add up. The run is the one that was played last, and it only comes in on the menu, never in the middle of another. Sound, vibration and fast fights stay with each device. A save from a newer version of the game is left alone.
+
+`cloud.gd` leaves a file in the app's Documents folder and `ios/icloud.mm` puts it in iCloud's key-value storage, and the other way round. That avoids a second Swift add-on, whose copy of SwiftGodotRuntime would clash with the one in godot-iap. If something new has to survive between runs, add it to `SAVED` in `main.gd`, and to `RECORDS` (and `Cloud.merge()`) or `RUN` if other devices should have it.
+
+## Changing the game
+
 To change a number, change it in `rules/data.gd`. A new card, relic, upgrade or rest also needs a picture, `art/card-<id>.png`. A new threat needs `art/<id>.png` and `sounds/<id>.wav`, and a boss also needs `art/<id>2.png` for its second form. The ordinary threats also have `art/<id>-hit.png` and `art/<id>-hurt.png`, shown for a moment as they strike and are struck; list them in `POSED` in `fight/threat.gd`.
 
 Goals are `UNLOCKS` in `data.gd`, and `Rules.count()` counts what they ask for. A goal with `after` stays hidden until that one is reached. Prizes add variety, not power: cards, relics, signals and second suits. The first fight is `Rules.lesson()`, and `fight/coach.gd` points at the next card. The ship of the day is `Rules.daily()`: its map, crew and prizes come from the date alone, so there is no server, and scores are compared by copying them.
@@ -60,8 +72,11 @@ All sound is made in code too, with no recordings, samples or bought music, so t
 ## Checks
 
     godot --headless --path game -s tests/rules.gd
+    godot --headless --path game -s tests/saves.gd
 
-This includes 400 whole recorded runs (`tests/runs.txt`), which have to go exactly the same way. A deliberate change to the rules or numbers will fail them. Add `-- record` to write new checksums, and say so in the commit. The rules no longer match the first web version (`prototypes/ship-deck`), which stays as it was.
+The second one opens the real game to check the menu, saving, and two devices sharing iCloud. It prints an error about a failed decompression, which is it trying a damaged save.
+
+The first includes 400 whole recorded runs (`tests/runs.txt`), which have to go exactly the same way. A deliberate change to the rules or numbers will fail them. Add `-- record` to write new checksums, and say so in the commit. The rules no longer match the first web version (`prototypes/ship-deck`), which stays as it was.
 
 After changing numbers, see how whole runs go: threat level, hot or cold style, first run, how many.
 

@@ -1,9 +1,11 @@
 extends Control
 ## The whole game: which screen a run is on, records, unlocks and saving.
 
-const SAVE := "user://run.dat"
+const SAVE := "run.dat"
 const VERSION := 3 ## of a saved run
-const SAVED := ["runs", "playtime", "level", "best", "open", "carry", "seen", "over", "welded", "found", "near", "taught", "today", "fast", "suits", "tips"] ## kept between runs
+const SAVED := ["runs", "playtime", "level", "best", "open", "carry", "seen", "over", "welded", "found", "near", "taught", "today", "fast", "suits", "tips", "when"] ## kept between runs
+const RECORDS := ["runs", "best", "open", "seen", "welded", "found", "taught", "today", "tips"] ## of all of a player's devices together
+const RUN := ["playtime", "level", "carry", "over", "near", "suits", "when"] ## go with the run, from whichever device played last
 
 var state: Dictionary:
 	get: return fight.true_state()
@@ -31,6 +33,10 @@ var suits: Array:
 var tips: Array: ## the hints already given, each of them once
 	get: return fight.tips
 	set(to): fight.tips = to
+var when := 0.0 ## the run last changed, in seconds since 1970
+var _was := 0 # the run as it was then
+var _loaded := false
+var _news := {} # from iCloud, for when nothing is in the way
 var _told := false # one notice for a new record is enough
 var _last_touch := 0.0
 var _safe := Rect2()
@@ -82,15 +88,16 @@ func _ready() -> void:
 		Music.muted = saved.get("quiet", false)
 	if saved.get("v") == VERSION: # a run from an older version can't go on, but its records stay
 		started = true
-		saved.state.merge({"daily": 0, "lesson": false})
-		saved.state.stats.merge({"edge": 0, "doors": 0, "where": [], "killer": ""})
-		fight.show_run(saved.state)
+		fight.show_run(_filled(saved.state))
 	else:
 		fight.show_run(Rules.new_run(1, ["Marine", "Medic", "Engineer"])) # there is always a run to ask about, even before the first
+	_was = _run_now()
+	_loaded = true
 	title.ready_to_play.connect(func() -> void:
 		seen = true
 		save())
 	title.start(seen)
+	_listen()
 	home()
 	_beat()
 
@@ -196,6 +203,7 @@ func _go() -> void:
 		prizes.close()
 	_progress()
 	save()
+	share()
 	map.visible = state.status == "map"
 	fight.visible = not map.visible
 	if state.lesson and state.status != "play":
@@ -257,6 +265,7 @@ func _beat() -> void:
 	while is_inside_tree():
 		if OS.has_feature("mobile") and _safe_area() != _safe: # the side bar can move without the size changing
 			_fit_phone()
+		_listen()
 		var panic: int = title.fear if title.visible else state.panic
 		var gap := Music.to_beat(60.0 / minf(155, 50 + panic))
 		if title.visible:
@@ -289,6 +298,8 @@ func _score() -> void:
 
 
 func _process(_delta: float) -> void:
+	if not _loaded:
+		return
 	_score()
 	# Fast is only for watching things happen, never for a break, a weld or the title.
 	var watching: bool = fight.playback.busy or sheet.up or prizes.up or (fight.visible and state.status != "play")
@@ -303,18 +314,93 @@ func _process(_delta: float) -> void:
 # Saving. The run is saved after every move, so it can be left at any time.
 
 func save() -> void:
+	if not state.lesson and _run_now() != _was:
+		_was = _run_now()
+		when = Time.get_unix_time_from_system()
 	var data := {"muted": Sounds.muted, "vibrate": Sounds.vibrate, "quiet": Music.muted}
 	if started and not state.lesson:
 		data.merge({"v": VERSION, "state": state})
 	for key: String in SAVED:
 		data[key] = get(key)
-	var file := FileAccess.open(SAVE, FileAccess.WRITE)
-	if file:
-		file.store_var(data)
+	Cloud.write(Cloud.folder + SAVE, _packed(data))
+
+
+## As FileAccess.store_var() writes it: the length, then the bytes.
+func _packed(data: Dictionary) -> PackedByteArray:
+	var bytes := PackedByteArray([0, 0, 0, 0])
+	bytes.append_array(var_to_bytes(data))
+	bytes.encode_u32(0, bytes.size() - 4)
+	return bytes
 
 
 func _load() -> Dictionary:
-	if not FileAccess.file_exists(SAVE):
+	var path := Cloud.folder + SAVE
+	if not FileAccess.file_exists(path):
 		return {}
-	var data: Variant = FileAccess.open(SAVE, FileAccess.READ).get_var()
-	return data if data is Dictionary else {}
+	var data: Variant = FileAccess.open(path, FileAccess.READ).get_var()
+	if not data is Dictionary:
+		return {}
+	data.merge({"when": float(FileAccess.get_modified_time(path))}) # saved before runs kept their time
+	return data
+
+
+## Fills in what runs saved by an older game don't have.
+func _filled(s: Dictionary) -> Dictionary:
+	s.merge({"daily": 0, "lesson": false})
+	s.stats.merge({"edge": 0, "doors": 0, "where": [], "killer": ""})
+	return s
+
+
+func _run_now() -> int:
+	return hash([over, carry, state if started else {}])
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED] and _loaded:
+		save()
+		share()
+
+
+# iCloud. Records from every device add up, and the run is the one played last.
+
+func share() -> void:
+	if not (runs or taught) or state.lesson or _news.get("v", 0) > VERSION: # nothing to keep yet, or a newer game's save
+		return
+	var data := {"v": VERSION, "records": {}, "run": {}}
+	for key: String in RECORDS:
+		data.records[key] = get(key)
+	if started:
+		data.run.state = state
+		for key: String in RUN:
+			data.run[key] = get(key)
+	Cloud.send(data)
+
+
+## Records come in at any time. A run only does on the menu, never in the middle of another.
+func _listen() -> void:
+	var got := Cloud.receive()
+	if got:
+		_news = got
+		if got.get("v", 0) <= VERSION:
+			var mine := {}
+			for key: String in RECORDS:
+				mine[key] = get(key)
+			var all := Cloud.merge(mine, got.records)
+			for key: String in RECORDS:
+				set(key, all[key])
+			save()
+			if title.visible and not sheet.up and not wipe.busy:
+				panels.home()
+	var run: Dictionary = _news.get("run", {})
+	if _news.get("v", 0) != VERSION or not run.has("state") or not title.visible or sheet.up or wipe.busy:
+		return
+	_news = {}
+	if run.when > when:
+		for key: String in RUN:
+			set(key, run[key])
+		started = true
+		fight.show_run(_filled(run.state))
+		_was = _run_now()
+		save()
+		_at_home()
+	share()
