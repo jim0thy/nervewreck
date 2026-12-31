@@ -198,6 +198,8 @@ func _lesson(id: String, shape: String) -> void:
 	guide.heard = Words.COMMANDER.keys().filter(func(other: String) -> bool: return other != id)
 	guide._turn = []
 	game.fight._drawn = []
+	game.sheet.close()
+	game.sheet.hide()
 	game.show_run(s)
 	if not await _until(func() -> bool: return guide.up):
 		same("nothing", "the lesson", what)
@@ -210,21 +212,81 @@ func _lesson(id: String, shape: String) -> void:
 		await process_frame
 		same(guide._pages[0][1].contains("{"), false, "Words left out of " + what)
 		same(guide._lines.size() <= 6, true, "%s runs to %d lines" % [what, guide._lines.size()])
-		var shapes: Array = guide._about(guide._pages[0][0])
+		var shapes: Array = guide._shapes()
 		var crew_hidden: bool = guide._pages[0][0] == "crew" and not game.fight.crew.visible
-		same(shapes.is_empty(), guide._pages[0][0] == "" or crew_hidden, "Something to point at in " + what)
+		same(shapes.is_empty() or shapes.any(func(shape: PackedVector2Array) -> bool: return shape.is_empty()), guide._pages[0][0] == "" or crew_hidden, "Something to point at in " + what)
 		for outline: PackedVector2Array in shapes:
 			same(outline.size() >= 3 and Geometry2D.convex_hull(outline).size() - 1 == outline.size(), true, "A shape with no dents in " + what)
 			var middle := Vector2.ZERO
 			for p in outline:
 				middle += p / outline.size()
-			same(guide._box.grow(-8).has_point(middle) or Rect2(guide._next.position, guide._next.size).has_point(middle), false, "He covers what he points at in " + what)
+			same(guide._covers(middle), false, "He covers what he points at in " + what)
 		same(Rect2(Vector2.ZERO, game.size).encloses(guide._box), true, "All of him on the screen in " + what)
 		same(game.fight.can_act(), false, "The fight waits for " + what)
 		await _shot("%s-%s-%d" % [shape, id, n])
 		guide._next.pressed.emit()
 	await process_frame
 	same([id in guide.heard, guide.up], [true, false], "Once only: " + what)
+	# The same again, but doing what he says instead of pressing Next.
+	guide.heard.erase(id)
+	guide._turn = []
+	if not Array(Words.COMMANDER[id][-1][0].split("+", false)).any(func(part: String) -> bool: return part in guide.PRESSED) or not await _until(func() -> bool: return guide.up):
+		return
+	while guide._pages.size() > 1:
+		guide._go_on()
+	await process_frame
+	await process_frame
+	if guide._shapes(true).is_empty(): # no card to play next outside the first fight
+		return guide._go_on()
+	_press(Vector2(game.size.x / 2, 2), true) # somewhere dark
+	_press(Vector2(game.size.x / 2, 2), false)
+	same(guide.up, true, "The dark does nothing in " + what)
+	var thing: PackedVector2Array = guide._shapes(true)[-1]
+	var at: Vector2 = (thing[0] + thing[2]) / 2
+	var last: String = Words.COMMANDER[id][-1][0].get_slice("+", Words.COMMANDER[id][-1][0].count("+"))
+	var before: int = game.state.hash()
+	_press(at, true)
+	same([guide.up, id in guide.heard], [false, true], "A press closes him: " + what)
+	match last:
+		"hand", "shield", "next":
+			same(game.fight.hand.pick >= 0, true, "The card is picked up: " + what)
+			_drag(at, at - Vector2(0, 90))
+			_press(at - Vector2(0, 90), false)
+			same(game.state.hash() != before, true, "The same swipe plays it: " + what)
+		"end", "out":
+			_press(at, false)
+			same(game.state.hash() != before, true, "The button works: " + what)
+		"foe":
+			_press(at, false)
+			same(game.fight.intel.shown >= 0, true, "The threat's attacks open: " + what)
+		"exits", "marked":
+			_press(at, false)
+			same(game.map._picked.is_empty(), false, "The room is picked: " + what)
+		"picks":
+			_press(at, false)
+			same(game.prizes._on >= 0, true, "The prize is picked: " + what)
+	await _until(func() -> bool: return not game.fight.playback.busy and game.fight.playback.landing.is_empty(), 20.0)
+	await _wait(1.3) # a room that is over says so a moment later
+	await _until(func() -> bool: return not game.wipe.busy)
+
+
+func _press(at: Vector2, down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = down
+	event.position = at
+	event.global_position = at
+	root.push_input(event, true)
+
+
+func _drag(from: Vector2, to: Vector2) -> void:
+	for k: float in [0.3, 0.6, 1.0]:
+		var event := InputEventMouseMotion.new()
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT
+		event.position = from.lerp(to, k)
+		event.global_position = event.position
+		event.relative = (to - from) * 0.3
+		root.push_input(event, true)
 
 
 ## A new player, from New game to the second room. He has to come up by himself.

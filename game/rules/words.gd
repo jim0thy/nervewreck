@@ -14,30 +14,31 @@ const ABOUT := """**Panic is damage.** Up to ×5 at 90.
 **Scrap** buys things from Traders."""
 
 ## What the mission commander says, each once ever, the first time it matters. The ones that come
-## first here go first. Each page is [what it points at, his words]. guide.gd knows when each fits,
+## first here go first. Each page is [what it points at, his words]. If those words ask for something
+## that can be pressed, point at that too, after a +, so that the player can do it straight away. guide.gd knows when each fits,
 ## what the names in braces stand for, and where things are on the screen. Keep them short.
 const COMMANDER := {
-	"last": [["health", "One health left. You get this one turn, with extra oxygen. Win it now or the run is over."]],
-	"dying": [["health", "Listen! {damage} damage is coming and you have {health} health. Block it, stop an attack or kill something."]],
+	"last": [["health+hand", "One health left. You get this one turn, with extra oxygen. Win it now or the run is over."]],
+	"dying": [["health+hand", "Listen! {damage} damage is coming and you have {health} health. Block it, stop an attack or kill something."]],
 	"breaking": [
 		["crew", "We’re about to lose the {who}! Panic is {panic}, and what’s coming takes it to {limit}. Then they break."],
-		["panic", "Bring panic down, or stop the attack. An attack breaks whoever acted last."]],
+		["panic+hand", "Bring panic down, or stop the attack. An attack breaks whoever acted last."]],
 	"lost": [["crew", "The {who} is gone, and most of their cards too. Carry on with who’s left. Lose everyone who can panic and it’s over."]],
 	"hello": [
 		["", "Mission commander here. I’ll be on your radio until you know your way around."],
 		["foe", "That’s a {foe}. The tag over it is its next attack: {attack}."],
 		["health", "This is your health. The whole crew shares it. If it hits zero, you’re dead."],
-		["panic", "This is panic. Stress makes your crew hit harder. Right now, every hit counts ×{times}."]],
-	"edge": [["panic", "Careful. At {limit}, someone breaks, and you lose them and their cards. This shot takes you to {after}."]],
+		["panic+next", "This is panic. Stress makes your crew hit harder. Right now, every hit counts ×{times}.{go}"]],
+	"edge": [["panic+next", "Careful. At {limit}, someone breaks, and you lose them and their cards. This shot takes you to {after}."]],
 	"nest": [
 		["", "This is a nest. You’re here to steal, not to fight. Break an egg to take the prize inside."],
 		["out", "The number on an egg is its turns until it hatches. Get out before the Matron comes back."]],
 	"boss": [["rule", "That’s the boss of this deck. It has a rule of its own, up here. Beat it and you move on."]],
 	"room": [["rule", "This room makes trouble of its own. {name}: {rule}."]],
-	"oxygen": [["air", "Cards cost oxygen. The blue number on a card is its price. You get a new supply every turn."]],
+	"oxygen": [["air+hand", "Cards cost oxygen. The blue number on a card is its price. You get a new supply every turn."]],
 	"end": [["end", "You can’t play anything else. End your turn. They’ll attack, then you draw new cards."]],
-	"runner": [["foe", "A runner! It won’t hurt you, but it carries rare prizes. Kill it before it gets away."]],
-	"charge": [["foe", "It’s charging up a big attack. Deal {charge} damage to it this turn and the attack stops."]],
+	"runner": [["foe+hand", "A runner! It won’t hurt you, but it carries rare prizes. Kill it before it gets away."]],
+	"charge": [["foe+hand", "It’s charging up a big attack. Deal {charge} damage to it this turn and the attack stops."]],
 	"panics": [["foe", "Not every attack draws blood. This one scares your crew: +{fright} panic."]],
 	"block": [["shield", "{damage} damage is coming. {card} blocks some of it, but only until your next turn."]],
 	"limit": [["panic", "You’re hitting hard now, but watch it. At {limit} panic, someone breaks and you lose them."]],
@@ -55,10 +56,10 @@ const COMMANDER := {
 	"read": [["hand", "Tap a card to see what it would do right now. Nothing happens until you play it."]],
 	"map": [["exits", "This is the ship. The {boss} waits at the far end. Tap a room to see what’s inside, then go in."]],
 	"hazard": [["marked", "See the yellow mark? That room has a hazard. Tap it to find out what kind."]],
-	"shop": [["", "A Trader. They take the scrap you pick up. If you’re short, you can pay with panic in your next fight."]],
-	"weld": [["", "A weld turns two of your cards into one stronger card. You lose the two you started with."]],
-	"relic": [["", "Relics aren’t cards. Take one and it works by itself for the whole run."]],
-	"prize": [["", "Good work. Pick a new card. It stays in your deck for the rest of this run."]],
+	"shop": [["picks", "A Trader. They take the scrap you pick up. If you’re short, you can pay with panic in your next fight."]],
+	"weld": [["picks", "A weld turns two of your cards into one stronger card. You lose the two you started with."]],
+	"relic": [["picks", "Relics aren’t cards. Take one and it works by itself for the whole run."]],
+	"prize": [["picks", "Good work. Pick a new card. It stays in your deck for the rest of this run."]],
 }
 
 

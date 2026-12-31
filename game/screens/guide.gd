@@ -1,9 +1,11 @@
 extends Control
 ## The mission commander, who teaches the game over the radio while it is played. Each lesson in
 ## Words.COMMANDER comes up once ever, when it first matters. Everything waits while he talks:
-## the screen goes dark except for what he means, and only Next goes on.
+## the screen goes dark except for what he means. Next goes on, and so does doing what he says:
+## a press on something lit goes straight through to it.
 ## _fits() decides when a lesson comes and _about() what it points at.
 
+const PRESSED := ["foe", "end", "out", "shield", "hand", "next", "exits", "marked", "picks"] ## what does something when it is pressed
 const FACE := Vector2(112, 124) ## his picture
 const URGENT := ["last", "dying", "breaking", "lost"] ## these may come at any point in a turn
 const SIZE := 21 ## of the lettering
@@ -71,7 +73,7 @@ func _free() -> bool:
 	if not main._loaded or main.title.visible or main.sheet.visible or main.moment.visible or main.wipe.busy or main.fight.playback.gone.visible or main.toast.visible or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		return false
 	if main.prizes.up:
-		return not main.prizes.busy
+		return main.prizes.settled()
 	if main.map.visible:
 		return main.map._walk < 0
 	return main.fight.visible and main.fight.can_act() and main.fight.hand.pick < 0 and not main.fight.effects.announcing()
@@ -186,6 +188,7 @@ func _facts(id: String, s: Dictionary, cast: Dictionary) -> Dictionary:
 		facts.after = Rules.worth(s, "shotgun").panic
 	if id == "block":
 		facts.card = Data.CARDS[_shield(s)].name
+	facts.go = " Swipe %s up to raise it." % Data.CARDS[Rules.lesson_card(s)].name if Rules.lesson_card(s) else ""
 	var at := _foe("foe" if id == "hello" else id, s)
 	if at >= 0:
 		var t: Dictionary = s.threats[at]
@@ -198,13 +201,20 @@ func _facts(id: String, s: Dictionary, cast: Dictionary) -> Dictionary:
 
 # What he points at
 
-## The outlines of what this page is about, on the screen.
+## The outlines of what this page is about, on the screen. live leaves only what can be pressed.
+func _shapes(live := false) -> Array:
+	var all := []
+	for what: String in _pages[0][0].split("+", false):
+		if not live or what in PRESSED:
+			all.append_array(_about(what))
+	return all
+
+
 func _about(what: String) -> Array:
 	var s: Dictionary = main.state
 	var fight: Control = main.fight
 	var frame := func(part: Control, less := 0.0) -> PackedVector2Array: return part.get_global_transform() * Look.cut(Rect2(Vector2.ZERO, part.size - Vector2(0, less)), 4)
 	match what:
-		"": return []
 		"foe": return [fight.threats[_foe("foe" if lesson in ["hello", "list"] else lesson, s)].tag_shape()]
 		"health": return [frame.call(fight.vitals)]
 		"panic": return [frame.call(fight.gauge)]
@@ -219,7 +229,9 @@ func _about(what: String) -> Array:
 			var who: Array = Rules.forecast(s).breaks if lesson == "breaking" else [s.stats.breaks[-1]]
 			return who.map(func(w: String) -> PackedVector2Array: return fight.crew.outline(w)).filter(func(shape: PackedVector2Array) -> bool: return not shape.is_empty())
 		"shield": return [fight.hand.outline(_shield(s))]
-		"hand": return s.hand.slice(-1).map(func(id: String) -> PackedVector2Array: return fight.hand.outline(id))
+		"hand": return fight.hand.outlines()
+		"next": return [fight.hand.outline(Rules.lesson_card(s))] if Rules.lesson_card(s) else []
+		"picks": return main.prizes.outlines(lesson)
 		"exits": return Rules.exits(s).map(func(at: Array) -> PackedVector2Array: return main.map.outline(at[0], at[1]))
 		"marked": return _marked().map(func(at: Array) -> PackedVector2Array: return main.map.outline(at[0], at[1]))
 	return []
@@ -254,8 +266,38 @@ func _go_on() -> void:
 	if _pages:
 		_page()
 		return
+	_finish()
+
+
+func _finish() -> void:
 	heard.append(lesson)
 	_done()
+
+
+## A press on something lit is the start of doing it, so he gets out of the way before it lands:
+## the same touch can swipe a card. While he has more to say, it only brings that on.
+func _input(event: InputEvent) -> void:
+	if not up or not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed) or _covers(event.position):
+		return
+	if not _shapes(true).any(func(shape: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(event.position, _around(shape, 5))):
+		return
+	if _pages.size() > 1:
+		get_viewport().set_input_as_handled()
+		Sounds.play("tap")
+		_go_on()
+		return
+	var button: Button = {"end": main.fight.end, "out": main.fight._out}.get(_pages[0][0])
+	_finish()
+	if button: # it only takes a press if it was under the thumb beforehand, which he was instead
+		get_viewport().set_input_as_handled()
+		button.button_down.emit()
+		button.button_up.emit()
+		button.pressed.emit()
+
+
+## Whether his face, his words or his buttons are at this place.
+func _covers(at: Vector2) -> bool:
+	return Rect2(_box.position, _box.size - Vector2(0, 52)).has_point(at) or _next.get_rect().has_point(at) or _off.get_rect().has_point(at)
 
 
 ## No more lessons, until they are turned back on in Settings.
@@ -272,6 +314,8 @@ func _done() -> void:
 	lesson = ""
 	_quiet = 0
 	hide()
+	main.fight.locked = main.prizes.up # at once, for a press that is on its way
+	main.fight.hand.enabled = main.fight.can_act()
 	main.save()
 
 
@@ -282,7 +326,7 @@ func _gui_input(event: InputEvent) -> void:
 
 ## Works out where he goes: out of the way of what he points at, and near the thumb if he can be.
 func _lay() -> void:
-	var shapes := _about(_pages[0][0])
+	var shapes := _shapes()
 	var now := [shapes, size, _safe, minf(_since, 0.3), _talking(), _hop(), _pages]
 	if now == _drawn:
 		return
@@ -290,20 +334,21 @@ func _lay() -> void:
 	var wide := minf(_safe.size.x - 16, 470)
 	_lines = Look.wrap(_pages[0][1], SIZE, wide - FACE.x - 34)
 	var tall := maxf(FACE.y + 22, 24 + _lines.size() * (SIZE + 3)) + 48
-	var mark := Rect2()
-	for shape: PackedVector2Array in shapes:
-		for p in shape:
-			mark = mark.expand(p) if mark.has_area() else Rect2(p, Vector2(1, 1))
-	mark = mark.grow(14) if shapes else mark
+	var marks: Array = shapes.map(func(shape: PackedVector2Array) -> Rect2: return _bounds(shape).grow(12))
 	var foot := minf(_safe.end.y, size.y - 12) - tall - 4
 	var left := _safe.position.x + 8
 	var right := _safe.end.x - wide - 8
-	var spots := [Vector2(left, foot), Vector2(right, foot), Vector2(left, mark.position.y - tall), Vector2(left, mark.end.y), Vector2(left, _safe.position.y + 8), Vector2(right, _safe.position.y + 8)]
+	var top := _safe.position.y + 8
+	var spots := [Vector2(left, foot), Vector2(right, foot)]
+	for mark: Rect2 in marks:
+		for x: float in [left, right]:
+			spots.append_array([Vector2(x, mark.position.y - tall), Vector2(x, mark.end.y)])
+	spots.append_array([Vector2(left, top), Vector2(right, top)])
 	var best: Vector2 = spots[0]
 	var least := INF
 	for at: Vector2 in spots:
-		var place := Rect2(Vector2(at.x, clampf(at.y, _safe.position.y + 8, maxf(foot, _safe.position.y + 8))), Vector2(wide, tall))
-		var over := place.intersection(mark).get_area() if shapes else 0.0
+		var place := Rect2(Vector2(at.x, clampf(at.y, top, maxf(foot, top))), Vector2(wide, tall))
+		var over: float = marks.reduce(func(sum: float, mark: Rect2) -> float: return sum + place.intersection(mark).get_area(), 0.0)
 		if over < least:
 			least = over
 			best = place.position
@@ -327,11 +372,10 @@ func _draw() -> void:
 	if not up:
 		return
 	var land := 1.0 if Look.still or _pages.is_empty() else ease(minf(1, _since / 0.16), 0.3)
-	var shapes := _about(_pages[0][0])
+	var shapes := _shapes()
 	var lit := shapes.map(func(shape: PackedVector2Array) -> PackedVector2Array: return _around(shape, 5))
 	_draw_dark(lit)
-	for shape: PackedVector2Array in shapes:
-		var line := _around(shape, 5 + _hop() * 0.6)
+	for line: PackedVector2Array in _joined(shapes.map(func(shape: PackedVector2Array) -> PackedVector2Array: return _around(shape, 5 + _hop() * 0.6))):
 		Look.draw_shape(self, line, Look.NONE, Look.INK, 9)
 		Look.draw_shape(self, line, Look.NONE, Look.GOLD, 5)
 	var alarm := _mood == "alarm"
@@ -359,6 +403,29 @@ func _draw() -> void:
 	var plate := Rect2(frame.position.x - 1, frame.end.y - 9, FACE.x + 2, 22)
 	Look.draw_shape(self, Look.cut(plate, 3), Look.GOLD, Look.INK, 3)
 	Look.text(self, plate.get_center(), "Commander", 18, Look.INK, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
+
+
+func _bounds(shape: PackedVector2Array) -> Rect2:
+	var box := Rect2(shape[0], Vector2.ZERO)
+	for p in shape:
+		box = box.expand(p)
+	return box
+
+
+## One outline around things that touch, such as the cards in a hand.
+func _joined(shapes: Array) -> Array:
+	var all: Array = []
+	for shape: PackedVector2Array in shapes:
+		var one := shape
+		var apart: Array = []
+		for other: PackedVector2Array in all:
+			var both := Geometry2D.merge_polygons(one, other)
+			if both.size() == 1:
+				one = both[0]
+			else:
+				apart.append(other)
+		all = apart + [one]
+	return all
 
 
 func _around(shape: PackedVector2Array, far: float) -> PackedVector2Array:
