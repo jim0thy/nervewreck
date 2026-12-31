@@ -11,6 +11,7 @@ var busy := false
 var hurry := false ## the player has tapped to move things along
 var said := "" ## what the current step says
 var card := "" ## the card these steps came from, if it was one
+var _attack := [] # the last threat to act this turn, and its move
 var landing := {} ## the true state while a hit is still counting up on screen
 
 var gone: Control ## the black screen for a break
@@ -22,6 +23,9 @@ func run(steps: Array, played := "") -> void:
 	busy = true
 	card = played
 	hurry = false
+	_attack = []
+	if not played:
+		fight.tally.clear()
 	for step: Dictionary in steps:
 		var before: Dictionary = fight.state
 		if step.hit:
@@ -30,9 +34,11 @@ func run(steps: Array, played := "") -> void:
 		var mood := Rules.curve(fight.state.panic)
 		fight.state = step.state
 		if step.kind == "break":
-			await _break(step.state)
+			await _break(step, before)
 			continue
-		fight.render(fight.threats[before.target].heart() if step.kind in ["hit", "card"] else Vector2.INF)
+		fight.render(_thrown(step, before) if step.kind in ["hit", "card"] else Vector2.INF)
+		if step.by >= 0:
+			_attack = [step.state.threats[step.by].id, step.move]
 		_show(step, before)
 		_surge(mood)
 		fight.moved.emit()
@@ -48,6 +54,16 @@ func run(steps: Array, played := "") -> void:
 		fight.over.emit()
 
 
+## Where the card that made this step flies: to a threat, or to whatever it changes.
+func _thrown(step: Dictionary, before: Dictionary) -> Vector2:
+	var now: Dictionary = step.state
+	if step.kind == "card" and not _still_there(now, before).any(func(i: int) -> bool: return now.threats[i] != before.threats[i]):
+		if now.block > before.block or now.health > before.health:
+			return fight.vitals.global_position + fight.vitals.size * Vector2(0.4, 0.5)
+		return fight.gauge.middle()
+	return fight.threats[before.target].heart()
+
+
 ## Waits, unless the player taps to hurry things along.
 func _hold(seconds: float) -> void:
 	while seconds > 0 and not hurry:
@@ -56,7 +72,31 @@ func _hold(seconds: float) -> void:
 
 
 ## Dead air: no picture, no sound, no heartbeat. Then a whole page of that person snapping.
-func _break(s: Dictionary) -> void:
+func _break(step: Dictionary, before: Dictionary) -> void:
+	var s: Dictionary = step.state
+	var who: String = s.stats.breaks[-1]
+	var top := Rules.limit(before)
+	# First the meter goes over the top, with a word on what did it. Panic falls as they break, so
+	# without this nobody would see it get there.
+	var cause := _culprit(s, before)
+	landing = s
+	fight.state = before.duplicate()
+	fight.state.panic = top
+	fight.render()
+	fight.crew.show_state(fight.state, [who])
+	fight.gauge.burst()
+	if cause:
+		fight.effects.pop(cause[2], "+%d panic" % cause[1], 40, Look.WARN, 0.4)
+	fight.effects.banner(_in_scene(0, 0.62).y, "Panic hits %d" % top, "The %s can’t take any more" % who, Look.RED)
+	fight.effects.flash(_scene_box(), Look.RED, 0.8)
+	fight.shake(1)
+	Sounds.play("fear")
+	Sounds.play("surge5")
+	Sounds.feel("warn")
+	hurry = false
+	await _hold(1.25)
+	landing = {}
+	fight.state = s
 	fight.gauge.flat = true
 	Sounds.dead_air(1.0)
 	Sounds.feel("crush")
@@ -64,8 +104,25 @@ func _break(s: Dictionary) -> void:
 	fight.moved.emit()
 	fight.render()
 	await get_tree().create_timer(1.1).timeout
-	await gone.page(s.stats.breaks[-1], Words.gone(s))
+	await gone.page(who, Words.strain(who, top, cause[0] if cause else "", cause[1] if cause else 0, card != "") + [Words.gone(s)])
 	fight.gauge.flat = false
+	if s.status == "play":
+		fight.effects.pop(fight.gauge.middle() + Vector2(130, -70), "Panic falls to %d" % s.panic, 30, Look.CREAM, 0.8)
+
+
+## What pushed panic over: [its name, how much it added, where it is], or nothing.
+func _culprit(now: Dictionary, before: Dictionary) -> Array:
+	if card:
+		var c: Dictionary = Data.CARDS[card]
+		return [c.name, maxi(c.panic, c.setPanic - before.panic), fight.gauge.middle() + Vector2(110, 0)]
+	for i: int in before.threats.size(): # its attack is only on record once it is over
+		var t: Dictionary = before.threats[i]
+		if t.hp > 0 and now.threats[i].id == t.id and now.threats[i].step != t.step and Rules.move(t).panic:
+			return ["The " + Data.THREATS[t.id].name, Rules.move(t).panic, fight.threats[i].heart()]
+	if _attack and _attack[1].get("panic", 0):
+		var at: int = before.threats.find_custom(func(t: Dictionary) -> bool: return t.id == _attack[0])
+		return ["The " + Data.THREATS[_attack[0]].name, _attack[1].panic, fight.threats[maxi(0, at)].heart()]
+	return []
 
 
 ## A hit before it lands: panic moves, the base number appears, the multiplier slams into it, and it counts up.
@@ -206,6 +263,12 @@ func _show(step: Dictionary, before: Dictionary) -> void:
 	var effects: Control = fight.effects
 	var tank: Vector2 = fight.air.global_position + Vector2(40, -18)
 	var hit := _show_wounds(step, before)
+	if step.by < 0 and now.turn == before.turn and step.kind != "turn":
+		var done := 0
+		for i: int in _still_there(now, before):
+			done += maxi(0, before.threats[i].hp - now.threats[i].hp) + maxi(0, before.threats[i].shell - now.threats[i].shell)
+		if card and (done or now.chain > before.chain):
+			fight.tally.add(done, now.chain)
 	if hit:
 		var p := minf(1, hit / 70.0)
 		Sounds.shot(p)
@@ -263,7 +326,6 @@ func _show(step: Dictionary, before: Dictionary) -> void:
 			effects.pop(tank, "+%d" % (now.oxygen - before.oxygen), 34)
 			Sounds.play("air")
 		if now.chain > 1 and now.chain > before.chain:
-			effects.pop(fight.air.team_spot() - Vector2(0, 34), "Chain %d" % now.chain, 30, Look.GOLD)
 			Sounds.note("link", NOTES[mini(now.chain, 9)])
 	if step.by >= 0:
 		_show_attack(step, before, tank)
@@ -322,6 +384,7 @@ func _show_wounds(step: Dictionary, before: Dictionary) -> int:
 			Sounds.play("guard")
 		var full: int = maxi(step.hit.damage, lost) if step.hit and step.hit.at in [Turn.EVERYONE, i] else lost + soaked
 		biggest = maxi(biggest, full)
+		effects.ring(at, Look.GOLD if full >= 60 else Look.ORANGE if full >= 25 else Look.TEXT, 54 + minf(110, full * 1.2))
 		effects.pop(at, str(full), 40 + mini(64, int(full * 0.8)), Look.GOLD if full >= 60 else Look.CREAM)
 		if t.hp > 0:
 			threat.flinch(minf(1, full / 50.0))

@@ -5,6 +5,7 @@ extends Part
 var _bits: Array = [] # [place, speed, colour, life, full life]
 var _shards: Array = [] # [texture, corners, place, speed, spin, corners in the texture]
 var _shard_time := 0.0
+var _rings: Array = [] # [place, colour, age, size, turn]
 var _slash := 0.0
 var _slash_flip := false
 var _slash_box := Rect2()
@@ -17,12 +18,15 @@ func _process(delta: float) -> void:
 		bit[0] += bit[1] * delta * (bit[3] / bit[4]) * 2
 		bit[3] -= delta
 	_bits = _bits.filter(func(bit: Array) -> bool: return bit[3] > 0)
+	for ring_: Array in _rings:
+		ring_[2] += delta
+	_rings = _rings.filter(func(ring_: Array) -> bool: return ring_[2] < 0.3)
 	_shard_time += delta
 	if _shard_time > 0.9:
 		_shards = []
 	_slash = move_toward(_slash, 0, delta / 0.26)
 	_flash.a = move_toward(_flash.a, 0, delta * 3)
-	refresh([_flash.a, _slash, _bits.size(), _shard_time if _bits or _shards else 0.0])
+	refresh([_flash.a, _slash, _bits.size(), _rings.map(func(ring_: Array) -> float: return ring_[2]), _shard_time if _bits or _shards else 0.0])
 
 
 func _draw() -> void:
@@ -40,6 +44,16 @@ func _draw() -> void:
 			for part: Array in [[Look.INK, 0.042], [Look.TEXT, 0.024]]:
 				var side := Vector2(part[1] * b.size.x, 0)
 				draw_colored_polygon(PackedVector2Array([a, middle + side, far, middle - side]), Color(part[0], minf(1, _slash * 1.8)))
+	for ring_: Array in _rings:
+		var t: float = ring_[2] / 0.3
+		var out: float = ring_[3] * (0.45 + 0.75 * ease(t, 0.3))
+		if t < 0.62: # a jagged star that is gone almost at once
+			var star := PackedVector2Array()
+			for i in 22:
+				star.append(ring_[0] + Vector2.from_angle(ring_[4] + TAU * i / 22) * out * (1.0 if i % 2 else 0.6 - 0.2 * t) * (0.86 + 0.14 * sin(i * 5.3 + ring_[4] * 9)))
+			Look.draw_shape(self, star, Look.TEXT if t < 0.16 else ring_[1], Look.INK, 6 * (1 - t))
+		else:
+			draw_arc(ring_[0], out * 0.95, 0, TAU, 30, Color(ring_[1], 1 - t), 7 * (1 - t) + 1, true)
 	for bit: Array in _bits:
 		var long: float = 13 * maxf(0.3, bit[3] / bit[4])
 		var way: Vector2 = bit[1].normalized() * long
@@ -61,6 +75,12 @@ func slash(box: Rect2, flip: bool) -> void:
 		_slash = 1.0
 		_slash_flip = flip
 		_slash_box = Rect2(box.position + box.size * Vector2(0.12, 0.08), box.size * Vector2(0.76, 0.84))
+
+
+## Something lands: a comic star for a moment. wide is how far it reaches.
+func ring(at: Vector2, colour: Color, wide := 62.0) -> void:
+	if not Look.still:
+		_rings.append([at, colour, 0.0, wide, randf() * TAU])
 
 
 func sparks(at: Vector2, colour: Color, count: int, far: float) -> void:

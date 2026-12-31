@@ -10,6 +10,7 @@ from crew import SECOND, SUIT, crew, snap
 from cards import CARDS, MARKS, ROOMS
 from scenes import SCENES, deck
 from title import LAUNCH, TITLE
+from trader import trader
 
 HERE = pathlib.Path(__file__).parent
 OUT = HERE.parent / 'game' / 'art'
@@ -26,6 +27,7 @@ for n, f in CARDS.items(): ART['card-' + n] = (f, (-40, -32, 80, 64), 4)
 for n, f in MARKS.items(): ART['mark-' + n] = (f, (-12, -12, 24, 24), 5)
 for n, f in ROOMS.items(): ART['map-' + n] = (f, (-14, -14, 28, 28), 5)
 for n, f in SCENES.items(): ART['scene-' + n] = (f, (0, 0, 600, 340), 2.5)
+for n in ('calm', 'glad', 'keen'): ART['trader-' + n] = (lambda n=n: trader(n), (-125, -115, 250, 235), 2.6)
 for n, (f, view, k) in TITLE.items(): ART['title-' + n] = (f, view, k)
 ART['launch'] = LAUNCH
 for n in (1, 2, 3): ART['deck-%d' % n] = (lambda n=n: deck(n), (0, 0, 390, 560), 2.6)

@@ -5,6 +5,9 @@ var state := {}
 var view := {} # the state the picked card would lead to
 var breaks := false
 var flat := false
+var _next := 0 # where ending the turn would leave it
+var _doom := false # and that would break someone
+var _ahead := false
 var bleed := Vector2.ZERO ## how far the panel runs on to the left and right
 var _shown := 0.0
 var _since_beat := 1.0
@@ -15,12 +18,15 @@ var _acted := 0.0
 var _back := layer(_draw_back, true) # the panel and the heartbeat, which moves all the time
 
 
-func show_state(now: Dictionary, then: Dictionary, will_break: bool) -> void:
+func show_state(now: Dictionary, then: Dictionary, will_break: bool, cast := {}) -> void:
 	if state.is_empty():
 		_shown = now.panic
 	state = now
 	view = then
 	breaks = will_break
+	_doom = not cast.get("breaks", []).is_empty()
+	_next = Rules.limit(now) if _doom else cast.get("panic", then.panic)
+	_ahead = not cast.is_empty()
 	queue_redraw()
 	_back.queue_redraw()
 
@@ -62,7 +68,11 @@ func _process(delta: float) -> void:
 	_points = _points.slice(-ceili(size.x / 6))
 	if _burst != burst_before:
 		_back.queue_redraw()
-	refresh([_shown, _burst, _acted, minf(_since_beat, 0.24)])
+	refresh([_shown, _burst, _acted, minf(_since_beat, 0.24), _doom and _lit()])
+
+
+func _lit() -> bool:
+	return not Look.still and Look.blink(500, 250)
 
 
 func _draw_back() -> void:
@@ -96,21 +106,35 @@ func _draw() -> void:
 		words += " to %d" % top
 	elif then != state.panic:
 		words += " to %d (×%d)" % [then, Rules.mult(view)]
+	elif _ahead and _next != state.panic:
+		words += ", %d next" % _next
 	Look.text(self, Vector2(100, 18), words, 23, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, 0, true)
 	_draw_devices(108 + Look.measure(words, 23, true))
 
-	var bar := Rect2(100, 32, size.x - 114, 20)
-	var k := bar.size.x / top
-	draw_rect(bar, Look.RAISE)
-	var solid := _shown if then == state.panic else minf(_shown, then)
-	if then != state.panic:
-		draw_rect(Rect2(bar.position, Vector2(maxf(0, maxf(_shown, then) * k), bar.size.y)), hot.lerp(Look.TEXT, 0.6))
-	draw_rect(Rect2(bar.position, Vector2(maxf(0, solid * k), bar.size.y)), hot)
+	var bar := Rect2(104, 31, size.x - 122, 21)
+	var shown := _shown / top
+	var parts := []
+	if _ahead and not breaks and _next > maxf(then, _shown): # what the threats are about to add
+		parts.append([minf(1, float(_next) / top), (Look.TEXT if _lit() else Look.RED) if _doom else hot.lerp(Look.RAISE, 0.55)])
+	if then > _shown:
+		parts.append([float(then) / top, hot.lerp(Look.TEXT, 0.6)])
+	parts.append([shown, hot.lerp(Look.TEXT, 0.75) if then < _shown else hot])
+	if then < _shown:
+		parts.append([float(then) / top, hot])
+	Look.meter(self, bar, parts, Look.RAISE)
+	if not Look.still and shown > 0.02: # the edge glows with the heartbeat
+		var glow := maxf(0, 1 - _since_beat / 0.24)
+		draw_colored_polygon(Look.slab(bar, maxf(0, minf(shown, float(then) / top) - 0.035), minf(shown, float(then) / top)), Color(1, 1, 1, 0.3 + 0.6 * glow))
 	for step: Array in Data.RULES.curve:
 		if step[0] > 0:
-			var x: float = bar.position.x + step[0] * k
-			draw_rect(Rect2(x - 2, bar.position.y, 4, bar.size.y), Look.INK)
-			Look.text(self, Vector2(x, 61), "×%d" % Rules.mult_at(state, step[0]), 18, Look.TEXT if state.panic >= step[0] else Look.STEEL, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
+			var part: float = float(step[0]) / top
+			var on_: bool = state.panic >= step[0]
+			var now_: bool = on_ and mood == step[1]
+			draw_colored_polygon(Look.slab(bar, part - 0.006, part + 0.006), Look.INK)
+			var at := Vector2(bar.position.x + part * bar.size.x - 4, 62)
+			if now_:
+				Look.draw_shape(self, Look.cut(Rect2(at.x - 15, 54, 30, 17), 3), hot)
+			Look.text(self, at, "×%d" % Rules.mult_at(state, step[0]), 18, Look.INK if now_ else Look.TEXT if on_ else Look.STEEL, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
 
 
 func _draw_devices(from: float) -> void:

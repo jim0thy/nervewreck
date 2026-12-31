@@ -114,6 +114,11 @@ static func can_leave(s: Dictionary) -> bool:
 	return s.status == "play" and matron_in(s) > 0
 
 
+## Whether ending the turn is all that is left to do.
+static func stuck(s: Dictionary) -> bool:
+	return s.status == "play" and not can_leave(s) and not range(s.hand.size()).any(func(i: int) -> bool: return can_play(s, i))
+
+
 static func can_play(s: Dictionary, i: int) -> bool:
 	return s.status == "play" and i >= 0 and i < s.hand.size() and cost(s, s.hand[i]) <= s.oxygen
 

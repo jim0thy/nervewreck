@@ -154,7 +154,22 @@ def breach():
     for i in range(1,22,2): x,y=p[i]; u=(x-446)/142; v=(y-104)/96; o+=path(poly([(x-v*9,y+u*9),(x+v*9,y-u*9),(x-u*24,y-v*22)]),'#94a4b4',stroke=K,stroke_width=2.6)
     for x,y,a,z in((250,120,20,1),(190,200,-30,1.3),(292,56,60,.8),(130,104,10,.7),(270,230,40,.9)): o+=g(path(poly([(-13,-6),(4,-10),(14,2),(-3,9)]),'#94a4b4',stroke=K,stroke_width=2.6),f'translate({x} {y}) rotate({a}) scale({z})')+path(limb([(x-50,y+22),(x-18,y+8)],[.6,3]),'#fffaf0',opacity=.7)
     return o
-SCENES=dict(corridor=corridor,cabins=cabins,bridgeway=bridgeway,nest=nest,cargo=cargo,quarters=quarters,command=command,steam=steam,cold=cold,thin=thin,fuel=fuel,breach=breach)
+def stall():
+    """The Trader's corner: shelves of salvage and lamps on wires."""
+    o=sh(box(0,0,600,340),.12)
+    for y in(96,190,284): o+=sh(box(-10,y,620,11),.75)+sh(box(-10,y+11,620,16),.25)
+    R=random.Random(4)
+    for y in(96,190,284):
+        x=-6
+        while x<600:
+            w=R.uniform(16,46); h=R.uniform(18,66); k=R.randrange(4)
+            d=box(x,y-h,w,h,3) if k<2 else curve([(x,y),(x+w*.1,y-h*.6),(x+w*.35,y-h),(x+w*.65,y-h),(x+w*.9,y-h*.6),(x+w,y)]) if k==2 else oval(x+w/2,y-w/2,w/2,w/2)
+            o+=sh(d,R.uniform(.3,.6))+st(d,3,.7)
+            if k==0: o+=st(f'M{f(x)} {f(y-h*.5)}H{f(x+w)}',2.4,.6)
+            x+=w+R.uniform(2,22)
+    for x,y in((70,46),(210,30),(390,34),(534,50)): o+=st(f'M{x} -4V{y}',3,.9)+path(poly([(x-20,y+14),(x-8,y),(x+8,y),(x+20,y+14)]),K)+path(oval(x,y+17,9,8),'#fff0b0',stroke=K,stroke_width=2.6)+path(poly([(x-20,y+22),(x+20,y+22),(x+70,340),(x-70,340)]),'#fff0b0',opacity=.07)
+    return o
+SCENES=dict(stall=stall,corridor=corridor,cabins=cabins,bridgeway=bridgeway,nest=nest,cargo=cargo,quarters=quarters,command=command,steam=steam,cold=cold,thin=thin,fuel=fuel,breach=breach)
 # ---- the ship from above, 390 by 560, with nine rows of three rooms
 def deck(n):
     c=[('#26323e','#4a6272','#8fb0ba'),('#2c1f44','#5a4484','#a892d8'),('#3a1420','#7e2c3c','#d8707a')][n-1]; tr=['#f0a828','#62c2a4','#ffc62e'][n-1]; o=''

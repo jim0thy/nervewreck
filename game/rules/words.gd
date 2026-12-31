@@ -1,20 +1,30 @@
 class_name Words
 ## Every sentence that is put together from the numbers.
 
-const ABOUT := """**Panic multiplies your damage**, up to ×5 at 90. A card's panic lands before its hit.
-**At {limit} someone breaks.** It is whoever acted last, and their cards are gone for the rest of the run. The others pick up two of the basic ones. The Android can’t break.
-**Close call:** once a fight, end a turn at 90 or more and get through it unbroken for +1 oxygen.
-**All together:** when all three crew act in one turn, every threat takes 3 damage for each card played so far. Lose someone and you lose this too.
-**Break the attack:** a threat’s strongest attack charges for a turn. Deal the damage shown before you end the turn and it is stopped.
-**Last breath:** once a run, a hit that would kill you leaves you on 1 health with one turn to win the fight.
-**The Runner** never attacks, but it escapes in three turns with rare prizes.
-**Hazards:** some corridors change the fight. The map shows which before you go in.
-**Nests** are raids. Break an egg to take the prize inside it before it hatches. Get out on any turn with what you have. After five turns a Matron comes back.
-**Bosses** each have a rule of their own, and at half health they change form.
-**Scrap** is your pay for a fight. Close calls, broken attacks and big overkills pay extra. Spend it at a Trader.
-A kill gives back 1 oxygen. Tap a threat to see every attack it has.
-Hold a card to see what it does. Swipe it up to play it, or tap it twice. The tag over a threat is what it does when you end your turn. The ship has three decks, and something waits at the top of each.
-When a run ends, you choose one thing you were carrying and start the next one with it."""
+## The rules, for anyone who looks them up. Everyone else meets them one at a time, in TIPS.
+const ABOUT := """**Panic is damage.** Up to ×5 at 90.
+**At {limit} someone breaks,** and their cards go too. It is whoever played the card that did it, or whoever acted last if a threat did.
+**Close call.** End a turn at 90 or more, unbroken: +1 oxygen.
+**All together.** All three crew in one turn: a bonus hit on every threat.
+**Kills** give back 1 oxygen.
+**Charged attacks** stop if you deal enough damage in time.
+**Runners** escape in three turns. They carry rare prizes.
+**Nests** are raids. Break eggs for prizes and leave before the Matron.
+**Last breath.** Once a run, a deadly hit gives you one more turn to win.
+**Scrap** buys things from Traders."""
+
+## Each is shown once ever, the first time it matters. coach.gd decides when.
+const TIPS := {
+	"attack": "This is what it does next",
+	"end": "Nothing left to play. End your turn",
+	"limit": "Panic at {limit} costs you a crew member",
+	"charge": "Hit it for {n} to stop this attack",
+	"runner": "It has rare prizes. Don’t let it go",
+	"egg": "Break an egg to take what’s inside",
+	"close": "Survive this turn for +1 oxygen",
+	"team": "Use all three crew for a bonus hit",
+	"hold": "Hold a card to read it",
+}
 
 
 static func signed(n: int) -> String:
@@ -112,7 +122,7 @@ static func haul(s: Dictionary) -> String:
 
 ## What a card or relic does, in full.
 static func about(id: String) -> String:
-	return sentence(Data.CARDS[id]) if Data.CARDS.has(id) else prize(id).text
+	return sentence(id) if Data.CARDS.has(id) else prize(id).text.trim_suffix(".") + "."
 
 
 ## What a card would do now: big and small go on the card, long is the sentence.
@@ -124,7 +134,7 @@ static func effect(s: Dictionary, i: int) -> Dictionary:
 		return face # the room is over
 	var w := Rules.worth(s, id)
 	if w.breaks:
-		face.merge({"big": "Breaks", "small": "the " + c.crew, "long": "breaks the %s, no effect" % c.crew, "fatal": true}, true)
+		face.merge({"big": "Breaks", "small": signed(w.panic - s.panic) + " panic", "long": "%s panic makes %d. Whoever plays it breaks" % [signed(w.panic - s.panic), w.panic], "fatal": true}, true)
 		return face
 	var bits := [] # [on the card, in the sentence]
 	if c.device:
@@ -198,6 +208,44 @@ static func outlook(s: Dictionary, cast: Dictionary) -> Dictionary:
 	return {"words": words, "bad": bad}
 
 
+## What is about to go badly wrong, if anything: { kind, title, words }. then is the run once
+## the picked card is played, and cast is what ending the turn after that would do.
+static func peril(s: Dictionary, then: Dictionary, cast: Dictionary) -> Dictionary:
+	var top := Rules.limit(s)
+	if then.stats.breaks.size() > s.stats.breaks.size():
+		if then.status == "lost":
+			return {"kind": "dead", "title": "This ends the run", "words": "Panic hits %d and nobody is left" % top}
+		return {"kind": "break", "title": "This breaks the " + then.stats.breaks[-1], "words": "Panic hits %d. You lose their cards" % top}
+	if cast.is_empty() or cast.clears:
+		return {}
+	var stuck := Rules.stuck(then) # then there is no use in saying what would help
+	if s.last:
+		return {"kind": "last", "title": "Last breath", "words": "Nothing left to play" if stuck else "Get out now, or the run ends" if Rules.can_leave(then) else "Win this turn, or the run ends"}
+	if cast.dead or cast.last:
+		var raw := then.duplicate()
+		raw.merge({"health": 999, "max": 999}, true)
+		var short: int = Rules.forecast(raw).damage - then.health + 1
+		var way := "Get out, or block %d more" % short if Rules.can_leave(then) else "Block %d more, or stop an attack" % short
+		if cast.last:
+			return {"kind": "last", "title": "You’re about to die", "words": "But you get one last turn to win" if stuck else way + ". One last breath left"}
+		return {"kind": "dead", "title": "You die this turn", "words": "Nothing left to play" if stuck else way}
+	if cast.breaks:
+		if cast.breaks.size() >= Rules.humans(then).size():
+			return {"kind": "dead", "title": "The run ends this turn", "words": "Panic hits %d and nobody is left" % top}
+		var more := 0
+		for t: Dictionary in Rules.living(then):
+			more += 0 if t.stunned else Rules.move(t).panic
+		return {"kind": "break", "title": "The %s is about to break" % " and ".join(cast.breaks), "words": "Panic %d, and +%d is coming. They acted last" % [then.panic, more]}
+	return {}
+
+
+## Why someone broke: what pushed panic over, and why it was them. own is whether it was a card
+## of theirs.
+static func strain(who: String, limit: int, cause: String, more: int, own: bool) -> Array:
+	return ["Panic hit %d. %s added %d." % [limit, cause, more] if cause and more > 0 else "Panic hit %d." % limit,
+		("The %s played it, so they broke." if own else "The %s acted last, so they broke.") % who]
+
+
 ## An attack in symbols, for over a threat's head: [[picture, text], ...].
 static func marks(m: Dictionary, times: int) -> Array:
 	var n: int = m.damage * (times if m.fear else 1)
@@ -231,70 +279,75 @@ static func gone(s: Dictionary) -> String:
 	var who: String = s.stats.breaks[-1]
 	if s.status == "lost":
 		return "The %s is gone, and so is the run." % who
-	return "Their cards go too. You pick up their %s." % [listed(Data.CREW[who].leaves.map(func(id: String) -> String: return Data.CARDS[id].name))]
+	return "Their cards are gone. You pick up their %s." % [listed(Data.CREW[who].leaves.map(func(id: String) -> String: return Data.CARDS[id].name))]
 
 
-## A card's full rules, away from a fight.
-static func sentence(c: Dictionary) -> String:
+## What a card does, away from a fight: the main thing in big and small, and the rest in notes.
+static func gist(id: String) -> Dictionary:
+	var c: Dictionary = Data.CARDS[id]
 	var d: Dictionary = c.device
-	var twice := ", doubled below 40 panic" if c.calm or (d and d.calm) else ""
-	var bits := PackedStringArray()
+	var to_all := " to all" if c.all else ""
+	var bits := [] # [big, small]
 	if d:
-		var each := PackedStringArray()
-		if d.damage: each.append("%d damage%s%s%s" % [d.damage, _all(d.all), ", times your multiplier" if d.hot else "", twice])
-		if d.panic: each.append(signed(d.panic) + " panic")
-		if d.block: each.append("block %d" % d.block)
-		if d.air: each.append("%d more oxygen" % d.air)
-		bits.append("every turn this fight: " + ", ".join(each))
-	if c.damage: bits.append("%d damage%s%s" % [c.damage, _all(c.all), " at any panic" if c.flat else twice if c.calm else ", times your multiplier"])
-	if c.per.has("chain"): bits.append("%d more damage for each card already played this turn" % c.per.chain)
-	if c.per.has("device"): bits.append("%d more damage for each device running" % c.per.device)
-	if c.per.has("hurt"): bits.append("%d more damage for every 4 health you are missing" % c.per.hurt)
-	if c.finish: bits.append("double damage to a threat at half health or less")
-	if c.stagger > 1: bits.append("counts ×%d towards breaking an attack" % c.stagger)
-	if c.pierce: bits.append("goes straight through a shell")
-	if c.mark: bits.append("everything that hits one threat this turn does %d more" % c.mark)
-	if c.stun: bits.append("%s threat loses its next turn" % ("every" if c.all else "one"))
-	if c.block: bits.append("block %d%s%s" % [c.block, twice, ", and 1 more for every 10 panic" if c.numb else ""])
-	if c.heal: bits.append("heal %d" % c.heal)
-	if c.setPanic >= 0: bits.append("set panic to %d" % c.setPanic)
-	if c.panic: bits.append(signed(c.panic) + " panic")
-	if c.fire: bits.append("all your devices act at once")
-	if c.air: bits.append("gain %d oxygen" % c.air)
-	if c.draw: bits.append("draw %d" % c.draw)
-	if c.pain: bits.append("costs you %d health, but never your last" % c.pain)
-	if c.debt: bits.append("%d %s oxygen next turn" % [absi(c.debt), "less" if c.debt > 0 else "more"])
-	if c.once: bits.append("works once a fight")
-	var words := "; ".join(bits)
-	return "%s%s. Costs %d oxygen." % [words[0].to_upper(), words.substr(1), c.cost]
+		if d.damage: bits.append([str(d.damage), "damage a turn" + (" to all" if d.all else "")])
+		if d.panic: bits.append([signed(d.panic), "panic a turn"])
+		if d.block: bits.append([str(d.block), "block a turn"])
+		if d.air: bits.append(["+%d" % d.air, "oxygen a turn"])
+	if c.damage: bits.append([str(c.damage), "damage" + to_all])
+	if c.mark: bits.append(["+%d" % c.mark, "to every hit on it"])
+	if c.stun: bits.append(["Stun", "every threat" if c.all else "one threat"])
+	if c.block: bits.append([str(c.block), "block"])
+	if c.heal: bits.append(["+%d" % c.heal, "health"])
+	if c.setPanic >= 0: bits.append(["Set %d" % c.setPanic, "panic"])
+	if c.air: bits.append(["+%d" % c.air, "oxygen"])
+	if c.debt < 0: bits.append(["+%d" % -c.debt, "oxygen next turn"])
+	if c.draw: bits.append(["Draw %d" % c.draw, "card" if c.draw == 1 else "cards"])
+	if c.fire and not bits: bits.append(["Fire", "all your devices"])
+	elif c.fire: bits.append(["", "all devices fire"])
+	if c.panic: bits.append([signed(c.panic), "panic"])
+	var notes: Array = bits.slice(1).map(func(b: Array) -> String: return ("%s %s" % b).strip_edges())
+	if c.calm or (d and d.calm): notes.append("×2 below 40 panic")
+	if d and d.hot: notes.append("grows with panic")
+	if c.flat and c.crew != "Android": notes.append("ignores panic")
+	if c.per.has("chain"): notes.append("+%d per card played" % c.per.chain)
+	if c.per.has("device"): notes.append("+%d per device" % c.per.device)
+	if c.per.has("hurt"): notes.append("more when hurt")
+	if c.finish: notes.append("×2 at half health")
+	if c.stagger > 1: notes.append("×%d to stop attacks" % c.stagger)
+	if c.pierce: notes.append("goes through shell")
+	if c.numb: notes.append("more with panic")
+	if c.pain: notes.append("−%d health" % c.pain)
+	if c.debt > 0: notes.append("then −%d oxygen" % c.debt)
+	if c.once: notes.append("once a fight")
+	return {"big": bits[0][0], "small": bits[0][1], "notes": notes}
 
 
-## How one offer looks and reads.
+## The same in one line.
+static func sentence(id: String) -> String:
+	var g := gist(id)
+	return "%s. Costs %d." % [", ".join(["%s %s" % [g.big, g.small]] + g.notes), Data.CARDS[id].cost]
+
+
+## How one offer looks and reads. notes is what the card itself says, line by line.
 static func dress(s: Dictionary, offer: Dictionary) -> Dictionary:
-	var look := {"icon": offer.id, "crew": "", "rare": false, "name": "", "tag": "", "from": [], "why": "", "verb": "Choose"}
+	var look := {"icon": offer.id, "crew": "", "rare": false, "name": "", "from": [], "big": "", "small": "", "notes": [], "cost": -1, "verb": "Choose it"}
 	match offer.kind:
 		"relic":
-			look.merge({"name": Data.RELICS[offer.id].name, "tag": "Relic", "why": about(offer.id), "verb": "Take"}, true)
+			look.merge({"name": Data.RELICS[offer.id].name, "notes": [Data.RELICS[offer.id].text], "verb": "Take it"}, true)
 		"rest":
-			look.merge({"name": Data.RESTS[offer.id].name, "why": Data.RESTS[offer.id].text}, true)
+			look.merge({"name": Data.RESTS[offer.id].name, "notes": [Data.RESTS[offer.id].text]}, true)
 		"choice":
 			var c: Dictionary = Data.SIGNALS[Rules.room(s).signal].choices[offer.id]
-			look.merge({"icon": "sleep" if c.heal > 0 else "settle", "name": c.name, "why": c.text}, true)
+			look.merge({"icon": "sleep" if c.heal > 0 else "settle", "name": c.name, "notes": Array(c.text.split(". "))}, true)
 			if offer.has("relic"):
-				var relic: String = Data.RELICS[offer.relic].name
-				look.merge({"icon": offer.relic, "tag": relic, "why": "%s You gain %s: %s" % [c.text, relic, about(offer.relic)]}, true)
+				look.icon = offer.relic
+				look.notes.append("Get %s: %s" % [Data.RELICS[offer.relic].name, Data.RELICS[offer.relic].text])
 		"upgrade":
-			look.merge({"name": Data.UPGRADES[offer.id].name, "tag": "Upgrade", "why": Data.UPGRADES[offer.id].text + " Lasts the whole run."}, true)
+			look.merge({"name": Data.UPGRADES[offer.id].name, "notes": [Data.UPGRADES[offer.id].text], "verb": "Take it"}, true)
 		"heal":
-			look.merge({"icon": "bandage", "name": "Bandages", "why": "Recover %d health." % Data.PRICES.bandage}, true)
-		"weld":
+			look.merge({"icon": "bandage", "name": "Bandages", "big": "+%d" % Data.PRICES.bandage, "small": "health"}, true)
+		"weld", "card":
 			var c: Dictionary = Data.CARDS[offer.id]
-			var parts: Array = c.from.map(func(id: String) -> String: return Data.CARDS[id].name)
-			look.merge({"crew": c.crew, "name": c.name, "from": c.from, "why": "Replaces %s. %s" % [" and ".join(parts), sentence(c)], "verb": "Weld"}, true)
-		"card":
-			var c: Dictionary = Data.CARDS[offer.id]
-			var usual: String = offer.id.trim_suffix("+")
-			var have: int = s.cards.count(usual) + s.cards.count(usual + "+")
-			look.merge({"crew": c.crew, "rare": c.rare, "name": c.name, "tag": "Rare " + c.crew if c.rare else c.crew, "verb": "Take",
-				"why": ("Stronger than the usual one. " if c.rare else "") + sentence(c) + (" You have %d already." % have if have else "")}, true)
+			look.merge({"crew": c.crew, "rare": c.rare, "name": c.name, "cost": c.cost, "from": c.from if offer.kind == "weld" else [], "verb": "Weld it" if offer.kind == "weld" else "Take it"}, true)
+			look.merge(gist(offer.id), true)
 	return look

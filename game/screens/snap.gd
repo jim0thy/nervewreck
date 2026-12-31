@@ -1,7 +1,7 @@
 extends ColorRect
 ## Someone breaks: a black screen, and then one full page of them snapping.
 
-const HOLD := 2.3
+const HOLD := 4.2 ## there is something to read, and a tap moves on
 
 var _who := ""
 var _words := PackedStringArray()
@@ -25,9 +25,11 @@ func black() -> void:
 
 
 ## Ends by itself, or on a tap once it has been seen.
-func page(who: String, words: String) -> void:
+func page(who: String, words: Array) -> void:
 	_who = who
-	_words = Look.wrap(words, 20, minf(_safe.size.x - 40, 460))
+	_words.clear()
+	for line: String in words:
+		_words.append_array(Look.wrap(line, 20, minf(_safe.size.x - 40, 460)))
 	_clock = 0.0
 	Sounds.play("last")
 	Sounds.play("slam5")
@@ -76,6 +78,6 @@ func _draw() -> void:
 		Look.text(self, Vector2.ZERO, line, big, Look.INK, HORIZONTAL_ALIGNMENT_CENTER, 0, true)
 		draw_set_transform(Vector2.ZERO)
 	for i in _words.size():
-		Look.text(self, Vector2(middle, y + 22 + i * 24), _words[i], 20, Look.TEXT)
+		Look.text(self, Vector2(middle, y + 22 + i * 24), _words[i], 20, Look.GOLD if i == 0 else Look.TEXT)
 	if not Look.still and _clock < 0.1:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.9 * (1 - _clock / 0.1)))
