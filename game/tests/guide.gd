@@ -171,7 +171,7 @@ func _check() -> void:
 	await _first()
 	var only: Array = Array(args.slice(2)) if shots else []
 	for shape: String in (["phone"] if shots and not only else SIZES.keys()):
-		root.size = SIZES[shape]
+		root.size = SIZES[shape] * (2 if shots else 1) # pictures are for people
 		root.content_scale_size = SIZES[shape]
 		await process_frame
 		await process_frame

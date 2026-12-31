@@ -190,6 +190,8 @@ func _facts(id: String, s: Dictionary, cast: Dictionary) -> Dictionary:
 	if at >= 0:
 		var t: Dictionary = s.threats[at]
 		var m := Rules.move(t)
+		if id == "hello":
+			m.charge = 0 # stopping an attack is for another day
 		facts.merge({"foe": Data.THREATS[t.id].name, "attack": Words.attack(m, Rules.mult(s)), "charge": t.charge, "fright": m.panic, "shell": m.shell, "choke": m.choke, "heal": m.heal, "hits": m.hits})
 	return facts
 
